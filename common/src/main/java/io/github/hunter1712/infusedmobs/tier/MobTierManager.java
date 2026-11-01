@@ -8,6 +8,7 @@ import io.github.hunter1712.infusedmobs.platform.Platform;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -25,14 +26,15 @@ import java.util.UUID;
  * (Tier, abilities, or split-copy status) is persisted via
  * {@link TierSavedData} and restored exactly on world/chunk reloads.
  * <p>
- * Rolls are a single uniform decision (Doom, then Shade, then Cinder
+ * Rolls are a single uniform decision (Void, Doom, Shade, then Cinder
  * intervals), so the effective shares equal the configured spawn chances —
- * 40% Cinder / 20% Shade / 10% Doom with 30% vanilla at defaults.
+ * 20% Cinder / 10% Shade / 5% Doom / 2.5% Void with 62.5% vanilla at defaults.
  * <p>
  * Gating decisions live in {@link InfusionGate}; this module is the single
  * Infusion interface callers cross (rolls, persistence, health, queries,
- * nametags), backed by a shared {@link InfusedRegistry}. In-memory state
- * is cleaned up when the mob dies or despawns.
+ * nametags), backed by a shared {@link InfusedRegistry}. In-memory state is
+ * cleared when the mob dies, despawns, unloads, or the server stops; persisted
+ * rolls survive unloads and server stops, while death and despawn clear both.
  */
 public final class MobTierManager {
 
@@ -45,9 +47,11 @@ public final class MobTierManager {
     // ========================================
 
     /**
-     * Rolls for a tier and assigns it to the mob. If a tier is assigned,
-     * random abilities are selected, health is multiplied, and the mob is
-     * fully healed to its new max.
+     * Rolls for a tier and assigns it to the mob. On a fresh roll random
+     * abilities are selected, health is multiplied, and the mob is fully
+     * healed to its new max. A persisted roll is only re-registered (Tier,
+     * abilities, nametag) — its stats come from the saved entity, so they are
+     * never multiplied twice.
      * <p>
      * The result (tier + ability ids, or "nothing") is persisted via
      * {@link TierSavedData}: the same mob (same UUID) restores the exact
@@ -56,24 +60,36 @@ public final class MobTierManager {
      * Rupture split copies hold a persisted {@link Rolled.Split}
      * entry, so they are skipped here and never become Infused Mobs.
      * <p>
-     * Worlds where the mod is inactive are skipped entirely — no tier,
-     * no abilities, no nametag.
+     * New rolls are skipped entirely in worlds where the mod is inactive — no
+     * tier, no abilities, no nametag. A live roll crossing dimensions is still
+     * copied into the destination level before that check.
      */
     public static void assignTier(Mob mob) {
         if (!(mob.level() instanceof ServerLevel serverLevel)) return;
         if (mob.getType().getCategory() != MobCategory.MONSTER) return;
-        if (isMobBlacklisted(mob)) return;  // Config Mob Blacklist — these types never infuse
-        if (InfusionGate.status(serverLevel) != InfusionGate.Status.ACTIVE) return;
-        if (SHARED.get(mob.getUUID()) != null) return;  // Already assigned — prevents stacking
 
         UUID uuid = mob.getUUID();
+        Rolled live = SHARED.get(uuid);
+        Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
+
+        // Dimension change: the live roll is authoritative, so carry it into
+        // the destination level even when infusion is gated there. This also
+        // replaces a stale roll from an earlier visit.
+        if (live != null && !live.equals(persisted)) {
+            Platform.hooks().storeRoll(serverLevel, uuid, live);
+        }
+
+        if (isMobBlacklisted(mob)) return;  // Config Mob Blacklist — these types never infuse
+        if (InfusionGate.status(serverLevel) != InfusionGate.Status.ACTIVE) return;
+
+        TrackAction action = trackAction(live != null, persisted);
+        if (!action.register()) return;  // Already live-tracked — prevents stacking
 
         ModConfig.Instance config = ModConfig.get();
-
-        // If this UUID already rolled in a previous session, restore that result exactly
-        Rolled rolled = Platform.hooks().loadRoll(serverLevel, uuid);
-        if (rolled != null) {
-            restoreRolled(mob, rolled, config);
+        if (!action.applyStats()) {
+            // Restore: the entity save already carries the boosted attribute
+            // bases, so re-applying stats would compound them.
+            register(mob, persisted, config);
             return;
         }
 
@@ -82,12 +98,51 @@ public final class MobTierManager {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
             List<Ability> abilities = drawTierAbilities(tier, tierConfig.abilityCount());
             Platform.hooks().storeRoll(serverLevel, uuid, track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
-                    config.forTier(tier).healthMultiplier(), 1.0, config));
+                    tierConfig.healthMultiplier(), 1.0, config));
             return;
         }
 
         // Rolled nothing — persist so we never roll again for this UUID
         Platform.hooks().storeRoll(serverLevel, uuid, new Rolled.Nothing());
+    }
+
+    /**
+     * What a Tier assignment does: register the roll and/or apply stats.
+     * Restore registers but never applies stats — the entity save already
+     * carries the boosted attribute bases.
+     */
+    enum TrackAction {
+        SKIP(false, false),
+        RESTORE(true, false),
+        ROLL(true, true);
+
+        private final boolean register;
+        private final boolean applyStats;
+
+        TrackAction(boolean register, boolean applyStats) {
+            this.register = register;
+            this.applyStats = applyStats;
+        }
+
+        boolean register() {
+            return register;
+        }
+
+        boolean applyStats() {
+            return applyStats;
+        }
+    }
+
+    /**
+     * Pure tracking decision behind {@link #assignTier}: live state skips, an
+     * empty persisted roll skips, a real persisted roll restores without
+     * re-applying stats, and no state rolls.
+     */
+    static TrackAction trackAction(boolean liveTracked, Rolled persisted) {
+        if (liveTracked) return TrackAction.SKIP;
+        if (persisted == null) return TrackAction.ROLL;
+        if (persisted instanceof Rolled.Nothing) return TrackAction.SKIP;
+        return TrackAction.RESTORE;
     }
 
     /**
@@ -149,25 +204,18 @@ public final class MobTierManager {
      */
     private static Rolled track(Mob mob, Rolled rolled, double multiplier, double healthFraction,
                                ModConfig.Instance config) {
-        SHARED.put(mob.getUUID(), rolled);
+        register(mob, rolled, config);
         applyHealthBoost(mob, multiplier, healthFraction);
+        return rolled;
+    }
+
+    /** Registers a roll and its nametag without touching stats. */
+    private static void register(Mob mob, Rolled rolled, ModConfig.Instance config) {
+        SHARED.put(mob.getUUID(), rolled);
         List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
         NametagPresentation.setNametag(mob, NametagPresentation.text(rolled,
                 NametagPresentation.abilityNames(abilities), NametagPresentation.entityTypeName(mob)),
                 config.showNametags());
-        return rolled;
-    }
-
-    /** Restores the persisted roll exactly — tier, abilities, or split-copy status. */
-    private static void restoreRolled(Mob mob, Rolled rolled, ModConfig.Instance config) {
-        if (rolled instanceof Rolled.Tiered tieredRoll) {
-            track(mob, tieredRoll, config.forTier(tieredRoll.tier()).healthMultiplier(), 1.0, config);
-        } else if (rolled instanceof Rolled.Split splitRoll) {
-            track(mob, splitRoll, config.forTier(MobTier.CINDER).healthMultiplier(),
-                    InfusionStats.SPLIT_HEALTH_FRACTION, config);
-        } else if (rolled instanceof Rolled.Nothing) {
-            // Rolled nothing — leave the mob vanilla.
-        }
     }
 
     private static List<String> idsOf(List<Ability> abilities) {
@@ -209,11 +257,11 @@ public final class MobTierManager {
     /**
      * Applies full Cinder-tier stats and abilities to a Rupture split copy:
      * <ul>
-     *   <li>Cinder health multiplier (1.5× base)</li>
+     *   <li>Cinder health multiplier (1.0× base at defaults)</li>
      *   <li>60% of boosted max health</li>
-     *   <li>1 random ability — Rupture itself excluded at the draw, so a copy
-     *       can never split further; every other ability (including Combust)
-     *       is still possible</li>
+     *   <li>1 random ability — Rupture and Bequest excluded at the draw, so a
+     *       copy can never split further and never draws dead-weight support;
+     *       every other ability (including Combust) is still possible</li>
      *   <li>Greyscale nametag</li>
      * </ul>
      * The copy's status is persisted as {@link Rolled.Split}
@@ -236,15 +284,42 @@ public final class MobTierManager {
     // Cleanup
     // ========================================
 
-    /** Removes all tracking for this mob (called on death or despawn). */
+    /** Removes all tracking for this mob (called on death). */
     public static void removeMob(Mob mob) {
-        UUID uuid = mob.getUUID();
-        SHARED.remove(uuid);
+        applyRemoval(mob, Entity.RemovalReason.DISCARDED);
+    }
 
-        // Clean up persistent state so it doesn't grow unboundedly
-        if (mob.level() instanceof ServerLevel serverLevel) {
-            Platform.hooks().clearRoll(serverLevel, uuid);
+    /** What a removal reason clears: live only, both, or nothing. */
+    record RemovalPlan(boolean clearLive, boolean clearPersisted) {}
+
+    /**
+     * Pure removal policy behind {@link #applyRemoval}. Chunk/player unloads
+     * clear live state only; despawn clears both; death and dimension changes
+     * are left to their existing paths (DEATH abilities need the roll, and a
+     * dimension change carries live state into the destination level).
+     */
+    static RemovalPlan removalPlan(Entity.RemovalReason reason) {
+        if (reason == null) return new RemovalPlan(true, false);
+        return switch (reason) {
+            case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> new RemovalPlan(true, false);
+            case DISCARDED -> new RemovalPlan(true, true);
+            case KILLED, CHANGED_DIMENSION -> new RemovalPlan(false, false);
+        };
+    }
+
+    /** Applies the removal policy for a mob leaving a level. */
+    public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
+        RemovalPlan plan = removalPlan(reason);
+        if (!plan.clearLive()) return;
+        SHARED.remove(mob.getUUID());
+        if (plan.clearPersisted() && mob.level() instanceof ServerLevel serverLevel) {
+            Platform.hooks().clearRoll(serverLevel, mob.getUUID());
         }
+    }
+
+    /** Clears all live tracking on server stop; persisted rolls stay. */
+    public static void clearLiveState() {
+        SHARED.clear();
     }
 
     // ========================================
@@ -283,8 +358,8 @@ public final class MobTierManager {
     /**
      * Draws a Tier's natural-roll abilities through the Ability pool:
      * Cinder draws with Bequest excluded (a single-Ability support would
-     * fizzle — there is nothing to migrate), Shade and Doom draw the full
-     * pool. Tier knowledge lives on this side of the Ability pool →
+     * fizzle — there is nothing to migrate), Shade, Doom and Void draw the
+     * full pool. Tier knowledge lives on this side of the Ability pool →
      * Infusion seam, never inside the pool itself.
      */
     public static List<Ability> drawTierAbilities(MobTier tier, int count) {
@@ -327,7 +402,7 @@ public final class MobTierManager {
 
     /** Clears all tracking. Test-only — live code untracks per mob. */
     public static void clearForTests() {
-        SHARED.clear();
+        clearLiveState();
     }
 
     /** Tracked snapshot handed to the nametag presentation seam. */

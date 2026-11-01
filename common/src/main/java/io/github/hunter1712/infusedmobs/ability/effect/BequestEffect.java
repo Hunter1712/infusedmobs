@@ -14,18 +14,19 @@ import net.minecraft.world.entity.MobCategory;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Converts nearby vanilla mobs into Cinder-tiered mobs carrying the dead mob's
  * abilities. Mirrors {@link SplitEffect}: the Ability pool registers, this module hits.
  * <p>
- * Bequest is consumed by the dead mob and never migrates: the dead mob's first
- * non-Bequest ability is granted to each eligible vanilla mob within range.
- * Each convert receives exactly one ability (Cinder's cap) and is persisted so
- * it keeps its tier across reloads.
+ * Bequest is consumed by the dead mob and never migrates: its non-Bequest
+ * abilities are handed out one per convert, in rolled order, to eligible
+ * vanilla mobs within range. Each convert receives exactly one ability
+ * (Cinder's cap) and is persisted so it keeps its tier across reloads.
  * <p>
  * The pure conversion plan behind {@link #apply} is
- * {@link #planConversions(List, List, ModConfig.Instance, boolean)}: plain
+ * {@link #planConversions(List, List, Set, ModConfig.Instance, boolean)}: plain
  * data, no Minecraft bootstrap, unit-tested directly.
  */
 public final class BequestEffect {
@@ -37,8 +38,7 @@ public final class BequestEffect {
     public record Conversion(int allyIndex, String abilityId) {}
 
     /** A plain-data snapshot of a nearby mob, for the conversion plan. */
-    public record MobCandidate(String entityKey, String category, boolean tiered, boolean splitCopy,
-                               double distance) {}
+    public record MobCandidate(String entityKey, String category, boolean tiered, boolean splitCopy) {}
 
     private BequestEffect() {}
 
@@ -69,39 +69,43 @@ public final class BequestEffect {
                     Platform.hooks().entityKey(ally.getType()),
                     ally.getType().getCategory().name(),
                     MobTierManager.getTier(ally) != null,
-                    MobTierManager.isSplitCopy(ally),
-                    ally.distanceTo(mob)
+                    MobTierManager.isSplitCopy(ally)
             ));
         }
 
         ModConfig.Instance config = ModConfig.get();
-        for (Conversion conversion : planConversions(deadIds, candidates, config, true)) {
+        Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
+        for (Conversion conversion : planConversions(deadIds, candidates, knownIds, config, true)) {
             Mob ally = allies.get(conversion.allyIndex());
-            MobTierManager.assignSpecificTier(ally, MobTier.CINDER,
-                    List.of(AbilityRegistry.getById(conversion.abilityId())));
+            var ability = AbilityRegistry.getById(conversion.abilityId());
+            if (ability == null) continue;
+            MobTierManager.assignSpecificTier(ally, MobTier.CINDER, List.of(ability));
         }
     }
 
     /**
      * Pure conversion plan behind {@link #apply}: selects the dead mob's
-     * transferable (non-Bequest) abilities, then hands them out one at a time
-     * to each eligible ally — not already tiered, not a split copy, a hostile
-     * monster, not blacklisted — nearest first. Each ally receives at most one
-     * ability (Cinder's cap); once the dead mob's abilities are exhausted the
-     * remaining allies convert with none.
+     * transferable (non-Bequest) abilities that still exist in the live pool,
+     * then hands them out one at a time to each eligible ally — not already
+     * tiered, not a split copy, a hostile monster, not blacklisted — nearest
+     * first. Each ally receives at most one ability (Cinder's cap); once the
+     * dead mob's abilities are exhausted the remaining allies stay vanilla.
      *
      * @param deadIds   the dead mob's persisted ability ids
      * @param allies    nearby mobs, pre-sorted nearest first
+     * @param knownIds  ids currently registered in the Ability pool
      * @param config    live config (for the mob blacklist and tier caps)
      * @param gateActive whether infusion is active in this dimension
-     * @return one conversion per eligible ally, in the same order as {@code allies}
+     * @return one conversion per ally that receives an ability, in ally order
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,
-                                            ModConfig.Instance config, boolean gateActive) {
+                                            Set<String> knownIds, ModConfig.Instance config,
+                                            boolean gateActive) {
         if (!gateActive) return List.of();
 
         List<String> transferable = deadIds.stream()
                 .filter(id -> !id.equals(AbilityRegistry.BEQUEST_ID))
+                .filter(knownIds::contains)
                 .distinct()
                 .toList();
         if (transferable.isEmpty()) return List.of();

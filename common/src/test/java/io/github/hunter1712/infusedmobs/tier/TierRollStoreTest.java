@@ -97,4 +97,31 @@ class TierRollStoreTest {
         snapshot.clear();
         assertEquals(rolled, store.get(id));
     }
+
+    @Test
+    void capPrunesNothingBeforeRealRolls() {
+        var store = new TierRollStore(2);
+        var nothingId = UUID.randomUUID();
+        var tieredId = UUID.randomUUID();
+        var tiered = new Rolled.Tiered(MobTier.SHADE, List.of("hex"));
+        store.put(nothingId, new Rolled.Nothing());
+        store.put(tieredId, tiered);
+
+        store.put(UUID.randomUUID(), new Rolled.Split(List.of("ward")));
+
+        assertNull(store.get(nothingId));
+        assertEquals(tiered, store.get(tieredId));
+        assertEquals(2, store.snapshot().size());
+    }
+
+    @Test
+    void capEvictsWhenAllRollsAreReal() {
+        var store = new TierRollStore(2);
+        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
+        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.SHADE, List.of("hex")));
+
+        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.DOOM, List.of("ward")));
+
+        assertEquals(2, store.snapshot().size());
+    }
 }

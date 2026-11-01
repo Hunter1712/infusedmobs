@@ -2,6 +2,8 @@ package io.github.hunter1712.infusedmobs.tier;
 
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 
+import net.minecraft.world.entity.Entity;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -15,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Coordinator-adjacent tests for {@link MobTierManager}.
  * <p>
  * The full assign/restore paths need Minecraft bootstrap, so this pins the
- * pure Mob Blacklist decision behind the natural-roll gate — no {@code Mob}
- * or level required.
+ * pure decisions behind them — Mob Blacklist, Tier roll, restore/tracking,
+ * and removal cleanup — with no {@code Mob} or level required.
  */
 class MobTierManagerTest {
 
@@ -115,5 +117,65 @@ class MobTierManagerTest {
         assertEquals(100, shade, "Shade effective share drifted from 10%");
         assertEquals(200, cinder, "Cinder effective share drifted from 20%");
         assertEquals(625, nothing, "Nothing share drifted from 62.5%");
+    }
+
+    // ========================================
+    // trackAction / removalPlan — restore and cleanup policy
+    // ========================================
+
+    @Test
+    void persistedRollRestoresWithoutApplyingStats() {
+        MobTierManager.TrackAction action = MobTierManager.trackAction(false,
+                new Rolled.Tiered(MobTier.SHADE, List.of("bane")));
+
+        assertTrue(action.register(), "persisted roll must be registered");
+        assertFalse(action.applyStats(), "restore must not multiply health again");
+    }
+
+    @Test
+    void persistedNothingSkipsAssignment() {
+        assertEquals(MobTierManager.TrackAction.SKIP,
+                MobTierManager.trackAction(false, new Rolled.Nothing()));
+    }
+
+    @Test
+    void liveStateSkipsAssignment() {
+        assertEquals(MobTierManager.TrackAction.SKIP, MobTierManager.trackAction(true, null));
+        assertEquals(MobTierManager.TrackAction.SKIP,
+                MobTierManager.trackAction(true, new Rolled.Nothing()));
+    }
+
+    @Test
+    void noStateRollsAndAppliesStats() {
+        assertEquals(MobTierManager.TrackAction.ROLL, MobTierManager.trackAction(false, null));
+    }
+
+    @Test
+    void chunkUnloadClearsLiveOnly() {
+        MobTierManager.RemovalPlan plan =
+                MobTierManager.removalPlan(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+
+        assertTrue(plan.clearLive());
+        assertFalse(plan.clearPersisted());
+    }
+
+    @Test
+    void despawnClearsBoth() {
+        MobTierManager.RemovalPlan plan =
+                MobTierManager.removalPlan(Entity.RemovalReason.DISCARDED);
+
+        assertTrue(plan.clearLive());
+        assertTrue(plan.clearPersisted());
+    }
+
+    @Test
+    void deathAndDimensionChangeLeaveCleanupToTheirPaths() {
+        for (Entity.RemovalReason reason : List.of(
+                Entity.RemovalReason.KILLED, Entity.RemovalReason.CHANGED_DIMENSION)) {
+            MobTierManager.RemovalPlan plan = MobTierManager.removalPlan(reason);
+
+            assertFalse(plan.clearLive(), reason + " must not clear live state");
+            assertFalse(plan.clearPersisted(), reason + " must not clear persisted state");
+        }
     }
 }

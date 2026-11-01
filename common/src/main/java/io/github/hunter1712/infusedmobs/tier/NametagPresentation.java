@@ -43,11 +43,19 @@ public final class NametagPresentation {
         return abilities.stream().map(Ability::name).toList();
     }
 
+    /** True when the current name is the mod-generated tag, not a player name. */
+    static boolean shouldClear(String currentName, String generatedText) {
+        return currentName != null && currentName.equals(generatedText);
+    }
+
     /** Writes (or clears) a mob's custom nametag per the visibility flag. */
     static void setNametag(Mob mob, String text, boolean show) {
         if (!show) {
-            mob.setCustomName(null);
-            mob.setCustomNameVisible(false);
+            Component current = mob.getCustomName();
+            if (shouldClear(current == null ? null : current.getString(), text)) {
+                mob.setCustomName(null);
+                mob.setCustomNameVisible(false);
+            }
             return;
         }
         mob.setCustomName(Component.literal(text));
@@ -67,14 +75,12 @@ public final class NametagPresentation {
             Mob mob = MobTierManager.findMob(server, entry.getKey());
             if (mob == null) continue;
             Rolled rolled = entry.getValue();
-
-            if (!show) {
-                setNametag(mob, null, false);
-            } else if (rolled instanceof Rolled.Tiered || rolled instanceof Rolled.Split) {
-                List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
-                setNametag(mob, text(rolled, abilityNames(abilities), entityTypeName(mob)), true);
+            if (!(rolled instanceof Rolled.Tiered) && !(rolled instanceof Rolled.Split)) {
+                continue;  // Rolled nothing — leave the mob vanilla.
             }
-            // Rolled nothing — leave the mob vanilla.
+            List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
+            String text = text(rolled, abilityNames(abilities), entityTypeName(mob));
+            setNametag(mob, text, show);
         }
     }
 }

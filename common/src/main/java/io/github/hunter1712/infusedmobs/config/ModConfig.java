@@ -32,6 +32,13 @@ import java.util.Set;
 public final class ModConfig {
 
     private static Instance instance;
+
+    /**
+     * True when the last load could not read an existing file. Saves are
+     * refused so a transient read failure cannot overwrite recoverable data.
+     */
+    private static boolean readOnly;
+
     private static final Logger LOGGER = LoggerFactory.getLogger("infusedmobs");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -55,8 +62,14 @@ public final class ModConfig {
      *                        module never pulls the Ability pool itself.
      */
     public static void load(int abilityPoolSize) {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json");
+        load(abilityPoolSize, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
+    }
 
+    /**
+     * Path-taking loader behind {@link #load(int)}, so the read-failure path
+     * is testable without a Fabric config directory.
+     */
+    static void load(int abilityPoolSize, Path configPath) {
         if (Files.exists(configPath)) {
             try {
                 String json = Files.readString(configPath);
@@ -64,8 +77,9 @@ public final class ModConfig {
                 if (parsed != null) {
                     Instance fixed = parsed.clamped(abilityPoolSize).backfillFromDefaults();
                     instance = fixed;
+                    readOnly = false;
                     if (!fixed.equals(parsed)) {
-                        save();
+                        save(configPath);
                     }
                     return;
                 }
@@ -73,14 +87,21 @@ public final class ModConfig {
                 // mark it as a backup, and fall back to in-memory defaults.
                 Path backup = configPath.resolveSibling(configPath.getFileName() + ".bak");
                 Files.move(configPath, backup, StandardCopyOption.REPLACE_EXISTING);
+                readOnly = false;
                 LOGGER.error("Config file {} is malformed — moved to {} and replaced with defaults.", configPath, backup);
             } catch (IOException e) {
-                LOGGER.error("Could not read config file {} — leaving it untouched and using defaults.", configPath, e);
+                // Never save over a file we could not read — the user's
+                // settings may still be recoverable by hand.
+                LOGGER.error("Could not read or back up config file {} — leaving it untouched and using defaults.", configPath, e);
+                readOnly = true;
+                instance = Instance.defaults();
+                return;
             }
         }
 
+        readOnly = false;
         instance = Instance.defaults();
-        save();
+        save(configPath);
     }
 
     /**
@@ -119,7 +140,16 @@ public final class ModConfig {
 
     /** Persists the current config to disk atomically. */
     public static void save() {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json");
+        save(FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
+    }
+
+    /** Path-taking save behind {@link #save()}. */
+    static void save(Path configPath) {
+        if (readOnly) {
+            LOGGER.warn("Config file could not be read earlier — refusing to overwrite {}; fix or delete it and reload.",
+                    configPath);
+            return;
+        }
         try {
             Files.createDirectories(configPath.getParent());
             String json = GSON.toJson(instance);
@@ -207,6 +237,9 @@ public final class ModConfig {
         /** HURT/TICK effect amplifier range — vanilla caps at V (4), one headroom. */
         private static final int MAX_AMPLIFIER = 5;
 
+        /** Health/XP multiplier ceiling — far above any sane tuning, low enough to avoid overflow. */
+        private static final double MAX_MULTIPLIER = 1000.0;
+
         /** Combust explosion power range — 0.5 is a pop, 10 dwarfs TNT (4.0). */
         private static final float MIN_EXPLOSION_POWER = 0.5f;
         private static final float MAX_EXPLOSION_POWER = 10.0f;
@@ -218,11 +251,12 @@ public final class ModConfig {
          * <p>
          * Bounds: Tier spawn chance in (0, 1] (non-positive falls back to the
          * Tier default — the open bound has no nearest valid value),
-         * per-Tier ability count in [1, {@code abilityPoolSize}], HURT/TICK
+         * per-Tier ability count in [1, {@code abilityPoolSize}], multipliers
+         * in [1, 1000] (non-finite clamps to the nearest bound), HURT/TICK
          * amplifiers in [0, 5], Combust power in [0.5, 10]. Positive
-         * durations, multipliers at or above 1.0 and colon-shaped World
-         * Blacklist ids (including {@code namespace:*} and {@code *}
-         * wildcards) keep their existing rules; malformed ids are dropped.
+         * durations and colon-shaped World Blacklist ids (including
+         * {@code namespace:*} and {@code *} wildcards) keep their existing
+         * rules; malformed ids are dropped.
          *
          * @param abilityPoolSize live Ability pool size (upper count bound)
          */
@@ -289,19 +323,23 @@ public final class ModConfig {
                 warnings.add("Config field '" + name + ".abilityCount' out of range (" + tier.abilityCount()
                         + ") — clamped to " + count + ".");
             }
-            double health = tier.healthMultiplier();
-            if (Double.isNaN(health) || health < 1.0) {
-                warnings.add("Config field '" + name + ".healthMultiplier' out of range (" + health
-                        + ") — clamped to 1.0.");
-                health = 1.0;
-            }
-            double xp = tier.xpMultiplier();
-            if (Double.isNaN(xp) || xp < 1.0) {
-                warnings.add("Config field '" + name + ".xpMultiplier' out of range (" + xp
-                        + ") — clamped to 1.0.");
-                xp = 1.0;
-            }
+            double health = clampMultiplier(name + ".healthMultiplier", tier.healthMultiplier(), warnings);
+            double xp = clampMultiplier(name + ".xpMultiplier", tier.xpMultiplier(), warnings);
             return new TierConfig(chance, count, health, xp);
+        }
+
+        private static double clampMultiplier(String field, double value, List<String> warnings) {
+            if (Double.isNaN(value) || value < 1.0) {
+                warnings.add("Config field '" + field + "' out of range (" + value
+                        + ") — clamped to 1.0.");
+                return 1.0;
+            }
+            if (value > MAX_MULTIPLIER) {
+                warnings.add("Config field '" + field + "' out of range (" + value
+                        + ") — clamped to " + MAX_MULTIPLIER + ".");
+                return MAX_MULTIPLIER;
+            }
+            return value;
         }
 
         private static int clampMin(String field, int value, int min, List<String> warnings) {

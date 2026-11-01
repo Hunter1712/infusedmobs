@@ -91,6 +91,20 @@ class ModConfigClampTest {
     }
 
     @Test
+    void nonFiniteAndHugeMultipliersClampToBounds() {
+        var infinite = new ModConfig.TierConfig(
+                0.4, 1, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
+        ModConfig.Instance fixed = clamped(InstanceBuilder.valid().cinder(infinite).build());
+        assertEquals(1000.0, fixed.cinder().healthMultiplier());
+        assertEquals(1.0, fixed.cinder().xpMultiplier());
+
+        var huge = new ModConfig.TierConfig(0.4, 1, 1.0e12, 1.0e12);
+        ModConfig.Instance hugeFixed = clamped(InstanceBuilder.valid().cinder(huge).build());
+        assertEquals(1000.0, hugeFixed.cinder().healthMultiplier());
+        assertEquals(1000.0, hugeFixed.cinder().xpMultiplier());
+    }
+
+    @Test
     void missingTierRestoresDefaults() {
         var instance = InstanceBuilder.valid().cinder(null).build();
 

@@ -13,6 +13,7 @@ import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.world.entity.Mob;
 
 import org.slf4j.Logger;
@@ -48,5 +49,13 @@ public class InfusedMobsMod implements ModInitializer {
                 MobTierManager.assignTier(mob);
             }
         });
+
+        // Live state dies with the level; persisted rolls stay for reload.
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof Mob mob) {
+                MobTierManager.applyRemoval(mob, mob.getRemovalReason());
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> MobTierManager.clearLiveState());
     }
 }

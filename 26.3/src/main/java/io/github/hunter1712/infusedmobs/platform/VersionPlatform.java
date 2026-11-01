@@ -120,11 +120,7 @@ public final class VersionPlatform implements PlatformHooks {
 
     @Override
     public void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
-        if (attacker instanceof ServerPlayer sp) {
-            sp.hurtServer(level, sp.damageSources().thorns(mob), reflected);
-        } else {
-            attacker.hurtServer(level, attacker.damageSources().thorns(mob), reflected);
-        }
+        attacker.hurtServer(level, attacker.damageSources().thorns(mob), reflected);
     }
 
     @Override

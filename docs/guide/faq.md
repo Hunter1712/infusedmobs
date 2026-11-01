@@ -63,7 +63,7 @@ Add a namespace wildcard to `worldBlacklist`, e.g. `"backrooms:*"` covers every 
 ## Performance & development
 
 **Does it cost performance?**
-It's light. Only mobs that actually rolled a **TICK** ability are visited each second; everything else is event-driven. Tracking is cleaned up on death/despawn.
+It's light. Only mobs that actually rolled a **TICK** ability are visited each second; everything else is event-driven. Tracking is cleaned up on death, despawn, chunk unload and server stop.
 
 **Can I add my own abilities or effects?**
 No. The ability pool is fixed and uses vanilla effects only. The source is public for reference and transparency under an All Rights Reserved licence — see [LICENSE](../../LICENSE) and [modpack-authors.md](modpack-authors.md).

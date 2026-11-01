@@ -43,13 +43,13 @@ The tiers are checked **rarest first** (Void, then Doom, then Shade, then Cinder
 
 ## When the roll happens, and that it sticks
 
-The Tier is decided when the mob first enters the world, then **persisted by the mob's UUID**. On chunk reloads and world restarts the mob restores the *exact same* Tier and ability set — it is never re-rolled, and stats are never multiplied twice. Mobs that rolled nothing stay vanilla permanently for that life.
+The Tier is decided when the mob first enters the world, then **persisted by the mob's UUID**. On chunk reloads and world restarts the mob restores the *exact same* Tier and ability set — it is never re-rolled, and stats are never multiplied twice.
 
-- **Health** is set to `base max health × health multiplier`, and the mob is fully healed.
+- **Health** is set to `base max health × health multiplier` on the first roll, and the mob is fully healed. Reloads keep the saved health, so the multiplier is not applied again and damage you dealt is not undone.
 - **XP** is the mob's normal reward multiplied by the tier's XP multiplier, rounded to the nearest whole point. The multiplier is read from the config, so changing a tier's XP value affects future kills.
-- **Abilities** are drawn at random from the shared pool, with no duplicates within one mob (see [abilities.md](abilities.md)). Cinder never draws Bequest; heirs of a Bequest death may overflow their tier's `abilityCount` up to the pool cap (see [abilities.md](abilities.md#bequest)).
+- **Abilities** are drawn at random from the shared pool, with no duplicates within one mob (see [abilities.md](abilities.md)). Cinder never draws Bequest; Bequest converts gain exactly one Ability as Cinder (see [abilities.md](abilities.md#bequest)).
 
-Persistence is stored per world in `data/infusedmobs_tiers.dat`. Corrupted or unknown saved data degrades to "vanilla" rather than failing the world load. Tracking is cleared when the mob dies or despawns.
+Persistence is stored per world in `data/infusedmobs_tiers.dat`. Corrupted or unknown saved data degrades to "vanilla" rather than failing the world load. Live tracking is cleared when the mob dies, despawns, leaves the loaded world, or the server stops. Death and despawn also clear the persisted roll; chunk unload and server stop keep it, so reloads restore the same Tier. Empty rolls are saved too, and they are pruned first when the saved-roll store reaches its safety cap; if the store is full of real rolls, arbitrary ones are dropped and those mobs roll again on their next load.
 
 ## Nametags
 

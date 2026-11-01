@@ -14,10 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A world restart empties every in-memory map while the world save keeps the
  * persisted rolls. Restore must therefore be a pure function of the persisted
  * roll: the same roll in, the same Tier and abilities out, on every restart,
- * with no accumulation across consecutive restarts. Health itself needs no
- * accumulation guard on top because vanilla never persists modified attribute
- * bases (LivingEntity save data carries current Health and AbsorptionAmount
- * only), so each restore multiplies a fresh vanilla base exactly once.
+ * with no accumulation across consecutive restarts. Attribute bases are part
+ * of the entity save, so restore must not re-apply the health multiplier —
+ * doing so would compound it (and full-healing would erase saved damage).
  */
 class RestartRestoreTest {
 

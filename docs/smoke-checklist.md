@@ -24,7 +24,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Combat: an Infused Mob hitting you fires offensive HURT effects (poison, slowness, fire, weakness — melee or projectile, players only); hitting a Thorns mob reflects 15% back at you (reactive HURT, never passive); TICK effects refresh about every second (resistance, strength, speed shimmer, no particles).
 - [ ] Kill a Rupture mob -> splits into 2 grey-tagged copies at 60% of vanilla max health and vanilla XP (no Tier) that never split again (other abilities on copies OK, including Combust).
 - [ ] Kill a Combust mob -> nearby damage + explosion sound, NO block damage, NO particles.
-- [ ] Kill a Bequest mob with living infused allies nearby -> each nearest ally gains one of the dead mob's other abilities (duplicates slide, copies excluded, nametag refreshes); sole-Bequest death fizzles.
+- [ ] Kill a Bequest mob with nearby vanilla hostile mobs -> the nearest ones become green-tagged Cinder converts with one of the dead mob's other abilities each (already-infused allies, split copies, blacklisted types, and non-monsters are skipped; sole-Bequest death fizzles).
 - [ ] Infused kills grant multiplied XP (1x Cinder / 2x Shade / 3x Doom / 4x Void).
 
 ## Config + gating

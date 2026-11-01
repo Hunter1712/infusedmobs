@@ -2,6 +2,7 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
 import net.minecraft.server.level.ServerLevel;
@@ -14,8 +15,8 @@ import java.util.function.Consumer;
 
 /**
  * Spawns 2 copies of the dying mob's entity type at 60% max health.
- * Each copy receives Cinder-tier stats and 1 random ability — Rupture
- * itself is excluded (any other, including Combust, is fair game).
+ * Each copy receives Cinder-tier stats and 1 random ability — Rupture and
+ * Bequest are excluded (any other, including Combust, is fair game).
  */
 public final class SplitEffect {
 
@@ -26,7 +27,8 @@ public final class SplitEffect {
 
     /**
      * Spawns 2 split copies of the given mob at offset positions.
-     * Does nothing if called on the client side.
+     * Does nothing if called on the client side or in a dimension where
+     * infusion is gated off.
      * <p>
      * The Infusion assignment runs through the given assigner so the
      * effect stays one-way injectable in tests; live code passes the
@@ -37,6 +39,7 @@ public final class SplitEffect {
      */
     public static void apply(LivingEntity mob, Consumer<Mob> assigner) {
         if (!(mob.level() instanceof ServerLevel level)) return;
+        if (InfusionGate.status(level) != InfusionGate.Status.ACTIVE) return;
 
         EntityType<?> type = mob.getType();
         for (int i = 0; i < COPY_COUNT; i++) {

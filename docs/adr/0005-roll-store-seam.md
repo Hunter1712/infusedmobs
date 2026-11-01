@@ -13,7 +13,7 @@ chunk reload — but both adapters answer the same shape behind one
 conformance test (`RollStoreConformanceTest`), so callers learn one
 interface and drift between the twins is pinned.
 
-Cleanup already unifies behind one method: death (`MobDeathTrigger`)
-and despawn (`EntityRemoveMixin`, DISCARDED only) both call
-`MobTierManager.removeMob`, which untracks live state and clears the
-persisted roll together — no split-brain path.
+Cleanup now runs through `MobTierManager.applyRemoval`: death and despawn
+clear both stores, chunk unload and server stop clear live state only, and a
+dimension change is a no-op so the live roll can be copied to the destination
+level — no split-brain path.

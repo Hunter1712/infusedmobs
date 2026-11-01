@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pure nametag text formatting behind the presentation seam — no mob, no
@@ -36,5 +38,14 @@ class NametagPresentationTest {
         assertEquals("§7Zombie",
                 NametagPresentation.text(
                         new Rolled.Split(List.of()), List.of(), "Zombie"));
+    }
+
+    @Test
+    void clearsOnlyTheModGeneratedTag() {
+        String generated = "§aBane §fZombie";
+
+        assertTrue(NametagPresentation.shouldClear(generated, generated));
+        assertFalse(NametagPresentation.shouldClear("Fluffy", generated));
+        assertFalse(NametagPresentation.shouldClear(null, generated));
     }
 }
