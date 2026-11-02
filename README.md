@@ -6,8 +6,8 @@ One project page covers both supported generations. Download the jar whose `+<mc
 
 | Minecraft | Java | Jar |
 |-----------|------|-----|
-| 1.21.1 | 21+ | `infusedmobs-2.10.0+1.21.1.jar` |
-| 26.3 | 25+ | `infusedmobs-2.10.0+26.3.jar` |
+| 1.21.1 | 21+ | `infusedmobs-2.10.1+1.21.1.jar` |
+| 26.3 | 25+ | `infusedmobs-2.10.1+26.3.jar` |
 
 **1.20.1 is no longer supported** — 2.9.2 is the last jar for that version.
 

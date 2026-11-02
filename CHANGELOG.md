@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.1] - 2026-11-02
+
+### Fixed
+
+- **Audit fixes** — world restart no longer multiplies max health again (Shade 2×→4×, Doom 3×→9×, Void 4×→16× on reload); unreadable config files are no longer silently overwritten with defaults; chunk unloads no longer leak live tier state; mobs changing dimension now store their roll in the new level; Bequest no longer NPEs on unregistered persisted ability ids; Rupture no longer creates split copies in blacklisted or gamerule-disabled dimensions; hiding nametags no longer clears a mob's custom name; monsters that roll nothing are no longer persisted forever; Infinity/huge multipliers are now clamped by config; 26.3 Thorns duplicate call removed.
+
 ## [2.10.0] - 2026-10-30
 
 ### Added
