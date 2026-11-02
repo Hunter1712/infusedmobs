@@ -8,6 +8,12 @@ Yes. Install Fabric API for your game version alongside Fabric Loader 0.19.3+.
 **The game says I'm missing a dependency.**
 Usually a missing or outdated **Fabric API**, or the **wrong jar** for your game version. Each jar declares its exact game version — `+1.21.1` will not load on 26.3. See [installation.md](installation.md).
 
+**Why did 1.20.1 support end, and will there be NeoForge?**
+
+1.20.1 never reached full parity with 1.21.1 and 26.3 — it ran on a legacy damage event that couldn't report shield blocks, so a blocked hit still fired HURT abilities and Siphon/Thorns saw pre-mitigation damage. Maintaining that one-off build alongside two modern generations is a lot for a solo developer, so 2.9.2 is the last 1.20.1 jar.
+
+I'm a solo developer, and supporting many version/mod-loader combinations takes real time. NeoForge is on my radar as a possible future loader, but nothing is planned or promised yet.
+
 **Does it work with vanilla clients?**
 The supported setup installs the mod on **both client and server**. All logic is server-side, and tier nametags are vanilla custom names, but install the same jar on both sides to match the tested configuration. See [compatibility.md](compatibility.md#client--server).
 

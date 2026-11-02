@@ -26,10 +26,6 @@ You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](htt
 
    Each jar loads **only** on the exact Minecraft version it was built and smoke-tested against. Downloading the wrong jar is the most common install mistake.
 
-   > **On an untested minor?** If your game is on 1.21.11, 26.1 or 26.2, stay on **2.9.1** — 2.10.1 will refuse to load there.
-
-   > **Still on 1.20.1?** Support ended with this release — 2.9.2 is the last jar for 1.20.1.
-
 4. **Drop the jar into your `mods/` folder.**
    - Singleplayer: `.minecraft/mods/`
    - Server: the server's `mods/` folder
