@@ -17,10 +17,10 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 ## Core loop
 
 - [ ] Wild hostile mobs spawn infused with NO nametags by default; roughly 62.5% stay vanilla at defaults (single-roll 20%/10%/5%/2.5% shares).
-- [ ] `/infusedmobs nametag on` shows green (Cinder) / yellow (Shade) / red (Doom) / purple (Void) tags; `/infusedmobs summon void zombie ""` (no abilities) or any Void spawn shows purple.
+- [ ] `/infusedmobs nametag on` shows green (Cinder) / yellow (Shade) / red (Doom) / purple (Void) tags; `/infusedmobs summon void zombie` (no specific abilities — random draw) or any Void spawn shows purple.
 - [ ] Bare `/infusedmobs` shows the help text (same as `/infusedmobs help`).
-- [ ] `/infusedmobs summon doom zombie "bane thorns"` spawns a red-tagged zombie at your crosshair (abilities require an entity argument).
-- [ ] Summon with a typo (e.g. "banne") prints an unknown-ID message with a "did you mean" hint and the valid ID list.
+- [ ] `/infusedmobs summon doom zombie bane thorns` spawns a red-tagged zombie at your crosshair (abilities require an entity argument).
+- [ ] Summon with a typo (e.g. `banne`) prints an unknown-ID message with a "did you mean" hint and the valid ID list.
 - [ ] Combat: an Infused Mob hitting you fires offensive HURT effects (poison, slowness, fire, weakness — melee or projectile, players only); hitting a Thorns mob reflects 15% back at you (reactive HURT, never passive); TICK effects refresh about every second (resistance, strength, speed shimmer, no particles).
 - [ ] Kill a Rupture mob -> splits into 2 grey-tagged copies at 60% of vanilla max health and vanilla XP (no Tier) that never split again (other abilities on copies OK, including Combust).
 - [ ] Kill a Combust mob -> nearby damage + explosion sound, NO block damage, NO particles.

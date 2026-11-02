@@ -61,11 +61,11 @@ Spawns an Infused Mob at the block you're looking at (up to 10 blocks away; cons
 |----------|-----------|-------|
 | `<tier>` | Yes | `cinder`, `shade`, `doom` or `void` (case-insensitive) |
 | `[entity]` | No | Any entity type; defaults to `zombie` |
-| `[abilities]` | No | Space-separated ability IDs, e.g. `"bane thorns"` |
+| `[abilities]` | No | Space-separated ability IDs, e.g. `bane thorns` |
 
 Rules:
 
-- **Abilities require an entity argument.** Type `/infusedmobs summon doom zombie "bane thorns"`, not `/infusedmobs summon doom "bane thorns"`.
+- **Abilities require an entity argument.** Type `/infusedmobs summon doom zombie bane thorns`, not `/infusedmobs summon doom bane thorns`.
 - If you omit `[abilities]`, the mob draws random abilities for its tier (1/2/3/4 by default).
 - Ability IDs are tab-completed and fuzzy-checked. A typo produces an **unknown ID** error with a "did you mean" hint and the valid ID list — nothing is spawned.
 - Summon **bypasses the Mob Blacklist and the MONSTER-category restriction**, so you can tier any mob, including passive ones.
@@ -77,7 +77,7 @@ Examples:
 ```mcfunction
 /infusedmobs summon cinder
 /infusedmobs summon shade skeleton
-/infusedmobs summon doom zombie "bane thorns siphon"
+/infusedmobs summon doom zombie bane thorns siphon
 ```
 
 The valid ability IDs are listed in [abilities.md](abilities.md).
