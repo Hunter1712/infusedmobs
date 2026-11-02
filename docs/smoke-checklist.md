@@ -43,7 +43,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Note a boosted infused mob's max health (e.g. Shade zombie 40 HP), save-quit-reload -> same max health: not multiplied again (stacking) and not deflated to vanilla (#27).
 - [ ] Fly far away and back (chunk unload/reload) -> mobs keep their tiers.
 - [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart, and the file is NOT rewritten with defaults (rewrite = invalid config, report it).
-- [ ] Carry a 2.9.x-era config (no `void` block, 40% Cinder) into 2.10.0 -> on first load the `void` block appears with the 2.5%/4/4.0/4.0 defaults and existing tier edits (including the old Cinder numbers) are preserved.
+- [ ] Carry a 2.9.x-era config (no `void` block, 40% Cinder) into 2.10.1 -> on first load the `void` block appears with the 2.5%/4/4.0/4.0 defaults and existing tier edits (including the old Cinder numbers) are preserved.
 
 ## Regression watch
 
