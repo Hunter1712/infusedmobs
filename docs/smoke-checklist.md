@@ -1,6 +1,6 @@
 # Infused Mobs — In-Game Smoke Checklist
 
-Release gate: run once per supported version. Jars: `infusedmobs-2.11.0+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar` and `+26.3.jar`, each under its own `<version>/build/libs/`.
+Release gate: run once per supported version. Jars: `infusedmobs-2.11.1+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar` and `+26.3.jar`, each under its own `<version>/build/libs/`.
 Needs: fresh world, cheats on, op level 2. Report failures as: version + steps + what happened vs expected.
 
 ## Smoke test record

@@ -21,10 +21,10 @@ You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](htt
 
    | Minecraft | Download |
    |-----------|----------|
-   | 1.21.1 | `infusedmobs-2.11.0+1.21.1.jar` |
-   | 1.21.11 | `infusedmobs-2.11.0+1.21.11.jar` |
-   | 26.2 | `infusedmobs-2.11.0+26.2.jar` |
-   | 26.3 | `infusedmobs-2.11.0+26.3.jar` |
+   | 1.21.1 | `infusedmobs-2.11.1+1.21.1.jar` |
+   | 1.21.11 | `infusedmobs-2.11.1+1.21.11.jar` |
+   | 26.2 | `infusedmobs-2.11.1+26.2.jar` |
+   | 26.3 | `infusedmobs-2.11.1+26.3.jar` |
 
    Each jar loads **only** on the exact Minecraft version it was built and smoke-tested against. Downloading the wrong jar is the most common install mistake.
 
