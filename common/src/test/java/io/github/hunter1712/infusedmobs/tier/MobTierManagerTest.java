@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 
 import net.minecraft.world.entity.Entity;
@@ -61,11 +62,11 @@ class MobTierManagerTest {
     void decideTierFollowsDefaultIntervals() {
         ModConfig.Instance config = ModConfig.Instance.defaults();
 
-        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.01, config));
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.05, config));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.1, config));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.3, config));
-        assertNull(MobTierManager.decideTier(0.9, config));
+        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.01, 1.0, config));
+        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.05, 1.0, config));
+        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.1, 1.0, config));
+        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.3, 1.0, config));
+        assertNull(MobTierManager.decideTier(0.9, 1.0, config));
     }
 
     @Test
@@ -75,10 +76,10 @@ class MobTierManagerTest {
         // Void [0,0.025), Doom [0.025,0.075), Shade [0.075,0.175), Cinder [0.175,0.375), nothing [0.375,1).
         // Probes sit a hair inside each interval — exact decimal edges can land
         // within one double ulp of the accumulated sums and flip buckets.
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.025001, config));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.075001, config));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.175001, config));
-        assertNull(MobTierManager.decideTier(0.375001, config));
+        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.025001, 1.0, config));
+        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.075001, 1.0, config));
+        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.175001, 1.0, config));
+        assertNull(MobTierManager.decideTier(0.375001, 1.0, config));
     }
 
     @Test
@@ -88,10 +89,10 @@ class MobTierManagerTest {
                 new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
                 new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
                 new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
-                60, 0, 60, 0, 5, 4, 4.0f, true, List.of(), List.of(), 5);
+                60, 0, 60, 0, 5, 4, 4.0f, true, List.of(), List.of(), List.of(), java.util.Map.of(), 6);
 
-        assertNull(MobTierManager.decideTier(0.0, config));
-        assertNull(MobTierManager.decideTier(0.5, config));
+        assertNull(MobTierManager.decideTier(0.0, 1.0, config));
+        assertNull(MobTierManager.decideTier(0.5, 1.0, config));
     }
 
     @Test
@@ -105,7 +106,7 @@ class MobTierManagerTest {
         int buckets = 1000;
         for (int i = 0; i < buckets; i++) {
             double roll = (i + 0.5) / buckets;
-            MobTier tier = MobTierManager.decideTier(roll, config);
+            MobTier tier = MobTierManager.decideTier(roll, 1.0, config);
             if (tier == MobTier.VOID) voidTier++;
             else if (tier == MobTier.DOOM) doom++;
             else if (tier == MobTier.SHADE) shade++;
@@ -117,6 +118,40 @@ class MobTierManagerTest {
         assertEquals(100, shade, "Shade effective share drifted from 10%");
         assertEquals(200, cinder, "Cinder effective share drifted from 20%");
         assertEquals(625, nothing, "Nothing share drifted from 62.5%");
+    }
+
+    @Test
+    void chanceMultiplierScalesTotalRateAndKeepsTierRatios() {
+        // Filler tiers are 10% each, so the unscaled total is 40%.
+        ModConfig.Instance config = InstanceBuilder.valid().build();
+
+        // 0.5 halves the total to 20%: intervals 5% / 5% / 5% / 5%.
+        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.04, 0.5, config));
+        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.07, 0.5, config));
+        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.12, 0.5, config));
+        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.18, 0.5, config));
+        assertNull(MobTierManager.decideTier(0.21, 0.5, config));
+
+        // 2.0 doubles it to 80%.
+        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.7, 2.0, config));
+        assertNull(MobTierManager.decideTier(0.81, 2.0, config));
+    }
+
+    @Test
+    void chanceMultiplierCapsScaledTotalAtHundredPercent() {
+        // 10× of a 40% total would be 400% — renormalised to 100%, ratios intact.
+        ModConfig.Instance config = InstanceBuilder.valid().build();
+        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.2, 10.0, config));
+        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.4, 10.0, config));
+        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.6, 10.0, config));
+        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.9, 10.0, config));
+    }
+
+    @Test
+    void chanceMultiplierZeroRollsNothing() {
+        ModConfig.Instance config = InstanceBuilder.valid().build();
+        assertNull(MobTierManager.decideTier(0.0, 0.0, config));
+        assertNull(MobTierManager.decideTier(0.5, 0.0, config));
     }
 
     // ========================================

@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.ability;
 
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.test.IsolatedState;
 
 import org.junit.jupiter.api.Test;
@@ -250,7 +251,7 @@ class AbilityRegistryTest {
         register("rupture", TriggerType.DEATH);
 
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = AbilityRegistry.getSplitCopyAbilities();
+            List<Ability> result = AbilityRegistry.getSplitCopyAbilities(ModConfig.Instance.defaults());
             assertTrue(result.size() <= 1);
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.RUPTURE_ID)));
         }

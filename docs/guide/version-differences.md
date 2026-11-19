@@ -1,35 +1,38 @@
 # Version differences
 
-Infused Mobs targets two Minecraft generations from one shared code base, with a small version-specific **shim** per version where Mojang/Fabric APIs diverge. From a player's point of view the mod behaves identically on both — since 1.20.1 support ended with 2.10.0, the remaining versions report damage post-mitigation and both honour shield blocks, so there are **no player-visible differences** left.
+Infused Mobs ships **four exact Minecraft versions** from one shared code base, with a small version-specific **shim** per version where Mojang/Fabric APIs diverge. From a player's point of view the mod behaves identically on all four — every version reports damage post-mitigation, honours shield blocks, and has the same Tiers, Abilities, gating, commands and config. There are **no player-visible differences**, and no jar claims a version range.
 
 ## Requirements
 
-| Requirement | 1.21.1 | 26.3 |
-|-------------|--------|------|
-| **Java** | 21+ | 25+ |
-| **Fabric Loader** | 0.19.3+ | 0.19.3+ |
-| **Built against Fabric API** | `0.116.6+1.21.1` | `0.162.0+26.3` |
+| Requirement | 1.21.1 | 1.21.11 | 26.2 | 26.3 |
+|-------------|--------|---------|------|------|
+| **Java** | 21+ | 21+ | 25+ | 25+ |
+| **Fabric Loader** | 0.19.3+ | 0.19.3+ | 0.19.3+ | 0.19.3+ |
+| **Built against Fabric API** | `0.116.6+1.21.1` | `0.141.6+1.21.11` | `0.161.0+26.2` | `0.162.0+26.3` |
+| **Mixin compatibility** | `JAVA_21` | `JAVA_21` | `JAVA_25` | `JAVA_25` |
+
+The Fabric API numbers are what each jar was built and smoke-tested against. Every jar declares `fabric-api: "*"`, so any Fabric API build for your game version works.
 
 ## Same everywhere
 
 - Tier chances, multipliers, ability effects, durations, Rupture splitting, Combust falloff, Bequest migration, nametags, commands and the gamerule.
 - Single-roll spawn logic and full UUID persistence (mobs keep their roll across reloads).
-- Config file name, fields, defaults, clamping and backfill.
+- Config file name, fields, defaults, clamping and backfill, including the Ability Blacklist and per-dimension chance multiplier.
 - `infusedmobs:enabled` gamerule: default `true`, category Mobs, per-world save.
-- **Shield blocks negate HURT abilities** on both versions, and the damage fed to Siphon and Thorns is post-mitigation on both.
+- **Shield blocks negate HURT abilities** on every version, and the damage fed to Siphon and Thorns is post-mitigation on every version.
 
 ## Internal differences (for the curious)
 
 None of these change gameplay; they exist because the underlying APIs differ.
 
-| Concern | 1.21.1 | 26.3 |
-|---------|--------|------|
-| Damage event | `AFTER_DAMAGE` (post-mitigation, reports blocked) | `AFTER_DAMAGE` (post-mitigation, reports blocked) |
-| Gamerule registration | Fabric `GameRuleRegistry` | vanilla `BuiltInRegistries.GAME_RULE` + `GameRule` codec |
-| Tier persistence | NBT `Factory`/function path | `SavedDataType` + `Codec` |
-| Dimension ids | `ResourceLocation` | `Identifier` |
-| Status effects | `Holder<MobEffect>` | `Holder<MobEffect>` |
-| Spawn creation | `EntityType#create(level)` | `EntityType#create(level, EntitySpawnReason)` |
-| Mixin compatibility level | `JAVA_21` | `JAVA_25` |
+| Concern | 1.21.1 | 1.21.11 | 26.2 / 26.3 |
+|---------|--------|---------|-------------|
+| Damage event | `AFTER_DAMAGE` (post-mitigation, reports blocked) | `AFTER_DAMAGE` | `AFTER_DAMAGE` |
+| Gamerule registration | Fabric `GameRuleRegistry` | vanilla `BuiltInRegistries.GAME_RULE` + `GameRule` codec | vanilla `BuiltInRegistries.GAME_RULE` + `GameRule` codec |
+| Tier persistence | NBT `Factory`/function path | `SavedDataType` + `Codec` (string id) | `SavedDataType` + `Codec` (identifier id) |
+| Dimension ids | `ResourceLocation` | `Identifier` | `Identifier` |
+| Status effects | `Holder<MobEffect>` | `Holder<MobEffect>` | `Holder<MobEffect>` |
+| Spawn creation | `EntityType#create(level)` | `EntityType#create(level, EntitySpawnReason)` | `EntityType#create(level, EntitySpawnReason)` |
+| Build plugin | `fabric-loom-remap` + Mojang mappings | `fabric-loom-remap` + Mojang mappings | `fabric-loom` (unobfuscated) |
 
 The per-version shims are documented as an accepted duplication — there is no preprocessor that would thin them further. The architecture decisions are recorded in [docs/adr/](../adr/) and the domain vocabulary in [CONTEXT.md](../../CONTEXT.md).

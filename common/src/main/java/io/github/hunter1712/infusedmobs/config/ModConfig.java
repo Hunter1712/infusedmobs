@@ -4,8 +4,11 @@ import io.github.hunter1712.infusedmobs.tier.MobTier;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.annotations.SerializedName;
+import com.google.gson.reflect.TypeToken;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -13,12 +16,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -31,6 +38,16 @@ import java.util.Set;
  */
 public final class ModConfig {
 
+    /** What happened when the config was loaded — callers report repairs to the player. */
+    public enum LoadResult {
+        /** A valid config was read (or a fresh one was created). */
+        OK,
+        /** A malformed file was moved to {@code .bak} and replaced with defaults. */
+        REPAIRED,
+        /** The file could not be read; it was left untouched and defaults are in memory. */
+        UNREADABLE
+    }
+
     private static Instance instance;
 
     /**
@@ -40,7 +57,26 @@ public final class ModConfig {
     private static boolean readOnly;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("infusedmobs");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Type CHANCE_MULTIPLIER_MAP = new TypeToken<Map<String, Double>>() {}.getType();
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            // Non-numeric multiplier values become null, then clamped() drops
+            // them with a warning — one bad number must not discard the file.
+            .registerTypeAdapter(CHANCE_MULTIPLIER_MAP, (JsonDeserializer<Map<String, Double>>) (json, type, ctx) -> {
+                if (!json.isJsonObject()) {
+                    throw new JsonSyntaxException("worldChanceMultipliers must be an object");
+                }
+                Map<String, Double> parsed = new LinkedHashMap<>();
+                for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject().entrySet()) {
+                    try {
+                        parsed.put(entry.getKey(), entry.getValue().getAsDouble());
+                    } catch (RuntimeException malformed) {
+                        parsed.put(entry.getKey(), null);
+                    }
+                }
+                return parsed;
+            })
+            .create();
 
     private ModConfig() {}
 
@@ -56,32 +92,35 @@ public final class ModConfig {
      * previous version) are backfilled from {@link Instance#defaults()} so
      * users keep their existing tier settings across upgrades.
      *
-     * @param abilityPoolSize live Ability pool size, the upper bound for
-     *                        per-Tier ability counts. Passed in by the caller
-     *                        (which owns pool-then-config init order) so this
-     *                        module never pulls the Ability pool itself.
+     * @param knownAbilityIds live Ability ids. The count is the upper bound
+     *                        for per-Tier ability counts and the list is the
+     *                        Ability-Blacklist allowlist. Passed in by the
+     *                        caller (which owns pool-then-config init order)
+     *                        so this module never pulls the pool itself.
      */
-    public static void load(int abilityPoolSize) {
-        load(abilityPoolSize, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
+    public static LoadResult load(List<String> knownAbilityIds) {
+        return load(knownAbilityIds, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
     }
 
     /**
-     * Path-taking loader behind {@link #load(int)}, so the read-failure path
+     * Path-taking loader behind {@link #load(List)}, so the read-failure path
      * is testable without a Fabric config directory.
      */
-    static void load(int abilityPoolSize, Path configPath) {
+    static LoadResult load(List<String> knownAbilityIds, Path configPath) {
+        int abilityPoolSize = knownAbilityIds == null ? 0 : knownAbilityIds.size();
+        LoadResult result = LoadResult.OK;
         if (Files.exists(configPath)) {
             try {
                 String json = Files.readString(configPath);
                 Instance parsed = parseOrNull(json);
                 if (parsed != null) {
-                    Instance fixed = parsed.clamped(abilityPoolSize).backfillFromDefaults();
+                    Instance fixed = parsed.clamped(abilityPoolSize, knownAbilityIds).backfillFromDefaults();
                     instance = fixed;
                     readOnly = false;
                     if (!fixed.equals(parsed)) {
                         save(configPath);
                     }
-                    return;
+                    return LoadResult.OK;
                 }
                 // Malformed JSON: keep the original file for the user to inspect,
                 // mark it as a backup, and fall back to in-memory defaults.
@@ -89,26 +128,28 @@ public final class ModConfig {
                 Files.move(configPath, backup, StandardCopyOption.REPLACE_EXISTING);
                 readOnly = false;
                 LOGGER.error("Config file {} is malformed — moved to {} and replaced with defaults.", configPath, backup);
+                result = LoadResult.REPAIRED;
             } catch (IOException e) {
                 // Never save over a file we could not read — the user's
                 // settings may still be recoverable by hand.
                 LOGGER.error("Could not read or back up config file {} — leaving it untouched and using defaults.", configPath, e);
                 readOnly = true;
                 instance = Instance.defaults();
-                return;
+                return LoadResult.UNREADABLE;
             }
         }
 
         readOnly = false;
         instance = Instance.defaults();
         save(configPath);
+        return result;
     }
 
     /**
      * Parses a config JSON document without touching disk: raw Gson parse,
      * no clamping or backfill. Returns null for null input, malformed JSON,
      * or a {@code null} literal — the corrupt-file path behind
-     * {@link #load(int)}, exercised without a disk harness.
+     * {@link #load(List)}, exercised without a disk harness.
      */
     static Instance parseOrNull(String json) {
         if (json == null) return null;
@@ -124,7 +165,7 @@ public final class ModConfig {
         return GSON.toJson(value);
     }
 
-    /** Returns the current config instance. Never null after {@link #load(int)}. */
+    /** Returns the current config instance. Never null after {@link #load(List)}. */
     public static Instance get() {
         return instance;
     }
@@ -132,23 +173,26 @@ public final class ModConfig {
     /**
      * Atomically swaps the in-memory instance and persists to disk.
      * Used by runtime commands to modify live config values.
+     *
+     * @return true when the new value was written; false when a write was
+     *         refused or failed (the in-memory value still changed)
      */
-    public static void swapInstance(Instance newInstance) {
+    public static boolean swapInstance(Instance newInstance) {
         instance = newInstance;
-        save();
+        return save();
     }
 
-    /** Persists the current config to disk atomically. */
-    public static void save() {
-        save(FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
+    /** Persists the current config to disk atomically. Returns false if the write was refused or failed. */
+    public static boolean save() {
+        return save(FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
     }
 
     /** Path-taking save behind {@link #save()}. */
-    static void save(Path configPath) {
+    static boolean save(Path configPath) {
         if (readOnly) {
             LOGGER.warn("Config file could not be read earlier — refusing to overwrite {}; fix or delete it and reload.",
                     configPath);
-            return;
+            return false;
         }
         try {
             Files.createDirectories(configPath.getParent());
@@ -156,10 +200,12 @@ public final class ModConfig {
             Path temp = Files.createTempFile(configPath.getParent(), configPath.getFileName().toString(), ".tmp");
             Files.writeString(temp, json);
             Files.move(temp, configPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
         } catch (IOException e) {
             // Non-critical — in-memory config is still correct, but log at
             // error so silent disk failures cannot be missed.
             LOGGER.error("Could not write config file {} — in-memory values remain active.", configPath, e);
+            return false;
         }
     }
 
@@ -195,10 +241,12 @@ public final class ModConfig {
             boolean showNametags,
             List<String> worldBlacklist,
             List<String> mobBlacklist,
+            List<String> disabledAbilities,
+            Map<String, Double> worldChanceMultipliers,
             int configVersion
     ) {
         /** Bump when config fields change so {@link #backfillFromDefaults()} knows what to fill. */
-        private static final int CURRENT_CONFIG_VERSION = 5;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier
+        private static final int CURRENT_CONFIG_VERSION = 6;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers
 
         /**
          * Returns true if {@code id} is a usable blacklist entry: an exact
@@ -240,6 +288,9 @@ public final class ModConfig {
         /** Health/XP multiplier ceiling — far above any sane tuning, low enough to avoid overflow. */
         private static final double MAX_MULTIPLIER = 1000.0;
 
+        /** Per-dimension chance multiplier ceiling — 10× the default rate is already extreme. */
+        private static final double MAX_CHANCE_MULTIPLIER = 10.0;
+
         /** Combust explosion power range — 0.5 is a pop, 10 dwarfs TNT (4.0). */
         private static final float MIN_EXPLOSION_POWER = 0.5f;
         private static final float MAX_EXPLOSION_POWER = 10.0f;
@@ -256,13 +307,16 @@ public final class ModConfig {
          * amplifiers in [0, 5], Combust power in [0.5, 10]. Positive
          * durations and colon-shaped World Blacklist ids (including
          * {@code namespace:*} and {@code *} wildcards) keep their existing
-         * rules; malformed ids are dropped.
+         * rules; malformed ids are dropped. Ability-Blacklist ids missing
+         * from the live pool are dropped; chance multipliers clamp to
+         * {@code [0.0, 10.0]} with NaN falling back to {@code 1.0}.
          *
          * @param abilityPoolSize live Ability pool size (upper count bound)
+         * @param knownAbilityIds live Ability ids, the Ability-Blacklist allowlist
          */
-        Instance clamped(int abilityPoolSize) {
+        Instance clamped(int abilityPoolSize, List<String> knownAbilityIds) {
             List<String> warnings = new ArrayList<>();
-            Instance fixed = clamped(abilityPoolSize, warnings);
+            Instance fixed = clamped(abilityPoolSize, knownAbilityIds, warnings);
             for (String warning : warnings) {
                 LOGGER.warn(warning);
             }
@@ -274,7 +328,7 @@ public final class ModConfig {
          * the warnings without a log harness. Idempotent: clamping a clamped
          * instance changes nothing and warns nothing.
          */
-        Instance clamped(int abilityPoolSize, List<String> warnings) {
+        Instance clamped(int abilityPoolSize, List<String> knownAbilityIds, List<String> warnings) {
             int upperCount = Math.max(1, abilityPoolSize);
             TierConfig cinderFixed = clampedTier("cinder", cinder, MobTier.CINDER, upperCount, warnings);
             TierConfig shadeFixed = clampedTier("shade", shade, MobTier.SHADE, upperCount, warnings);
@@ -284,7 +338,7 @@ public final class ModConfig {
                     + shadeFixed.spawnChance() + cinderFixed.spawnChance();
             if (total > 1.0) {
                 warnings.add("Config field 'spawnChance' tiers sum to " + total
-                        + " — exceeds 1.0; tiers rolled last may never spawn. "
+                        + " — exceeds 1.0; these chances are renormalised by the roller to a 100% total. "
                         + "Roll order is void, doom, shade, cinder.");
             }
             return new Instance(
@@ -299,6 +353,8 @@ public final class ModConfig {
                     showNametags,
                     clampedBlacklist("worldBlacklist", worldBlacklist, warnings),
                     clampedBlacklist("mobBlacklist", mobBlacklist, warnings),
+                    clampedAbilities(knownAbilityIds, warnings),
+                    clampedChanceMultipliers(worldChanceMultipliers, warnings),
                     configVersion);
         }
 
@@ -373,13 +429,59 @@ public final class ModConfig {
         }
 
         private static List<String> clampedBlacklist(String field, List<String> blacklist, List<String> warnings) {
-            List<String> normalised = normaliseBlacklist(blacklist);
+            List<String> normalised = normaliseEntries(blacklist);
             List<String> kept = normalised.stream().filter(Instance::isValidBlacklistEntry).toList();
             if (kept.size() != normalised.size()) {
                 warnings.add("Config field '" + field + "' dropped malformed ids " + normalised
                         + " — kept " + kept + ".");
             }
             return kept;
+        }
+
+        /**
+         * Drops Ability ids that are not registered in the live pool — a typo
+         * must not silently change nothing. Valid entries are kept; warnings
+         * name the dropped ids.
+         */
+        private List<String> clampedAbilities(List<String> knownAbilityIds, List<String> warnings) {
+            List<String> normalised = normaliseEntries(disabledAbilities);
+            if (normalised.isEmpty()) return List.of();
+            Set<String> known = knownAbilityIds == null ? Set.of() : Set.copyOf(knownAbilityIds);
+            List<String> kept = normalised.stream().filter(known::contains).toList();
+            if (kept.size() != normalised.size()) {
+                warnings.add("Config field 'disabledAbilities' dropped unknown ids "
+                        + normalised.stream().filter(id -> !known.contains(id)).toList()
+                        + " — kept " + kept + ".");
+            }
+            return kept;
+        }
+
+        /**
+         * Normalises the per-dimension multiplier map: malformed dimension ids
+         * and non-numeric values are dropped with one warning, values clamp to
+         * {@code [0.0, 10.0]}, and NaN falls back to the neutral {@code 1.0}.
+         */
+        private static Map<String, Double> clampedChanceMultipliers(
+                Map<String, Double> multipliers, List<String> warnings) {
+            if (multipliers == null || multipliers.isEmpty()) return Map.of();
+            Map<String, Double> kept = new LinkedHashMap<>();
+            for (Map.Entry<String, Double> entry : multipliers.entrySet()) {
+                String key = entry.getKey() == null ? "" : entry.getKey().trim();
+                if (!isValidBlacklistEntry(key) || entry.getValue() == null) {
+                    warnings.add("Config field 'worldChanceMultipliers' dropped malformed entry '"
+                            + entry.getKey() + "'.");
+                    continue;
+                }
+                double value = entry.getValue();
+                double fixed = Double.isNaN(value) ? 1.0
+                        : Math.min(Math.max(value, 0.0), MAX_CHANCE_MULTIPLIER);
+                if (fixed != value) {
+                    warnings.add("Config field 'worldChanceMultipliers." + key + "' out of range ("
+                            + value + ") — clamped to " + fixed + ".");
+                }
+                kept.put(key, fixed);
+            }
+            return Collections.unmodifiableMap(kept);
         }
 
         /** Returns a copy with a new showNametags value. */
@@ -390,7 +492,7 @@ public final class ModConfig {
                     tickEffectDuration, tickEffectAmplifier,
                     infernoFireSeconds, acidArmorDamage,
                     combustExplosionPower, show,
-                    worldBlacklist, mobBlacklist, configVersion
+                    worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion
             );
         }
 
@@ -400,7 +502,7 @@ public final class ModConfig {
          * removed, duplicates collapsed preserving first-seen order).
          */
         public Instance withWorldBlacklist(List<String> blacklist) {
-            return withBlacklists(normaliseBlacklist(blacklist), mobBlacklist);
+            return withLists(normaliseEntries(blacklist), mobBlacklist, disabledAbilities);
         }
 
         /**
@@ -423,7 +525,7 @@ public final class ModConfig {
          * removed, duplicates collapsed preserving first-seen order).
          */
         public Instance withMobBlacklist(List<String> blacklist) {
-            return withBlacklists(worldBlacklist, normaliseBlacklist(blacklist));
+            return withLists(worldBlacklist, normaliseEntries(blacklist), disabledAbilities);
         }
 
         /**
@@ -436,6 +538,49 @@ public final class ModConfig {
          */
         public boolean isMobBlacklisted(String entityId) {
             return isListed(mobBlacklist, entityId);
+        }
+
+        /**
+         * Returns true if the given Ability id is on the Ability Blacklist.
+         * Disabled Abilities are never newly drawn — natural rolls, Rupture
+         * split copies and Bequest migration skip them; already-rolled mobs
+         * keep theirs. Matching is case-sensitive and trims the input.
+         */
+        public boolean isAbilityDisabled(String id) {
+            if (id == null || disabledAbilities == null) return false;
+            String trimmed = id.trim();
+            for (String raw : disabledAbilities) {
+                if (raw != null && raw.equals(trimmed)) return true;
+            }
+            return false;
+        }
+
+        /**
+         * Returns a copy with a new Ability Blacklist.
+         * The list is defensively copied and normalised (trimmed, blanks
+         * removed, duplicates collapsed preserving first-seen order).
+         */
+        public Instance withDisabledAbilities(List<String> ids) {
+            return withLists(worldBlacklist, mobBlacklist, normaliseEntries(ids));
+        }
+
+        /**
+         * Returns the chance multiplier for the given dimension id:
+         * exact matches win over a {@code namespace:*} wildcard, which wins
+         * over {@code *}; an absent dimension uses the neutral {@code 1.0}.
+         */
+        public double chanceMultiplier(String worldId) {
+            if (worldId == null || worldChanceMultipliers == null) return 1.0;
+            String trimmed = worldId.trim();
+            Double exact = worldChanceMultipliers.get(trimmed);
+            if (exact != null) return exact;
+            int colon = trimmed.indexOf(':');
+            if (colon > 0) {
+                Double namespace = worldChanceMultipliers.get(trimmed.substring(0, colon) + ":*");
+                if (namespace != null) return namespace;
+            }
+            Double all = worldChanceMultipliers.get("*");
+            return all == null ? 1.0 : all;
         }
 
         /** Returns the tier config matching the given enum member. */
@@ -469,35 +614,43 @@ public final class ModConfig {
                     false,   // showNametags
                     List.of(),// worldBlacklist — empty by default (mod active everywhere)
                     List.of(),// mobBlacklist — empty by default (every hostile mob can infuse)
+                    List.of(),// disabledAbilities — empty by default (every ability can be drawn)
+                    Map.of(), // worldChanceMultipliers — empty by default (rate 1.0 everywhere)
                     CURRENT_CONFIG_VERSION
             );
         }
 
         /**
          * Backfills fields missing from an older config file (pre-2.7.0,
-         * pre-mob-blacklist) with their default values, preserving all
-         * existing tier/effect settings. Called on the clamped instance
-         * during {@link ModConfig#load(int)}.
+         * pre-mob-blacklist, pre-2.11.0) with their default values, preserving
+         * all existing tier/effect settings. Called on the clamped instance
+         * during {@link ModConfig#load(List)}.
          * <p>
-         * Without this, upgrading from 2.6.0 would leave
-         * {@code worldBlacklist} null (and pre-2.8.0 files leave
-         * {@code mobBlacklist} null). Older files may also carry a
-         * {@code showAnnouncements} field — Gson ignores unknown fields,
-         * so the removed field is simply dropped.
+         * Older files may also carry a {@code showAnnouncements} field — Gson
+         * ignores unknown fields, so the removed field is simply dropped.
          */
         Instance backfillFromDefaults() {
             if (configVersion >= CURRENT_CONFIG_VERSION) {
-                // Already current — just ensure the blacklists aren't null.
+                // Already current — just ensure the collections aren't null.
                 Instance filled = worldBlacklist == null
                         ? withWorldBlacklist(List.of())
                         : this;
-                return filled.mobBlacklist == null
+                filled = filled.mobBlacklist == null
                         ? filled.withMobBlacklist(List.of())
+                        : filled;
+                filled = filled.disabledAbilities == null
+                        ? filled.withDisabledAbilities(List.of())
+                        : filled;
+                return filled.worldChanceMultipliers == null
+                        ? filled.withChanceMultipliers(Map.of())
                         : filled;
             }
             // Older config — fill in the new fields with defaults.
-            List<String> backfilledWorlds = (worldBlacklist == null) ? List.of() : normaliseBlacklist(worldBlacklist);
-            List<String> backfilledMobs = (mobBlacklist == null) ? List.of() : normaliseBlacklist(mobBlacklist);
+            List<String> backfilledWorlds = (worldBlacklist == null) ? List.of() : normaliseEntries(worldBlacklist);
+            List<String> backfilledMobs = (mobBlacklist == null) ? List.of() : normaliseEntries(mobBlacklist);
+            List<String> backfilledAbilities = (disabledAbilities == null) ? List.of() : normaliseEntries(disabledAbilities);
+            Map<String, Double> backfilledMultipliers = (worldChanceMultipliers == null)
+                    ? Map.of() : worldChanceMultipliers;
             return new Instance(
                     cinder, shade, doom, voidTier,
                     hurtEffectDuration, hurtEffectAmplifier,
@@ -506,19 +659,32 @@ public final class ModConfig {
                     combustExplosionPower, showNametags,
                     backfilledWorlds,
                     backfilledMobs,
+                    backfilledAbilities,
+                    backfilledMultipliers,
                     CURRENT_CONFIG_VERSION
             );
         }
 
-        /** Shared combiner behind {@link #withWorldBlacklist} and {@link #withMobBlacklist}. */
-        private Instance withBlacklists(List<String> worlds, List<String> mobs) {
+        /** Shared combiner behind the list mutators. */
+        private Instance withLists(List<String> worlds, List<String> mobs, List<String> abilities) {
             return new Instance(
                     cinder, shade, doom, voidTier,
                     hurtEffectDuration, hurtEffectAmplifier,
                     tickEffectDuration, tickEffectAmplifier,
                     infernoFireSeconds, acidArmorDamage,
                     combustExplosionPower, showNametags,
-                    worlds, mobs, configVersion
+                    worlds, mobs, abilities, worldChanceMultipliers, configVersion
+            );
+        }
+
+        private Instance withChanceMultipliers(Map<String, Double> multipliers) {
+            return new Instance(
+                    cinder, shade, doom, voidTier,
+                    hurtEffectDuration, hurtEffectAmplifier,
+                    tickEffectDuration, tickEffectAmplifier,
+                    infernoFireSeconds, acidArmorDamage,
+                    combustExplosionPower, showNametags,
+                    worldBlacklist, mobBlacklist, disabledAbilities, multipliers, configVersion
             );
         }
 
@@ -542,13 +708,14 @@ public final class ModConfig {
         }
 
         /**
-         * Normalises a blacklist: trims entries, drops blanks/nulls, removes
-         * duplicates preserving first-seen order. Returns an immutable list.
+         * Normalises a string list (blacklists and Ability ids): trims entries,
+         * drops blanks/nulls, removes duplicates preserving first-seen order.
+         * Returns an immutable list.
          */
-        private static List<String> normaliseBlacklist(List<String> blacklist) {
-            if (blacklist == null) return List.of();
+        private static List<String> normaliseEntries(List<String> entries) {
+            if (entries == null) return List.of();
             Set<String> seen = new LinkedHashSet<>();
-            for (String entry : blacklist) {
+            for (String entry : entries) {
                 if (entry == null) continue;
                 String trimmed = entry.trim();
                 if (!trimmed.isEmpty()) seen.add(trimmed);

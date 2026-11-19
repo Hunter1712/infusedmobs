@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.0] - 2026-11-18
+
+### Added
+
+- **Ability Blacklist** — `disabledAbilities` in the config, plus `/infusedmobs ability disable|enable|list`, removes specific Abilities from **future** acquisition without disabling a mob type. Natural Tier draws, Rupture split copies and Bequest migration skip disabled ids; `/infusedmobs summon` still accepts them as explicit operator intent, and mobs that already rolled one keep it, keep firing it and keep their nametag. Unknown ids are dropped with a warning and tab completion lists the live pool.
+- **Per-dimension chance multiplier** — `worldChanceMultipliers` scales the total natural infusion rate per dimension while preserving the Tier ratios. Exact ids beat `namespace:*`, which beats `*`; `0.0` stops natural rolls only (summon and Bequest still work), and a factor large enough to pass 100% renormalises to exactly 100%. Out-of-range and non-numeric values clamp or drop with a warning.
+- **Minecraft 1.21.11 and 26.2 support** — four jars, four exact manifests, one config version: `2.11.0+1.21.1`, `+1.21.11`, `+26.2` and `+26.3`. Gameplay is identical across them; no jar claims a version range.
+
+### Changed
+
+- **Config version 5 → 6** — old files upgrade automatically on load: `disabledAbilities` and `worldChanceMultipliers` are added empty, with no warnings, and existing tier/effect edits are preserved.
+- **Support policy** — one folder per exact game version, ranges never claimed; adding a version adds a folder and its smoke test, retiring one deletes both (ADR 0007).
+
 ## [2.10.1] - 2026-11-02
 
 ### Fixed

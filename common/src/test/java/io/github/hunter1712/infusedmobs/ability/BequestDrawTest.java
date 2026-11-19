@@ -1,5 +1,7 @@
 package io.github.hunter1712.infusedmobs.ability;
 
+import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.test.FakePlatform;
 import io.github.hunter1712.infusedmobs.test.IsolatedState;
@@ -25,6 +27,10 @@ class BequestDrawTest {
 
     private static void register(String id, TriggerType trigger) {
         TestAbilities.register(id, trigger);
+    }
+
+    private static ModConfig.Instance config() {
+        return InstanceBuilder.valid().build();
     }
 
     @Test
@@ -56,7 +62,7 @@ class BequestDrawTest {
         register("rupture", TriggerType.DEATH);
 
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = MobTierManager.drawTierAbilities(MobTier.CINDER, 2);
+            List<Ability> result = MobTierManager.drawTierAbilities(MobTier.CINDER, 2, config());
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID)),
                     "draw #" + i + " gave Cinder an unmigratable support");
         }
@@ -69,7 +75,7 @@ class BequestDrawTest {
 
         boolean sawBequest = false;
         for (int i = 0; i < 50; i++) {
-            List<Ability> result = MobTierManager.drawTierAbilities(MobTier.SHADE, 2);
+            List<Ability> result = MobTierManager.drawTierAbilities(MobTier.SHADE, 2, config());
             if (result.stream().anyMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID))) {
                 sawBequest = true;
                 break;
@@ -85,7 +91,7 @@ class BequestDrawTest {
         register("rupture", TriggerType.DEATH);
 
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = AbilityRegistry.getSplitCopyAbilities();
+            List<Ability> result = AbilityRegistry.getSplitCopyAbilities(config());
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID)),
                     "copies cannot bequeath, so drawing bequest is dead weight");
         }

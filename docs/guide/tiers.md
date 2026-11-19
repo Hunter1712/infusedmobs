@@ -33,6 +33,17 @@ The tiers are checked **rarest first** (Void, then Doom, then Shade, then Cinder
 
 > The single-roll rule lives in its own unit-tested class; see [docs/adr/](../adr/) for the surrounding architecture.
 
+### Per-dimension chance multiplier
+
+`worldChanceMultipliers` in the config scales every interval above by the same factor, so the Tier ratios never change:
+
+- `0.5` halves the total rate (defaults become 1.25% / 2.5% / 5% / 10%, leaving 81.25% vanilla); `2.0` doubles it.
+- If the scaled total would pass 100%, the intervals are renormalised to fill exactly 100% with the ratios intact.
+- `0.0` rolls nothing naturally in that dimension, while `/infusedmobs summon` and Bequest still work there.
+- Exact dimension ids beat `namespace:*`, which beats `*`; an absent dimension uses `1.0`. A blacklisted dimension or the gamerule off still rolls nothing.
+
+See [configuration.md](configuration.md#per-dimension-chance-multiplier) for the JSON shape and validation.
+
 ## Which mobs can be infused
 
 - Only mobs in the **`MONSTER` category** — zombies, skeletons, spiders, creepers, and other hostile mobs.

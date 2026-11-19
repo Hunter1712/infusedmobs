@@ -1,6 +1,6 @@
 # Infused Mobs — In-Game Smoke Checklist
 
-Release gate: run once per supported version. Jars: `infusedmobs-2.10.1+1.21.1.jar` (`1.21.1/build/libs/`) and `infusedmobs-2.10.1+26.3.jar` (`26.3/build/libs/`).
+Release gate: run once per supported version. Jars: `infusedmobs-2.11.0+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar` and `+26.3.jar`, each under its own `<version>/build/libs/`.
 Needs: fresh world, cheats on, op level 2. Report failures as: version + steps + what happened vs expected.
 
 ## Smoke test record
@@ -8,6 +8,8 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 | Version | Date | Result |
 |---------|------|--------|
 | 1.21.1 | — | pending |
+| 1.21.11 | — | pending |
+| 26.2 | — | pending |
 | 26.3 | — | pending |
 
 ## Setup
@@ -36,14 +38,18 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] `/infusedmobs world add not an id` -> clean invalid-id error, blacklist unchanged.
 - [ ] `/infusedmobs mob add minecraft:spider` -> spiders spawn vanilla; `mob list` shows it; `mob remove minecraft:spider` re-enables natural infusion.
 - [ ] `/gamerule infusedmobs:enabled false` disables the mod fully (vanilla spawns, summon refused); true re-enables. Blacklist + gamerule combine correctly.
+- [ ] `/infusedmobs ability disable combust` -> `ability list` shows it red, an unknown id is rejected with a hint, and `/infusedmobs summon doom zombie combust` still works (summon is explicit intent). `/infusedmobs ability enable combust` restores it.
+- [ ] Hand-edit `disabledAbilities: ["combust"]`, `/infusedmobs reload` -> natural and summon-random draws never contain Combust; a mob that already has it keeps firing it.
+- [ ] Hand-edit `worldChanceMultipliers: {"minecraft:overworld": 0.0}`, `/infusedmobs reload` -> wild overworld mobs spawn vanilla but `/infusedmobs summon` still works there; remove the entry and reload to restore. A malformed value is clamped with a console warning.
 
 ## Persistence
 
 - [ ] Note a few infused mobs (screenshot/F3), save-quit-reload -> same tiers and abilities, split copies stay split copies.
 - [ ] Note a boosted infused mob's max health (e.g. Shade zombie 40 HP), save-quit-reload -> same max health: not multiplied again (stacking) and not deflated to vanilla (#27).
 - [ ] Fly far away and back (chunk unload/reload) -> mobs keep their tiers.
-- [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart, and the file is NOT rewritten with defaults (rewrite = invalid config, report it).
-- [ ] Carry a 2.9.x-era config (no `void` block, 40% Cinder) into 2.10.1 -> on first load the `void` block appears with the 2.5%/4/4.0/4.0 defaults and existing tier edits (including the old Cinder numbers) are preserved.
+- [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart; a valid, current-version file is left untouched. Out-of-range or older-version values are normalised and written back by design (not a bug).
+- [ ] Add a typo to the config, run `/infusedmobs reload` -> command reports the file was invalid and defaults were restored; old file is at `config/infusedmobs.json.bak`.
+- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.11.0 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
 
 ## Regression watch
 

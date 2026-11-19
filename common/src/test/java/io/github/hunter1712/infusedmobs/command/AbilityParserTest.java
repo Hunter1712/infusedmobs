@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Contract for Ability argument parsing: input order preserved,
@@ -27,9 +28,20 @@ class AbilityParserTest {
 
         AbilityParser.Parsed parsed = AbilityParser.parse("ward bane nope ward nope");
 
-        assertEquals(List.of("ward", "bane", "ward"),
+        assertEquals(List.of("ward", "bane"),
                 parsed.abilities().stream().map(Ability::id).toList());
         assertEquals(List.of("nope"), parsed.unknown());
+    }
+
+    @Test
+    void repeatedIdIsDrawnOnce() {
+        TestAbilities.register("siphon", TriggerType.HURT);
+
+        AbilityParser.Parsed parsed = AbilityParser.parse("siphon siphon");
+
+        assertEquals(List.of("siphon"),
+                parsed.abilities().stream().map(Ability::id).toList());
+        assertTrue(parsed.unknown().isEmpty());
     }
 
     @Test

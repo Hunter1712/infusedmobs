@@ -46,7 +46,9 @@ It is generated with defaults on first run. Edit it and run `/infusedmobs reload
   "showNametags": false,
   "worldBlacklist": [],
   "mobBlacklist": [],
-  "configVersion": 5
+  "disabledAbilities": [],
+  "worldChanceMultipliers": {},
+  "configVersion": 6
 }
 ```
 
@@ -79,7 +81,9 @@ Each of `cinder`, `shade`, `doom` and `void` takes the same four fields.
 | `showNametags` | boolean | `false` | `true`/`false` | Tier nametag visibility |
 | `worldBlacklist` | list of strings | `[]` | `namespace:path`, `namespace:*`, `*` | Gating (below) |
 | `mobBlacklist` | list of strings | `[]` | `namespace:path`, `namespace:*`, `*` | Gating (below) |
-| `configVersion` | integer | `5` | — | Internal; **do not edit** |
+| `disabledAbilities` | list of strings | `[]` | registered Ability ids | Future rolls (below) |
+| `worldChanceMultipliers` | object | `{}` | dimension id → `0.0 … 10.0` | Infusion rate (below) |
+| `configVersion` | integer | `6` | — | Internal; **do not edit** |
 
 Notes:
 
@@ -137,6 +141,42 @@ The same wildcard shapes work here (`spiders:*` covers every type under that nam
 
 Both lists accept vanilla or modded ids. Entries are trimmed, blanks are dropped, duplicates are collapsed (first occurrence kept), and ids that aren't shaped `namespace:path`, `namespace:*` or `*` — including partial patterns (`backrooms:level*`), extra colons (`a:b:c`) and entries with spaces — are dropped with a warning.
 
+## Ability Blacklist
+
+Ability ids excluded from **future acquisition**. A disabled ability is never drawn by a natural Tier roll, a Rupture split copy or a Bequest conversion.
+
+```json
+"disabledAbilities": ["combust", "thorns"]
+```
+
+- Ids are the bare ability ids from [abilities.md](abilities.md) (`bane`, `thorns`, `rupture`, …), **not** `namespace:path` resource ids.
+- `/infusedmobs summon` **bypasses** this list — explicit operator intent can still summon a disabled ability.
+- **Non-retroactive**: mobs that already rolled a disabled ability keep it, keep firing it and keep it in their nametag. Reloading never rewrites or re-rolls an existing mob.
+- Entries are trimmed, blanks dropped, duplicates collapsed, and unknown ids dropped with a warning — one typo does not discard the rest of the list.
+- Because each Tier's `abilityCount` still clamps to the full pool size, disabling many abilities makes draws shorter rather than raising an error.
+- Manage it at runtime with `/infusedmobs ability disable|enable|list`; both commands persist immediately.
+
+## Per-dimension chance multiplier
+
+`worldChanceMultipliers` scales the **total** infusion rate in a dimension without changing the Tier ratios:
+
+```json
+"worldChanceMultipliers": {
+  "minecraft:overworld": 0.5,
+  "minecraft:the_nether": 2.0,
+  "twilightforest:*": 0.0
+}
+```
+
+- The multiplier scales every Tier chance together: all four intervals shrink or grow by the same factor, so the shares between Cinder, Shade, Doom and Void stay as configured.
+- `1.0` (or an absent dimension) is exactly today's rate and distribution.
+- `0.5` halves the total rate, `2.0` doubles it. Above `1 / total-chance` the intervals are **renormalised to exactly 100%** with the ratios intact, so very large factors cannot overflow the roll.
+- `0.0` stops **natural** rolls in that dimension only. The mod stays active there: `/infusedmobs summon` and Bequest conversions still work. This is the difference from the World Blacklist, which disables every path.
+- Precedence: an exact dimension id wins over a `namespace:*` wildcard, which wins over the global `*` key, which falls back to `1.0`.
+- The World Blacklist and Gamerule Gate still dominate — a blacklisted dimension or a disabled gamerule rolls nothing at any multiplier.
+- Changes apply on the next roll after `/infusedmobs reload`. Existing Infused Mobs and persisted rolls are untouched, and Rupture split-copy stats and Bequest conversions are unaffected because they are not chance-driven.
+- Values are clamped into `0.0 … 10.0`; non-numeric values and malformed dimension ids are dropped with a warning.
+
 ## Validation, clamping and backfill
 
 On load (at startup and on `/infusedmobs reload`) the config is **repaired rather than discarded**:
@@ -148,17 +188,20 @@ On load (at startup and on `/infusedmobs reload`) the config is **repaired rathe
    - multipliers below `1.0` clamp to `1.0`; above `1000` (including infinity) clamp to `1000`.
    - `combustExplosionPower` clamps into `0.5 … 10`.
    - malformed blacklist ids are dropped (anything not shaped `namespace:path`, `namespace:*` or `*`).
+   - `disabledAbilities` ids not registered in the live Ability pool are dropped with a warning; valid ids are kept.
+   - `worldChanceMultipliers` drops malformed dimension ids and non-numeric values, clamps each value into `0.0 … 10.0`, and treats `NaN` as the neutral `1.0`.
 3. **Missing fields** (e.g. an older config) are **backfilled from defaults**, so your existing tier/effect edits survive an upgrade. Unknown or removed fields (such as `showAnnouncements` from older versions) are ignored.
 
 If anything was repaired, the corrected file is **written back to disk**. A valid, in-range, current-version config is left untouched.
 
-> This corrects a common misconception: it isn't only malformed JSON that gets rewritten. A config missing newer fields, or holding any out-of-range value, is normalised and saved. See `configVersion` in the file — `5` is current, and older versions are backfilled.
+> This corrects a common misconception: it isn't only malformed JSON that gets rewritten. A config missing newer fields, or holding any out-of-range value, is normalised and saved. See `configVersion` in the file — `6` is current, and older versions are backfilled.
 
-`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier). Leave it alone.
+`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier, `v6` = 2.11.0 added `disabledAbilities` and `worldChanceMultipliers`). Leave it alone.
 
 ## Reloading
 
 - `/infusedmobs reload` re-reads the file and refreshes nametags — no restart needed.
 - Ability effect values are read **at fire time**, so duration/amplifier changes apply to the next hit or tick.
 - Blacklist changes apply on the next spawn decision.
+- Ability Blacklist changes apply to future draws; already-rolled mobs keep their ability.
 - Tier spawn chances apply to future rolls; already-assigned mobs keep their persisted roll.

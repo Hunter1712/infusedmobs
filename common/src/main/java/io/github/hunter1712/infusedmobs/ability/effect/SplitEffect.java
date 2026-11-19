@@ -15,8 +15,9 @@ import java.util.function.Consumer;
 
 /**
  * Spawns 2 copies of the dying mob's entity type at 60% max health.
- * Each copy receives Cinder-tier stats and 1 random ability — Rupture and
- * Bequest are excluded (any other, including Combust, is fair game).
+ * Each copy receives Cinder-tier stats and 1 random ability — Rupture,
+ * Bequest and Ability-Blacklist ids are excluded (any other, including
+ * Combust, is fair game).
  */
 public final class SplitEffect {
 

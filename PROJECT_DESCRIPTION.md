@@ -16,7 +16,7 @@ Tiers roll as a single uniform decision, so at default settings about **62.5% of
 ## Requirements
 
 - **Fabric Loader 0.19.3+** and **Fabric API**
-- Minecraft **1.21.1** (Java 21+) or **26.3** (Java 25+) — download the jar for your exact game version (e.g. `infusedmobs-2.10.1+1.21.1.jar`, `infusedmobs-2.10.1+26.3.jar`)
+- Minecraft **1.21.1** or **1.21.11** (Java 21+), or **26.2** or **26.3** (Java 25+) — download the jar for your exact game version (e.g. `infusedmobs-2.11.0+1.21.11.jar`, `infusedmobs-2.11.0+26.2.jar`)
 - Install on both client and server
 
 ## Installation

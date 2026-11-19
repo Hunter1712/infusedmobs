@@ -30,11 +30,12 @@ public class InfusedMobsMod implements ModInitializer {
 
         Platform.setProvider(new VersionPlatform());
         // Registration precedes config load: per-Tier ability counts clamp
-        // against the live Ability pool size, so the pool must exist first
-        // and its size is passed in — config never pulls the pool itself.
+        // against the live Ability pool size and the Ability Blacklist is
+        // validated against its ids, so the pool must exist first and its ids
+        // are passed in — config never pulls the pool itself.
         // Effect lambdas read config lazily at fire time, so order is safe.
         AbilityRegistry.registerAll();
-        ModConfig.load(AbilityRegistry.getAllAbilityIds().size());
+        ModConfig.load(AbilityRegistry.getAllAbilityIds());
         ModGameRules.register();
         MobTickTrigger.register();
         MobHurtTrigger.register();

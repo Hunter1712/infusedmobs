@@ -13,4 +13,6 @@ rootProject.name = 'infusedmobs'
 
 include 'common'
 include '1.21.1'
+include '1.21.11'
+include '26.2'
 include '26.3'

@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.config;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * One-liner builder for config records in tests.
@@ -24,6 +25,8 @@ public final class InstanceBuilder {
     private boolean showNametags = true;
     private List<String> worldBlacklist = List.of();
     private List<String> mobBlacklist = List.of();
+    private List<String> disabledAbilities = List.of();
+    private Map<String, Double> worldChanceMultipliers = Map.of();
     private int configVersion = 4;
 
     private InstanceBuilder() {}
@@ -82,6 +85,16 @@ public final class InstanceBuilder {
         return this;
     }
 
+    public InstanceBuilder disabledAbilities(List<String> ids) {
+        disabledAbilities = ids;
+        return this;
+    }
+
+    public InstanceBuilder multipliers(Map<String, Double> multipliers) {
+        worldChanceMultipliers = multipliers;
+        return this;
+    }
+
     public InstanceBuilder version(int version) {
         configVersion = version;
         return this;
@@ -94,6 +107,6 @@ public final class InstanceBuilder {
                 tickEffectDuration, tickEffectAmplifier,
                 infernoFireSeconds, acidArmorDamage,
                 combustExplosionPower, showNametags,
-                worldBlacklist, mobBlacklist, configVersion);
+                worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion);
     }
 }

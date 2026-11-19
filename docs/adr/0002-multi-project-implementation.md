@@ -1,3 +1,6 @@
+NOTE: the version set in this ADR is historical (`1.20.x` is dropped).
+Current policy and the four exact folders are in ADR 0007.
+
 # Multi-project implementation with Gradle subprojects and shims
 
 We implemented ADR 0001's decision as `common` + `1.20.x`/`1.21.x`/`26.x` Gradle subprojects (`settings.gradle`) with `common/src/main/java` shared via `sourceSets { srcDir "${rootProject.projectDir}/common/src/main/java" }` (`26.x/build.gradle:32`) and version-specific shims (`gamerules/ModGameRules.java`, `tier/TierSavedData.java`, `fabric.mod.json` with `~mc` and `java >=17/21/25`, `infusedmobs.mixins.json` with `JAVA_17/21/25`). Artifacts use `mod_version+mc` (`2.8.0+1.20.x` etc) per Q7 A and collects `*/build/libs/` via `./gradlew build`. CI builds every subproject on its JDK plus a docs-lint job (`build.yml`).

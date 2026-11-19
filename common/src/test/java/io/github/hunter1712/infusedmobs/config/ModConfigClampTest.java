@@ -17,16 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ModConfigClampTest {
 
-    private static final int POOL = 14;
+    private static final List<String> KNOWN = List.of("bane", "chill", "ward", "rupture", "bequest");
+    private static final int POOL = KNOWN.size();
 
     private static List<String> clampWarnings(ModConfig.Instance instance) {
         List<String> warnings = new ArrayList<>();
-        instance.clamped(POOL, warnings);
+        instance.clamped(POOL, KNOWN, warnings);
         return warnings;
     }
 
     private static ModConfig.Instance clamped(ModConfig.Instance instance) {
-        return instance.clamped(POOL, new ArrayList<>());
+        return instance.clamped(POOL, KNOWN, new ArrayList<>());
     }
 
     @Test
@@ -40,6 +41,8 @@ class ModConfigClampTest {
         assertTrue(warnings.get(0).contains("cinder.spawnChance"));
         assertTrue(warnings.get(0).contains("1.5"));
         assertTrue(warnings.get(1).contains("tiers sum to"));
+        assertTrue(warnings.get(1).contains("renormalised"),
+                "warning must describe what the roller actually does with an over-budget sum");
     }
 
     @Test
@@ -173,7 +176,7 @@ class ModConfigClampTest {
         ModConfig.Instance once = clamped(instance);
         List<String> secondWarnings = new ArrayList<>();
 
-        assertEquals(once, once.clamped(POOL, secondWarnings));
+        assertEquals(once, once.clamped(POOL, KNOWN, secondWarnings));
         assertTrue(secondWarnings.isEmpty(), "re-clamping must warn nothing so disk converges");
     }
 }

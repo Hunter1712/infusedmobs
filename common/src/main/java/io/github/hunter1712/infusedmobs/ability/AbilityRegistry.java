@@ -178,22 +178,44 @@ public final class AbilityRegistry {
      * e.g. Rupture split copies draw with {@link #RUPTURE_ID} (and
      * {@link #BEQUEST_ID}) excluded so a copy can never split further; any other ability (including Combust)
      * is still available. There is no retry loop; the draw is filtered at
-     * the pool level.
+     * the pool level. Abilities on the live config's Ability Blacklist are
+     * removed the same way.
      *
      * @return a shuffled, unmodifiable list (may be shorter than {@code count})
      */
     public static List<Ability> getRandomAbilities(int count, String... excludedIds) {
-        return SHARED.random(count, ThreadLocalRandom.current(), excludedIds);
+        return getRandomAbilities(count, ThreadLocalRandom.current(), ModConfig.get(), excludedIds);
     }
 
     /**
      * Seeded draw behind {@link #getRandomAbilities(int, String...)}: the
      * same seed draws the same set, so distribution tests pin the
      * exclusion rule without flakiness. Live code uses the unseeded
-     * overload.
+     * overload. Pure: no config, no Ability Blacklist.
      */
     public static List<Ability> getRandomAbilities(int count, Random random, String... excludedIds) {
         return SHARED.random(count, random, excludedIds);
+    }
+
+    /**
+     * Live draw that also excludes every Ability disabled in {@code config}.
+     * The caller supplies the instance so the exclusion matrix is testable
+     * with an explicit config; the seeded overload below stays pure.
+     */
+    public static List<Ability> getRandomAbilities(int count, ModConfig.Instance config, String... excludedIds) {
+        return getRandomAbilities(count, ThreadLocalRandom.current(), config, excludedIds);
+    }
+
+    /** Seeded Ability-Blacklist draw behind {@link #getRandomAbilities(int, ModConfig.Instance, String...)}. */
+    public static List<Ability> getRandomAbilities(int count, Random random, ModConfig.Instance config,
+                                                   String... excludedIds) {
+        // shortcut: the blacklist only gates new draws, existing rolls keep their abilities, upgrade when a strip-existing mode is requested.
+        if (config == null || config.disabledAbilities().isEmpty()) {
+            return SHARED.random(count, random, excludedIds);
+        }
+        List<String> all = new ArrayList<>(List.of(excludedIds));
+        all.addAll(config.disabledAbilities());
+        return SHARED.random(count, random, all.toArray(String[]::new));
     }
 
     /**
@@ -202,11 +224,12 @@ public final class AbilityRegistry {
      * can never split further while every other Ability (including Combust)
      * stays available. Bequest is excluded because copies can neither give
      * nor receive migration — drawing it would be dead weight.
+     * Ability-Blacklist entries are excluded as well.
      *
      * @return one-element or empty unmodifiable list
      */
-    public static List<Ability> getSplitCopyAbilities() {
-        return getRandomAbilities(1, RUPTURE_ID, BEQUEST_ID);
+    public static List<Ability> getSplitCopyAbilities(ModConfig.Instance config) {
+        return getRandomAbilities(1, config, RUPTURE_ID, BEQUEST_ID);
     }
 
     /**

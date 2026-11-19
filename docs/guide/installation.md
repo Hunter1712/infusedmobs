@@ -6,12 +6,12 @@
 |-------------|---------|
 | **Fabric Loader** | 0.19.3 or newer |
 | **Fabric API** | Any build matching your Minecraft version |
-| **Java** | 21+ on 1.21.1 · 25+ on 26.3 |
+| **Java** | 21+ on 1.21.1 / 1.21.11 · 25+ on 26.2 / 26.3 |
 | **Side** | Install on **both client and server** |
 
 You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api) first. Infused Mobs has no other dependencies and adds no custom blocks, items, effects or world generation.
 
-> The mod builds against Fabric API `0.116.6+1.21.1` and `0.162.0+26.3`, but declares `fabric-api: "*"` — any Fabric API build for your game version works, and you do **not** need to match those exact numbers.
+> The mod builds against Fabric API `0.116.6+1.21.1`, `0.141.6+1.21.11`, `0.161.0+26.2` and `0.162.0+26.3`, but declares `fabric-api: "*"` — any Fabric API build for your game version works, and you do **not** need to match those exact numbers.
 
 ## Steps
 
@@ -21,8 +21,10 @@ You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](htt
 
    | Minecraft | Download |
    |-----------|----------|
-   | 1.21.1 | `infusedmobs-2.10.1+1.21.1.jar` |
-   | 26.3 | `infusedmobs-2.10.1+26.3.jar` |
+   | 1.21.1 | `infusedmobs-2.11.0+1.21.1.jar` |
+   | 1.21.11 | `infusedmobs-2.11.0+1.21.11.jar` |
+   | 26.2 | `infusedmobs-2.11.0+26.2.jar` |
+   | 26.3 | `infusedmobs-2.11.0+26.3.jar` |
 
    Each jar loads **only** on the exact Minecraft version it was built and smoke-tested against. Downloading the wrong jar is the most common install mistake.
 
@@ -31,7 +33,7 @@ You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](htt
    - Server: the server's `mods/` folder
 5. **Launch the game.** Infused Mobs writes `config/infusedmobs.json` on first run and logs `InfusedMobs initializing...` to the console.
 
-> New in 2.10.0: a fourth tier (**Void**) joins Cinder, Shade and Doom, and tier nametags are **off by default** — they never appeared for players before, and existing configs keep their current `showNametags` value. Old configs gain the `void` tier block automatically on first load (see [configuration.md](configuration.md#validation-clamping-and-backfill)).
+> New in 2.11.0: an **Ability Blacklist** and a per-dimension **chance multiplier** are configurable without a restart (see [configuration.md](configuration.md)), and jars now exist for 1.21.11 and 26.2 alongside 1.21.1 and 26.3. New in 2.10.0: a fourth tier (**Void**) joins Cinder, Shade and Doom, and tier nametags are **off by default** — they never appeared for players before, and existing configs keep their current `showNametags` value. Old configs gain the `void` tier block automatically on first load (see [configuration.md](configuration.md#validation-clamping-and-backfill)).
 
 ## Client vs server
 

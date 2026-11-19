@@ -85,11 +85,12 @@ public final class BequestEffect {
 
     /**
      * Pure conversion plan behind {@link #apply}: selects the dead mob's
-     * transferable (non-Bequest) abilities that still exist in the live pool,
-     * then hands them out one at a time to each eligible ally — not already
-     * tiered, not a split copy, a hostile monster, not blacklisted — nearest
-     * first. Each ally receives at most one ability (Cinder's cap); once the
-     * dead mob's abilities are exhausted the remaining allies stay vanilla.
+     * transferable (non-Bequest, still registered, not Ability-Blacklisted)
+     * abilities, then hands them out one at a time to each eligible ally —
+     * not already tiered, not a split copy, a hostile monster, not
+     * blacklisted — nearest first. Each ally receives at most one ability
+     * (Cinder's cap); once the dead mob's abilities are exhausted the
+     * remaining allies stay vanilla.
      *
      * @param deadIds   the dead mob's persisted ability ids
      * @param allies    nearby mobs, pre-sorted nearest first
@@ -106,6 +107,7 @@ public final class BequestEffect {
         List<String> transferable = deadIds.stream()
                 .filter(id -> !id.equals(AbilityRegistry.BEQUEST_ID))
                 .filter(knownIds::contains)
+                .filter(id -> !config.isAbilityDisabled(id))
                 .distinct()
                 .toList();
         if (transferable.isEmpty()) return List.of();

@@ -93,10 +93,11 @@ public final class MobTierManager {
             return;
         }
 
-        MobTier tier = decideTier(mob.getRandom().nextDouble(), config);
+        double chanceMultiplier = config.chanceMultiplier(Platform.hooks().dimensionId(serverLevel));
+        MobTier tier = decideTier(mob.getRandom().nextDouble(), chanceMultiplier, config);
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
-            List<Ability> abilities = drawTierAbilities(tier, tierConfig.abilityCount());
+            List<Ability> abilities = drawTierAbilities(tier, tierConfig.abilityCount(), config);
             Platform.hooks().storeRoll(serverLevel, uuid, track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
                     tierConfig.healthMultiplier(), 1.0, config));
             return;
@@ -182,14 +183,27 @@ public final class MobTierManager {
      * equals its configured chance and the remainder rolls nothing.
      * Rarest first (Void, Doom, Shade, then Cinder) so over-budget configs
      * truncate the common Tier first, never the rare one.
+     * <p>
+     * The caller's dimension chance multiplier scales every interval
+     * together, so the Tier ratios stay intact. When the scaled total would
+     * pass 100% the intervals are renormalised to total exactly 100%; a
+     * multiplier of {@code 1.0} leaves today's distribution untouched.
      *
+     * @param chanceMultiplier the dimension's configured multiplier
      * @return the rolled Tier, or null for nothing
      */
-    static MobTier decideTier(double roll, ModConfig.Instance config) {
+    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config) {
         double voidChance = config.forTier(MobTier.VOID).spawnChance();
         double doom = config.forTier(MobTier.DOOM).spawnChance();
         double shade = config.forTier(MobTier.SHADE).spawnChance();
         double cinder = config.forTier(MobTier.CINDER).spawnChance();
+        double total = voidChance + doom + shade + cinder;
+        double scale = chanceMultiplier;
+        if (total > 0.0 && total * scale > 1.0) scale = 1.0 / total;
+        voidChance *= scale;
+        doom *= scale;
+        shade *= scale;
+        cinder *= scale;
         if (roll < voidChance) return MobTier.VOID;
         if (roll < voidChance + doom) return MobTier.DOOM;
         if (roll < voidChance + doom + shade) return MobTier.SHADE;
@@ -259,7 +273,8 @@ public final class MobTierManager {
      * <ul>
      *   <li>Cinder health multiplier (1.0× base at defaults)</li>
      *   <li>60% of boosted max health</li>
-     *   <li>1 random ability — Rupture and Bequest excluded at the draw, so a
+     *   <li>1 random ability — Rupture, Bequest and disabled Ability ids
+     *       excluded at the draw, so a
      *       copy can never split further and never draws dead-weight support;
      *       every other ability (including Combust) is still possible</li>
      *   <li>Greyscale nametag</li>
@@ -270,11 +285,12 @@ public final class MobTierManager {
      * Infused Mob.
      */
     public static void applyCinderTierToSplitCopy(Mob copy) {
-        List<Ability> abilities = AbilityRegistry.getSplitCopyAbilities();
+        ModConfig.Instance config = ModConfig.get();
+        List<Ability> abilities = AbilityRegistry.getSplitCopyAbilities(config);
 
         Rolled rolled = track(copy, new Rolled.Split(idsOf(abilities)),
-                ModConfig.get().forTier(MobTier.CINDER).healthMultiplier(),
-                InfusionStats.SPLIT_HEALTH_FRACTION, ModConfig.get());
+                config.forTier(MobTier.CINDER).healthMultiplier(),
+                InfusionStats.SPLIT_HEALTH_FRACTION, config);
         if (copy.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, copy.getUUID(), rolled);
         }
@@ -359,13 +375,14 @@ public final class MobTierManager {
      * Draws a Tier's natural-roll abilities through the Ability pool:
      * Cinder draws with Bequest excluded (a single-Ability support would
      * fizzle — there is nothing to migrate), Shade, Doom and Void draw the
-     * full pool. Tier knowledge lives on this side of the Ability pool →
-     * Infusion seam, never inside the pool itself.
+     * full enabled pool. Abilities on the Ability Blacklist are never drawn.
+     * Tier knowledge lives on this side of the Ability pool → Infusion seam,
+     * never inside the pool itself.
      */
-    public static List<Ability> drawTierAbilities(MobTier tier, int count) {
+    public static List<Ability> drawTierAbilities(MobTier tier, int count, ModConfig.Instance config) {
         return tier == MobTier.CINDER
-                ? AbilityRegistry.getRandomAbilities(count, AbilityRegistry.BEQUEST_ID)
-                : AbilityRegistry.getRandomAbilities(count);
+                ? AbilityRegistry.getRandomAbilities(count, config, AbilityRegistry.BEQUEST_ID)
+                : AbilityRegistry.getRandomAbilities(count, config);
     }
 
     /**

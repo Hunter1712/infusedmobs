@@ -110,6 +110,20 @@ public final class InfusedMobsCommand {
                                 .executes(InfusedMobsCommand::mobList))
                         .executes(InfusedMobsCommand::mobList))
 
+                // --- ability ---
+                .then(Commands.literal("ability")
+                        .then(Commands.literal("disable")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .suggests(InfusedMobsCommand::suggestAbilityIds)
+                                        .executes(ctx -> mutateAbilityBlacklist(ctx, true))))
+                        .then(Commands.literal("enable")
+                                .then(Commands.argument("id", StringArgumentType.word())
+                                        .suggests(InfusedMobsCommand::suggestAbilityIds)
+                                        .executes(ctx -> mutateAbilityBlacklist(ctx, false))))
+                        .then(Commands.literal("list")
+                                .executes(InfusedMobsCommand::abilityList))
+                        .executes(InfusedMobsCommand::abilityList))
+
                 // --- reload ---
                 .then(Commands.literal("reload")
                         .executes(InfusedMobsCommand::executeReload))
@@ -179,6 +193,10 @@ public final class InfusedMobsCommand {
         source.sendSystemMessage(Component.literal(
                 "§f/infusedmobs mob list §7— show blacklisted mob types"));
         source.sendSystemMessage(Component.literal(
+                "§f/infusedmobs ability disable|enable <id> §7— stop/restore an ability for future rolls"));
+        source.sendSystemMessage(Component.literal(
+                "§f/infusedmobs ability list §7— show enabled and disabled abilities"));
+        source.sendSystemMessage(Component.literal(
                 "§f/gamerule infusedmobs:enabled [true|false] §7— enable/disable the mod in this world"));
         source.sendSystemMessage(Component.literal(
                 "§f/infusedmobs reload §7— reload config from disk"));
@@ -208,11 +226,20 @@ public final class InfusedMobsCommand {
     private static int setNametags(CommandContext<CommandSourceStack> ctx, boolean show) {
         CommandSourceStack source = ctx.getSource();
         ModConfig.Instance updated = ModConfig.get().withShowNametags(show);
-        ModConfig.swapInstance(updated);
+        boolean saved = ModConfig.swapInstance(updated);
         NametagPresentation.refresh(source.getServer(), show);
+        if (!saved) return configWriteFailed(source);
         source.sendSuccess(() -> Component.literal(
                 "§eNametags turned " + (show ? "§aON" : "§cOFF")), true);
         return 1;
+    }
+
+    /** Shared failure for a config change that could not be written to disk. */
+    private static int configWriteFailed(CommandSourceStack source) {
+        source.sendFailure(Component.literal(
+                "§cConfig change is active now but could not be saved — it will be lost on restart. "
+                        + "Check the server log and the config file's permissions."));
+        return 0;
     }
 
     // ========================================
@@ -243,7 +270,7 @@ public final class InfusedMobsCommand {
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.worldBlacklist(), worldId, add);
         var terminal = reportBlacklistNoChange(source, "World", worldId, edited.outcome());
         if (terminal.isPresent()) return terminal.get();
-        ModConfig.swapInstance(current.withWorldBlacklist(edited.updated()));
+        if (!ModConfig.swapInstance(current.withWorldBlacklist(edited.updated()))) return configWriteFailed(source);
 
         if (add) {
             source.sendSuccess(() -> Component.literal(
@@ -315,7 +342,7 @@ public final class InfusedMobsCommand {
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.mobBlacklist(), entityId, add);
         var terminal = reportBlacklistNoChange(source, "Mob", entityId, edited.outcome());
         if (terminal.isPresent()) return terminal.get();
-        ModConfig.swapInstance(current.withMobBlacklist(edited.updated()));
+        if (!ModConfig.swapInstance(current.withMobBlacklist(edited.updated()))) return configWriteFailed(source);
 
         if (add) {
             source.sendSuccess(() -> Component.literal(
@@ -348,6 +375,60 @@ public final class InfusedMobsCommand {
             source.sendSystemMessage(Component.literal("§f - " + entry));
         }
         return 1;
+    }
+
+    // ========================================
+    // /infusedmobs ability disable|enable <id> | list
+    // ========================================
+
+    /** Shared add/remove behind {@code ability disable|enable}: edits, persists, and reports. */
+    private static int mutateAbilityBlacklist(CommandContext<CommandSourceStack> ctx, boolean disable) {
+        CommandSourceStack source = ctx.getSource();
+        String id = StringArgumentType.getString(ctx, "id").toLowerCase(Locale.ROOT);
+        if (AbilityRegistry.getById(id) == null) {
+            sendUnknownAbilities(ctx, List.of(id));
+            return 0;
+        }
+
+        ModConfig.Instance current = ModConfig.get();
+        BlacklistEdit.Result edited = BlacklistEdit.edit(current.disabledAbilities(), id, disable);
+        var terminal = reportBlacklistNoChange(source, "Ability", id, edited.outcome());
+        if (terminal.isPresent()) return terminal.get();
+        if (!ModConfig.swapInstance(current.withDisabledAbilities(edited.updated()))) return configWriteFailed(source);
+
+        if (disable) {
+            source.sendSuccess(() -> Component.literal(
+                    "§eDisabled §f" + id + " §e— future rolls no longer draw it. "
+                            + "Existing mobs keep it."), true);
+        } else {
+            source.sendSuccess(() -> Component.literal(
+                    "§eEnabled §f" + id + " §e— future rolls can draw it again."), true);
+        }
+        return 1;
+    }
+
+    /** Lists every Ability with its enabled/disabled state. */
+    private static int abilityList(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        List<String> ids = AbilityRegistry.getAllAbilityIds();
+        ModConfig.Instance config = ModConfig.get();
+        source.sendSuccess(() -> Component.literal(
+                "§eAbilities (" + ids.size() + ") — §agreen = enabled§e, §cred = disabled§e:"), false);
+        for (String id : ids) {
+            boolean disabled = config.isAbilityDisabled(id);
+            source.sendSystemMessage(Component.literal(
+                    (disabled ? "§c - " : "§a - ") + id + (disabled ? " §7(disabled)" : "")));
+        }
+        return 1;
+    }
+
+    /** Tab-completion provider suggesting every registered Ability id. */
+    private static CompletableFuture<Suggestions> suggestAbilityIds(
+            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+        for (String id : AbilityRegistry.getAllAbilityIds()) {
+            builder.suggest(id);
+        }
+        return builder.buildFuture();
     }
 
     /** Tab-completion provider suggesting hostile (infusable) entity ids. */
@@ -385,8 +466,18 @@ public final class InfusedMobsCommand {
     /** Reloads config from disk and refreshes nametags. */
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        ModConfig.load(AbilityRegistry.getAllAbilityIds().size());
+        ModConfig.LoadResult result = ModConfig.load(AbilityRegistry.getAllAbilityIds());
         NametagPresentation.refresh(source.getServer(), ModConfig.get().showNametags());
+        if (result == ModConfig.LoadResult.REPAIRED) {
+            source.sendFailure(Component.literal("§cConfig file was invalid — defaults are active. "
+                    + "Your old file is at config/infusedmobs.json.bak."));
+            return 0;
+        }
+        if (result == ModConfig.LoadResult.UNREADABLE) {
+            source.sendFailure(Component.literal("§cConfig file could not be read — defaults are active "
+                    + "and the file was left untouched. Check the server log."));
+            return 0;
+        }
         source.sendSuccess(() -> Component.literal("§aConfig reloaded from disk."), true);
         return 1;
     }
@@ -458,7 +549,7 @@ public final class InfusedMobsCommand {
         List<Ability> finalAbilities = (abilities != null && !abilities.isEmpty())
                 ? abilities
                 : MobTierManager.drawTierAbilities(tier,
-                        ModConfig.get().forTier(tier).abilityCount());
+                        ModConfig.get().forTier(tier).abilityCount(), ModConfig.get());
         if (!MobTierManager.assignSpecificTier(mob, tier, finalAbilities)) {
             // Single-sourced wording: the second gate reuses the already
             // computed status through the summon seam instead of its own

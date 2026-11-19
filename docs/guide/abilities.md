@@ -68,7 +68,7 @@ Duration and amplifier are configurable (`tickEffectDuration`, `tickEffectAmplif
 When a mob with Rupture dies it spawns **2 copies of itself**:
 
 - Each copy has **Cinder stats** — vanilla max health at the Cinder 1.0× multiplier — but starts at **60% of it**.
-- Each copy gets **1 random ability**, drawn with `rupture` and `bequest` excluded — so a copy can never split again and never draws dead-weight support. Any other ability, including **Combust**, is possible.
+- Each copy gets **1 random ability**, drawn with `rupture`, `bequest` and every Ability-Blacklist id excluded — so a copy can never split again, never draws dead-weight support, and never reintroduces a disabled ability. Any other ability, including **Combust**, is possible.
 - Copies show a **grey nametag** with no Tier colour, and grant the **Cinder XP multiplier** (vanilla at defaults).
 - Their split-copy status is persisted **before** they enter the world, so chunk reloads and restarts keep them as copies — they can never be re-rolled into a normal Infused Mob.
 - In a blacklisted dimension or with the gamerule off, Rupture spawns **no copies** — the same gate as every other infusion path.
@@ -86,7 +86,7 @@ When a mob with Combust dies it detonates around itself:
 
 When a mob with Bequest dies it converts nearby **vanilla** mobs into **Cinder** Infused Mobs:
 
-- Source is the dead mob's own set **minus Bequest itself**, filtered to ids still registered in the Ability pool — support is consumed, never inherited, so a sole-Bequest death (or one with no known non-Bequest ids) fizzles.
+- Source is the dead mob's own set **minus Bequest itself**, filtered to ids still registered in the Ability pool and enabled on the Ability Blacklist — support is consumed, never inherited, so a sole-Bequest death (or one with no known non-Bequest ids) fizzles.
 - Recipients are the nearest **living vanilla hostile mobs** within **8 blocks** — not already an Infused Mob, not Rupture split copies, not on the Mob Blacklist. Each convert receives exactly one Ability, paired in rolled order; once the dead mob's abilities are exhausted, remaining allies stay vanilla.
 - Each convert is persisted as a normal Cinder roll, so it keeps its Tier and Ability across chunk reloads and restarts. Its stats use the configured Cinder multiplier (1.0× at defaults).
 - Gating is unchanged: blacklisted dimensions and gamerule-off worlds convert nothing.
@@ -102,5 +102,22 @@ When a mob with Bequest dies it converts nearby **vanilla** mobs into **Cinder**
 | Cinder | Never draws `bequest` (a single-Ability support would have nothing to migrate) |
 
 Because the pool mixes all three trigger types, a mob's abilities can be a mix — for example a Doom mob could have one HURT ability, one TICK buff and Combust. A Rupture copy draws from the same pool but always with `rupture` and `bequest` removed, and its single draw is filtered the same way.
+
+## Ability Blacklist
+
+You can remove specific abilities from **future** rolls without changing the pool size or disabling a mob type. Disable them by id in `disabledAbilities` in the config, or at runtime with `/infusedmobs ability disable <id>`.
+
+A disabled ability is **never newly acquired**:
+
+- natural Tier draws skip it for every Tier;
+- Rupture split-copy draws skip it;
+- Bequest never migrates it to a convert.
+
+It is not removed from the world:
+
+- `/infusedmobs summon` still accepts it as explicit operator intent, like the Mob Blacklist;
+- mobs that already rolled it **keep it**, keep firing it and keep showing it in their nametag — no saved roll is rewritten and no mob is re-rolled when you reload.
+
+Because `abilityCount` is still clamped to the full pool size, disabling many abilities makes draws **shorter** rather than failing. Re-enabling an id restores it to the pool immediately on the next roll.
 
 The ability **IDs** above are what you type for `/infusedmobs summon`. See [commands.md](commands.md#infusedmobs-summon) for syntax and tab-completion.

@@ -208,6 +208,34 @@ class BequestEffectTest {
     }
 
     @Test
+    void disabledAbilityIsNeverTransferred() {
+        ModConfig.Instance config = InstanceBuilder.valid()
+                .disabledAbilities(List.of("bane"))
+                .build();
+
+        List<BequestEffect.Conversion> conversions =
+                BequestEffect.planConversions(List.of("bane", "chill"), List.of(
+                        candidate("minecraft:zombie", MobCategory.MONSTER.name(), false, false),
+                        candidate("minecraft:skeleton", MobCategory.MONSTER.name(), false, false)),
+                        KNOWN_IDS, config, true);
+
+        assertEquals(List.of(new BequestEffect.Conversion(0, "chill")), conversions);
+    }
+
+    @Test
+    void onlyDisabledAbilitiesConvertNothing() {
+        ModConfig.Instance config = InstanceBuilder.valid()
+                .disabledAbilities(List.of("bane", "chill"))
+                .build();
+
+        List<BequestEffect.Conversion> conversions =
+                BequestEffect.planConversions(List.of("bane", "chill"), List.of(candidate("minecraft:zombie",
+                        MobCategory.MONSTER.name(), false, false)), KNOWN_IDS, config, true);
+
+        assertTrue(conversions.isEmpty());
+    }
+
+    @Test
     void duplicateDeadIdsCollapseToFirstTransferable() {
         ModConfig.Instance config = config();
 

@@ -39,17 +39,17 @@ _Avoid_: Enabled Flag, Global Toggle
 ### Versioning
 
 **Versioned Source Set**:
-A per-generation Gradle subproject (`1.21.1`, `26.3`) plus `common` that holds shared code; each version compiles `common/src/main/java` plus its own shims and `fabric.mod.json`. The folder is named for the exact game version it builds and is smoke-tested against, and its jar loads only on that version via its `minecraft` predicate.
+A per-generation Gradle subproject (`1.21.1`, `1.21.11`, `26.2`, `26.3`) plus `common` that holds shared code; each version compiles `common/src/main/java` plus its own shims and `fabric.mod.json`. The folder is named for the exact game version it builds and is smoke-tested against, and its jar loads only on that version via its `minecraft` predicate.
 _Avoid_: Version overlay, Chiseled source set
 
 **Shim**:
-A small file duplicated per version where Mojang/Fabric APIs diverge (e.g. `gamerules/ModGameRules.java`, `tier/TierSavedData.java`, `infusedmobs.mixins.json` with `JAVA_17`/`JAVA_21`/`JAVA_25`).
+A small file duplicated per version where Mojang/Fabric APIs diverge (e.g. `gamerules/ModGameRules.java`, `tier/TierSavedData.java`, `infusedmobs.mixins.json` with `JAVA_21`/`JAVA_25`).
 _Avoid_: Version-specific file, Compat layer
 
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for published jars (`2.10.1+1.21.1`, `2.10.1+26.3`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
+The `+mc` qualifier appended to `mod_version` for published jars (`2.11.0+1.21.1`, `2.11.0+1.21.11`, `2.11.0+26.2`, `2.11.0+26.3`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
 _Avoid_: Version suffix, Build suffix
 
 **Support Policy**:
-Two major generations are supported today — `1.21.1` and `26.3`, one folder each. A new major generation adds a third folder; minor versions are never chased. 1.20.1 was supported through 2.9.2.
+Four exact versions are supported today — `1.21.1`, `1.21.11`, `26.2` and `26.3`, one folder each. Ranges are never claimed: adding a version adds a folder and its smoke test, and retiring a version deletes both. 1.20.1 was supported through 2.9.2.
 _Avoid_: Supported range, Minor support

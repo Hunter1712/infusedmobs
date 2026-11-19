@@ -11,7 +11,8 @@ import java.util.Set;
 
 /**
  * Parses the space-separated Ability argument for summon.
- * Preserves input order and reports unknown ids deduplicated in input order.
+ * Deduplicates ids while preserving input order, so a repeated id cannot
+ * fire its effect twice; unknowns are reported in input order too.
  */
 final class AbilityParser {
     private AbilityParser() {}
@@ -31,6 +32,7 @@ final class AbilityParser {
     static Parsed parse(String raw) {
         List<String> ids = words(raw).stream()
                 .map(part -> part.toLowerCase(Locale.ROOT))
+                .distinct()
                 .toList();
         if (ids.isEmpty()) return new Parsed(List.of(), List.of());
 

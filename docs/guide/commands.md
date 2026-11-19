@@ -10,6 +10,8 @@ All `/infusedmobs` subcommands require **gamemaster permission (operator level 2
 | `/infusedmobs world list` | Show the World Blacklist |
 | `/infusedmobs mob add\|remove <entity>` | Add/remove a type on the **Mob Blacklist** |
 | `/infusedmobs mob list` | Show the Mob Blacklist |
+| `/infusedmobs ability disable\|enable <id>` | Add/remove an Ability on the **Ability Blacklist** |
+| `/infusedmobs ability list` | Show every Ability and whether it is enabled |
 | `/infusedmobs list` | List hostile mob types that can be infused |
 | `/infusedmobs summon <tier> [entity] [abilities]` | Spawn an Infused Mob at your crosshair |
 | `/infusedmobs reload` | Re-read `config/infusedmobs.json` from disk |
@@ -40,6 +42,18 @@ Manages the **Mob Blacklist** — entity types excluded from *natural* infusion.
 - `<entity>` is an entity type id such as `minecraft:spider`; tab-completion offers infusable hostile types. Namespace wildcards (`spiders:*`) are config-file only — the command accepts exact ids.
 - **`/infusedmobs summon` bypasses this list** — it is explicit operator intent, so you can still summon a blacklisted type as an Infused Mob.
 - Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed.
+
+## `/infusedmobs ability disable|enable <id>` and `ability list`
+
+Manages the **Ability Blacklist** — abilities that future rolls may not draw.
+
+- `<id>` is a bare ability id such as `combust` or `thorns`; tab-completion offers every registered ability.
+- `disable` stops the ability being **newly acquired** by natural rolls, Rupture split-copy draws and Bequest migration. `enable` puts it back.
+- **`/infusedmobs summon` bypasses this list** — explicit operator intent can still summon a disabled ability.
+- **Non-retroactive**: mobs that already rolled the ability keep it, keep firing it and keep their nametag. Removed only from future draws.
+- An unknown id is rejected with a "did you mean" hint; the list is unchanged.
+- Changes are persisted to `disabledAbilities` in the config immediately and also work through `/infusedmobs reload` after hand-editing.
+- `ability list` shows every ability, green (enabled) or red (disabled).
 
 ## `/infusedmobs list`
 

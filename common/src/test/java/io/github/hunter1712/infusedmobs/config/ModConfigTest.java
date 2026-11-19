@@ -294,7 +294,11 @@ class ModConfigTest {
         assertTrue(upgraded.worldBlacklist().isEmpty());
         assertNotNull(upgraded.mobBlacklist());
         assertTrue(upgraded.mobBlacklist().isEmpty());
-        assertEquals(5, upgraded.configVersion());
+        assertNotNull(upgraded.disabledAbilities());
+        assertTrue(upgraded.disabledAbilities().isEmpty());
+        assertNotNull(upgraded.worldChanceMultipliers());
+        assertTrue(upgraded.worldChanceMultipliers().isEmpty());
+        assertEquals(6, upgraded.configVersion());
         // Tier settings preserved; the new void tier is filled from defaults
         assertEquals(VALID_TIER, upgraded.cinder());
         assertNotNull(upgraded.voidTier());
@@ -308,7 +312,7 @@ class ModConfigTest {
 
         ModConfig.Instance backfilled = current.backfillFromDefaults();
         assertEquals(List.of("minecraft:overworld"), backfilled.worldBlacklist());
-        assertEquals(5, backfilled.configVersion());
+        assertEquals(6, backfilled.configVersion());
     }
 
     @Test
