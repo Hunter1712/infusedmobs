@@ -312,64 +312,45 @@ class AbilityRegistryTest {
     }
 
     @Test
-    void fireOffensiveHurtAppliesNonThornsHurtOnly() {
+    void fireForTriggerHurtAppliesNonThornsHurtOnly() {
         List<String> applied = new ArrayList<>();
         Ability bane = counting("bane", TriggerType.HURT, applied);
         Ability thorns = counting("thorns", TriggerType.HURT, applied);
         Ability ward = counting("ward", TriggerType.TICK, applied);
 
-        AbilityRegistry.fireOffensiveHurt(List.of(bane, thorns, ward), null, null, 1.0f);
+        AbilityRegistry.fireForTrigger(
+                List.of(bane, thorns, ward), TriggerType.HURT, null, null, 1.0f);
 
         assertEquals(List.of("bane"), applied);
     }
 
     @Test
-    void fireOffensiveHurtPassesDamageThrough() {
+    void fireForTriggerHurtPassesDamageThrough() {
         List<Float> seen = new ArrayList<>();
         Ability bane = new Ability("bane", "bane", TriggerType.HURT,
                 (mob, target, damage) -> seen.add(damage));
 
-        AbilityRegistry.fireOffensiveHurt(List.of(bane), null, null, 2.5f);
+        AbilityRegistry.fireForTrigger(List.of(bane), TriggerType.HURT, null, null, 2.5f);
 
         assertEquals(List.of(2.5f), seen);
     }
 
     @Test
-    void fireThornsAppliesRegisteredThorns() {
+    void fireThornsAppliesRolledThornsOnly() {
         List<Float> seen = new ArrayList<>();
-        AbilityRegistry.register("thorns", "Thorns", TriggerType.HURT,
+        Ability bane = counting("bane", TriggerType.HURT, new ArrayList<>());
+        Ability thorns = new Ability("thorns", "Thorns", TriggerType.HURT,
                 (mob, target, damage) -> seen.add(damage));
 
-        AbilityRegistry.fireThorns(null, null, 3.0f);
+        AbilityRegistry.fireThorns(List.of(bane, thorns), null, null, 3.0f);
 
         assertEquals(List.of(3.0f), seen);
     }
 
     @Test
-    void fireThornsNoopWhenUnregistered() {
-        assertDoesNotThrow(() -> AbilityRegistry.fireThorns(null, null, 1.0f));
-    }
-
-    @Test
-    void fireTickAppliesTickOnly() {
-        List<String> applied = new ArrayList<>();
-        Ability ward = counting("ward", TriggerType.TICK, applied);
-        Ability bane = counting("bane", TriggerType.HURT, applied);
-
-        AbilityRegistry.fireTick(List.of(ward, bane), null);
-
-        assertEquals(List.of("ward"), applied);
-    }
-
-    @Test
-    void fireDeathAppliesDeathOnly() {
-        List<String> applied = new ArrayList<>();
-        Ability rupture = counting("rupture", TriggerType.DEATH, applied);
-        Ability bane = counting("bane", TriggerType.HURT, applied);
-
-        AbilityRegistry.fireDeath(List.of(rupture, bane), null, null);
-
-        assertEquals(List.of("rupture"), applied);
+    void fireThornsNoopWhenMobHasNoThorns() {
+        Ability bane = counting("bane", TriggerType.HURT, new ArrayList<>());
+        assertDoesNotThrow(() -> AbilityRegistry.fireThorns(List.of(bane), null, null, 1.0f));
     }
 
     // ========================================

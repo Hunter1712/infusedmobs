@@ -280,6 +280,23 @@ class ModConfigTest {
         assertFalse(ModConfig.Instance.isValidBlacklistEntry(null));
     }
 
+    @Test
+    void oneGrammarDrivesValidationMatchingAndPrecedence() {
+        String exact = " backrooms:level_0 ";
+        assertTrue(ModConfig.Instance.isValidBlacklistEntry(exact));
+
+        ModConfig.Instance cfg = ModConfig.parseOrNull("""
+                {"worldBlacklist": ["backrooms:*"], "worldChanceMultipliers": {
+                  "*": 1.5, "backrooms:*": 2.0, "backrooms:level_0": 3.0
+                }}
+                """).clamped(1, List.of("bane"), new java.util.ArrayList<>());
+
+        assertTrue(cfg.isWorldBlacklisted(exact));
+        assertEquals(3.0, cfg.chanceMultiplier(exact));
+        assertEquals(2.0, cfg.chanceMultiplier("backrooms:level_1"));
+        assertEquals(1.5, cfg.chanceMultiplier("minecraft:overworld"));
+    }
+
     // ========================================
     // backfillFromDefaults (upgrade path)
     // ========================================

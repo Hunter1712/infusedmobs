@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,33 +16,87 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Fabric manifest may claim only the game version its subproject is built
- * against. A range claim silently promises untested minors.
+ * The exact-version claim lives in the folder name, gradle.properties, the
+ * Fabric manifest, the Artifact Suffix, settings.gradle and CI. All must agree;
+ * a copied Versioned Source Set with a stale claim silently promises a version
+ * nobody smoke-tested.
  */
 class ManifestVersionClaimTest {
 
     private static final Pattern INCLUDE = Pattern.compile("(?m)^\\s*include\\s+['\"]([^'\"]+)['\"]");
     private static final Pattern MINECRAFT_VERSION = Pattern.compile("(?m)^\\s*minecraft_version\\s*=\\s*(\\S+)\\s*$");
     private static final Pattern MANIFEST_CLAIM = Pattern.compile("\"minecraft\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ARTIFACT_SUFFIX = Pattern.compile("(?m)^\\s*version\\s*=.*\\+\\$\\{project\\.name\\}");
 
     @Test
-    void everyManifestClaimsItsExactBuiltVersion() throws IOException {
-        Path root = repositoryRoot();
-        List<String> generations = includedGenerations(root);
-        assertFalse(generations.isEmpty(), "no versioned subprojects found in settings.gradle");
+    void repositoryIsFullyWired() throws IOException {
+        assertTrue(findDrift(repositoryRoot()).isEmpty(),
+                "Exact-version claim drift:\n" + String.join("\n", findDrift(repositoryRoot())));
+    }
 
-        List<String> mismatches = new ArrayList<>();
+    @Test
+    void copiedGenerationWithStaleClaimIsDetected(@TempDir Path root) throws IOException {
+        Files.writeString(root.resolve("settings.gradle"), "include 'common'\ninclude '26.4'\n");
+        writeGeneration(root, "26.4", "26.3");
+        Files.createDirectories(root.resolve(".github/workflows"));
+        Files.writeString(root.resolve(".github/workflows/build.yml"), "");
+
+        List<String> drift = findDrift(root);
+
+        assertFalse(drift.isEmpty(), "a stale copied generation must fail the guard");
+        assertTrue(drift.stream().anyMatch(s -> s.contains("26.4") && s.contains("gradle.properties")),
+                "the guard must derive the expected version from the folder name: " + drift);
+        assertTrue(drift.stream().anyMatch(s -> s.contains("CI")),
+                "the guard must check the CI wiring: " + drift);
+    }
+
+    /**
+     * Every place the exact-version concept lives, checked against the folder
+     * name — the single source of truth under the Support Policy.
+     */
+    static List<String> findDrift(Path root) throws IOException {
+        List<String> generations = versionedFolders(root);
+        List<String> included = includedGenerations(root);
+        List<String> drift = new ArrayList<>();
         for (String generation : generations) {
+            if (!included.contains(generation)) {
+                drift.add(generation + ": folder missing from settings.gradle include");
+            }
             Path subproject = root.resolve(generation);
             String built = capture(subproject.resolve("gradle.properties"), MINECRAFT_VERSION, "minecraft_version");
             String claimed = capture(subproject.resolve("src/main/resources/fabric.mod.json"), MANIFEST_CLAIM, "\"minecraft\"");
-            if (!built.equals(claimed)) {
-                mismatches.add(generation + ": manifest claims '" + claimed + "' but minecraft_version is '" + built + "'");
+            if (!generation.equals(built)) {
+                drift.add(generation + ": gradle.properties claims '" + built + "' but folder is '" + generation + "'");
+            }
+            if (!generation.equals(claimed)) {
+                drift.add(generation + ": manifest claims '" + claimed + "' but folder is '" + generation + "'");
+            }
+            String buildGradle = Files.readString(subproject.resolve("build.gradle"));
+            if (!ARTIFACT_SUFFIX.matcher(buildGradle).find()) {
+                drift.add(generation + ": build.gradle must derive the Artifact Suffix from project.name");
             }
         }
 
-        assertTrue(mismatches.isEmpty(),
-                "Fabric manifests must claim their exact built version:\n" + String.join("\n", mismatches));
+        String ci = Files.readString(root.resolve(".github/workflows/build.yml"));
+        for (String generation : generations) {
+            if (!ci.contains("project: " + generation) || !ci.contains(":" + generation + ":build")) {
+                drift.add(generation + ": missing from the CI build matrix");
+            }
+            if (!ci.contains(generation + "/build/libs/infusedmobs-*.jar")) {
+                drift.add(generation + ": missing from the aggregate jar glob (CI)");
+            }
+        }
+        return drift;
+    }
+
+    private static void writeGeneration(Path root, String folder, String claim) throws IOException {
+        Path subproject = root.resolve(folder);
+        Files.createDirectories(subproject.resolve("src/main/resources"));
+        Files.writeString(subproject.resolve("gradle.properties"), "minecraft_version=" + claim + "\n");
+        Files.writeString(subproject.resolve("src/main/resources/fabric.mod.json"),
+                "{\"depends\":{\"minecraft\":\"" + claim + "\"}}");
+        Files.writeString(subproject.resolve("build.gradle"),
+                "version = \"${project.mod_version}+${project.name}\"\n");
     }
 
     private static Path repositoryRoot() {
@@ -55,6 +110,21 @@ class ManifestVersionClaimTest {
         }
         assertNotNull(directory, "could not find the repository root (settings.gradle) above the working directory");
         return directory;
+    }
+
+    /** Folders are the source of truth; a copied folder is checked even if nobody wired it. */
+    private static List<String> versionedFolders(Path root) throws IOException {
+        List<String> folders = new ArrayList<>();
+        try (var entries = Files.list(root)) {
+            for (Path entry : entries.sorted().toList()) {
+                if (Files.isDirectory(entry)
+                        && Files.isRegularFile(entry.resolve("gradle.properties"))
+                        && !entry.getFileName().toString().equals("common")) {
+                    folders.add(entry.getFileName().toString());
+                }
+            }
+        }
+        return folders;
     }
 
     private static List<String> includedGenerations(Path root) throws IOException {

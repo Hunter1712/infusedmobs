@@ -21,8 +21,8 @@ import java.util.function.Function;
  * Every second, looks up each tick-capable mob by UUID across server levels
  * and applies its TICK abilities (Resistance, Strength, Speed, Regen).
  * Production callers cross one seam — {@link #tickServer(MinecraftServer)} —
- * instead of composing the UUID scan, mob lookup, and fire steps themselves;
- * the dispatch core ({@link #tickOnce}) is exercised with fakes.
+ * which owns the UUID scan, mob lookup, ability filter and fire steps; the
+ * internal loop ({@link #tickOnce}) is exercised with fakes.
  */
 public final class MobTickTrigger {
 
@@ -55,23 +55,21 @@ public final class MobTickTrigger {
     }
 
     /**
-     * Runs one per-second TICK pass over every tick-capable Infused Mob.
-     * Behind this seam so callers never compose the scan, lookup, and fire
-     * steps themselves.
+     * Runs one per-second TICK pass. The only production entry: the scan,
+     * lookup, ability filter and fire facts are composed here, not by callers.
      */
     public static void tickServer(MinecraftServer server) {
         tickOnce(
                 MobTierManager.tickCapableMobUUIDs(),
                 uuid -> MobTierManager.findMob(server, uuid),
                 mob -> MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK),
-                AbilityRegistry::fireTick);
+                (abilities, mob) -> AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f));
     }
 
     /**
-     * Dispatch core behind {@link #tickServer}: resolves each id to a mob,
+     * Internal seam behind {@link #tickServer}: resolves each id to a mob,
      * skips missing mobs and mobs with no TICK abilities, and fires the rest.
-     * Generic over the mob holder so unit tests pin the dispatch with fakes
-     * and no Minecraft bootstrap.
+     * Generic over the mob holder so unit tests pin the dispatch with fakes.
      *
      * @return the number of mobs actually fired
      */

@@ -35,7 +35,8 @@ public class InfusedMobsMod implements ModInitializer {
         // are passed in — config never pulls the pool itself.
         // Effect lambdas read config lazily at fire time, so order is safe.
         AbilityRegistry.registerAll();
-        ModConfig.load(AbilityRegistry.getAllAbilityIds());
+        ModConfig.ConfigOutcome configOutcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
+        if (!configOutcome.success()) LOGGER.warn("Config load: {}", configOutcome.message());
         ModGameRules.register();
         MobTickTrigger.register();
         MobHurtTrigger.register();

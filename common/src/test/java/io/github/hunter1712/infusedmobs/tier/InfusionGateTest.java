@@ -25,30 +25,21 @@ class InfusionGateTest {
     @Test
     void activeWhenNotBlacklistedAndRuleOn() {
         assertEquals(InfusionGate.Status.ACTIVE,
-                InfusionGate.status(false, Boolean.TRUE));
+                InfusionGate.status(false, true));
     }
 
     @Test
     void blacklistedWinsRegardlessOfRule() {
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(true, Boolean.TRUE));
+                InfusionGate.status(true, true));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(true, Boolean.FALSE));
-        assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(true, null));
+                InfusionGate.status(true, false));
     }
 
     @Test
     void ruleOffDisablesWhenNotBlacklisted() {
         assertEquals(InfusionGate.Status.RULE_DISABLED,
-                InfusionGate.status(false, Boolean.FALSE));
-    }
-
-    @Test
-    void missingRuleFallsBackToDefaultOn() {
-        // A fresh world save has no stored value — the rule default is true.
-        assertEquals(InfusionGate.Status.ACTIVE,
-                InfusionGate.status(false, null));
+                InfusionGate.status(false, false));
     }
 
     @Test
@@ -63,11 +54,11 @@ class InfusionGateTest {
         assertTrue(!vanillaCfg.isWorldBlacklisted("minecraft:the_nether"));
 
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:overworld"), Boolean.TRUE));
+                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:overworld"), true));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:the_end"), Boolean.TRUE));
+                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:the_end"), true));
         assertEquals(InfusionGate.Status.ACTIVE,
-                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:the_nether"), Boolean.TRUE));
+                InfusionGate.status(vanillaCfg.isWorldBlacklisted("minecraft:the_nether"), true));
 
         // Modded dimension: same per-dimension semantics (e.g. twilightforest, aether)
         var moddedCfg = ModConfig.Instance.defaults()
@@ -75,11 +66,11 @@ class InfusionGateTest {
         assertTrue(moddedCfg.isWorldBlacklisted("twilightforest:twilight_forest"));
         assertTrue(!moddedCfg.isWorldBlacklisted("minecraft:overworld"));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(moddedCfg.isWorldBlacklisted("twilightforest:twilight_forest"), Boolean.TRUE));
+                InfusionGate.status(moddedCfg.isWorldBlacklisted("twilightforest:twilight_forest"), true));
         assertEquals(InfusionGate.Status.ACTIVE,
-                InfusionGate.status(moddedCfg.isWorldBlacklisted("minecraft:overworld"), Boolean.TRUE));
+                InfusionGate.status(moddedCfg.isWorldBlacklisted("minecraft:overworld"), true));
         assertEquals(InfusionGate.Status.ACTIVE,
-                InfusionGate.status(moddedCfg.isWorldBlacklisted("aether:the_aether"), Boolean.TRUE));
+                InfusionGate.status(moddedCfg.isWorldBlacklisted("aether:the_aether"), true));
     }
 
     @Test
@@ -88,13 +79,13 @@ class InfusionGateTest {
         var cfg = ModConfig.Instance.defaults()
                 .withWorldBlacklist(List.of("minecraft:overworld", "twilightforest:twilight_forest"));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:overworld"), Boolean.TRUE));
+                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:overworld"), true));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:overworld"), Boolean.FALSE));
+                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:overworld"), false));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(cfg.isWorldBlacklisted("twilightforest:twilight_forest"), Boolean.TRUE));
+                InfusionGate.status(cfg.isWorldBlacklisted("twilightforest:twilight_forest"), true));
         assertEquals(InfusionGate.Status.WORLD_BLACKLISTED,
-                InfusionGate.status(cfg.isWorldBlacklisted("twilightforest:twilight_forest"), null));
+                InfusionGate.status(cfg.isWorldBlacklisted("twilightforest:twilight_forest"), true));
     }
 
     @Test
@@ -102,13 +93,13 @@ class InfusionGateTest {
         var cfg = ModConfig.Instance.defaults()
                 .withWorldBlacklist(List.of("minecraft:overworld", "minecraft:the_end"));
         assertEquals(InfusionGate.Status.RULE_DISABLED,
-                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:the_nether"), Boolean.FALSE));
+                InfusionGate.status(cfg.isWorldBlacklisted("minecraft:the_nether"), false));
         var moddedCfg = ModConfig.Instance.defaults()
                 .withWorldBlacklist(List.of("minecraft:overworld"));
         assertEquals(InfusionGate.Status.RULE_DISABLED,
-                InfusionGate.status(moddedCfg.isWorldBlacklisted("twilightforest:twilight_forest"), Boolean.FALSE));
+                InfusionGate.status(moddedCfg.isWorldBlacklisted("twilightforest:twilight_forest"), false));
         assertEquals(InfusionGate.Status.RULE_DISABLED,
-                InfusionGate.status(moddedCfg.isWorldBlacklisted("aether:the_aether"), Boolean.FALSE));
+                InfusionGate.status(moddedCfg.isWorldBlacklisted("aether:the_aether"), false));
     }
 
     // ========================================

@@ -64,8 +64,8 @@ public final class MobHurtTrigger {
     private static void onMobDamagedByPlayer(Mob mob, DamageSource source, float damageTaken) {
         Player player = findPlayerAttacker(source);
         if (player == null) return;
-        if (!MobTierManager.hasAbility(mob, AbilityRegistry.THORNS_ID)) return;
-        AbilityRegistry.fireThorns(mob, player, damageTaken);
+        AbilityRegistry.fireThorns(
+                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), mob, player, damageTaken);
     }
 
     /**
@@ -88,8 +88,9 @@ public final class MobHurtTrigger {
         if (mob == null) return;
         // Gate on abilities rather than tier so Rupture split copies
         // (which have no tier) still fire their HURT abilities.
-        AbilityRegistry.fireOffensiveHurt(
-                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), mob, player, damageTaken);
+        AbilityRegistry.fireForTrigger(
+                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), TriggerType.HURT,
+                mob, player, damageTaken);
     }
 
     /**

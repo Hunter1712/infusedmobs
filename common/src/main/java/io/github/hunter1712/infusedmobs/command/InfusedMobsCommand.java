@@ -226,20 +226,19 @@ public final class InfusedMobsCommand {
     private static int setNametags(CommandContext<CommandSourceStack> ctx, boolean show) {
         CommandSourceStack source = ctx.getSource();
         ModConfig.Instance updated = ModConfig.get().withShowNametags(show);
-        boolean saved = ModConfig.swapInstance(updated);
+        ModConfig.ConfigOutcome outcome = ModConfig.swapInstance(updated);
         NametagPresentation.refresh(source.getServer(), show);
-        if (!saved) return configWriteFailed(source);
-        source.sendSuccess(() -> Component.literal(
-                "§eNametags turned " + (show ? "§aON" : "§cOFF")), true);
-        return 1;
+        return report(source, outcome, "§eNametags turned " + (show ? "§aON" : "§cOFF"));
     }
 
-    /** Shared failure for a config change that could not be written to disk. */
-    private static int configWriteFailed(CommandSourceStack source) {
-        source.sendFailure(Component.literal(
-                "§cConfig change is active now but could not be saved — it will be lost on restart. "
-                        + "Check the server log and the config file's permissions."));
-        return 0;
+    /** One reporting seam for every config lifecycle action. */
+    private static int report(CommandSourceStack source, ModConfig.ConfigOutcome outcome, String successMessage) {
+        if (!outcome.success()) {
+            source.sendFailure(Component.literal(outcome.message()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(successMessage), true);
+        return 1;
     }
 
     // ========================================
@@ -270,18 +269,10 @@ public final class InfusedMobsCommand {
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.worldBlacklist(), worldId, add);
         var terminal = reportBlacklistNoChange(source, "World", worldId, edited.outcome());
         if (terminal.isPresent()) return terminal.get();
-        if (!ModConfig.swapInstance(current.withWorldBlacklist(edited.updated()))) return configWriteFailed(source);
-
-        if (add) {
-            source.sendSuccess(() -> Component.literal(
-                    "§eAdded §f" + worldId + " §eto the blacklist. "
-                            + "The mod is now disabled there."), true);
-        } else {
-            source.sendSuccess(() -> Component.literal(
-                    "§eRemoved §f" + worldId + " §efrom the blacklist. "
-                            + "The mod is now active there."), true);
-        }
-        return 1;
+        String message = add
+                ? "§eAdded §f" + worldId + " §eto the blacklist. The mod is now disabled there."
+                : "§eRemoved §f" + worldId + " §efrom the blacklist. The mod is now active there.";
+        return report(source, ModConfig.swapInstance(current.withWorldBlacklist(edited.updated())), message);
     }
 
     /**
@@ -342,18 +333,10 @@ public final class InfusedMobsCommand {
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.mobBlacklist(), entityId, add);
         var terminal = reportBlacklistNoChange(source, "Mob", entityId, edited.outcome());
         if (terminal.isPresent()) return terminal.get();
-        if (!ModConfig.swapInstance(current.withMobBlacklist(edited.updated()))) return configWriteFailed(source);
-
-        if (add) {
-            source.sendSuccess(() -> Component.literal(
-                    "§eAdded §f" + entityId + " §eto the blacklist. "
-                            + "It now always spawns vanilla."), true);
-        } else {
-            source.sendSuccess(() -> Component.literal(
-                    "§eRemoved §f" + entityId + " §efrom the blacklist. "
-                            + "It can now infuse naturally."), true);
-        }
-        return 1;
+        String message = add
+                ? "§eAdded §f" + entityId + " §eto the blacklist. It now always spawns vanilla."
+                : "§eRemoved §f" + entityId + " §efrom the blacklist. It can now infuse naturally.";
+        return report(source, ModConfig.swapInstance(current.withMobBlacklist(edited.updated())), message);
     }
 
     /** Lists all mob types currently on the blacklist. */
@@ -394,17 +377,10 @@ public final class InfusedMobsCommand {
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.disabledAbilities(), id, disable);
         var terminal = reportBlacklistNoChange(source, "Ability", id, edited.outcome());
         if (terminal.isPresent()) return terminal.get();
-        if (!ModConfig.swapInstance(current.withDisabledAbilities(edited.updated()))) return configWriteFailed(source);
-
-        if (disable) {
-            source.sendSuccess(() -> Component.literal(
-                    "§eDisabled §f" + id + " §e— future rolls no longer draw it. "
-                            + "Existing mobs keep it."), true);
-        } else {
-            source.sendSuccess(() -> Component.literal(
-                    "§eEnabled §f" + id + " §e— future rolls can draw it again."), true);
-        }
-        return 1;
+        String message = disable
+                ? "§eDisabled §f" + id + " §e— future rolls no longer draw it. Existing mobs keep it."
+                : "§eEnabled §f" + id + " §e— future rolls can draw it again.";
+        return report(source, ModConfig.swapInstance(current.withDisabledAbilities(edited.updated())), message);
     }
 
     /** Lists every Ability with its enabled/disabled state. */
@@ -466,20 +442,9 @@ public final class InfusedMobsCommand {
     /** Reloads config from disk and refreshes nametags. */
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        ModConfig.LoadResult result = ModConfig.load(AbilityRegistry.getAllAbilityIds());
+        ModConfig.ConfigOutcome outcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
         NametagPresentation.refresh(source.getServer(), ModConfig.get().showNametags());
-        if (result == ModConfig.LoadResult.REPAIRED) {
-            source.sendFailure(Component.literal("§cConfig file was invalid — defaults are active. "
-                    + "Your old file is at config/infusedmobs.json.bak."));
-            return 0;
-        }
-        if (result == ModConfig.LoadResult.UNREADABLE) {
-            source.sendFailure(Component.literal("§cConfig file could not be read — defaults are active "
-                    + "and the file was left untouched. Check the server log."));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal("§aConfig reloaded from disk."), true);
-        return 1;
+        return report(source, outcome, outcome.message());
     }
 
     // ========================================
@@ -524,12 +489,10 @@ public final class InfusedMobsCommand {
         }
         ServerLevel level = source.getLevel();
 
-        // Refuse to summon where the mod is inactive — blacklist and
-        // gamerule are both authoritative, with a distinct message each.
-        // The status is computed once and reused by the second gate below,
-        // so both branches report the same reason.
-        var gateStatus = InfusionGate.status(level);
-        var refusal = InfusionGate.refusalMessage(gateStatus, Platform.hooks().dimensionId(level));
+        // One gate decision for summon: the gate module owns both the status
+        // and its refusal wording, so blacklist and gamerule cannot drift.
+        var refusal = InfusionGate.refusalMessage(
+                InfusionGate.status(level), Platform.hooks().dimensionId(level));
         if (refusal.isPresent()) {
             source.sendFailure(Component.literal(refusal.get()));
             return 0;
@@ -550,16 +513,7 @@ public final class InfusedMobsCommand {
                 ? abilities
                 : MobTierManager.drawTierAbilities(tier,
                         ModConfig.get().forTier(tier).abilityCount(), ModConfig.get());
-        if (!MobTierManager.assignSpecificTier(mob, tier, finalAbilities)) {
-            // Single-sourced wording: the second gate reuses the already
-            // computed status through the summon seam instead of its own
-            // generic message, so World Blacklist vs Gamerule Gate wording
-            // cannot drift. Generic fallback is defensive only.
-            String gateRefusal = InfusionGate.refusalMessage(gateStatus, Platform.hooks().dimensionId(level))
-                    .orElse("§cCannot summon here: the mod is inactive in this dimension.");
-            source.sendFailure(Component.literal(gateRefusal));
-            return 0;
-        }
+        MobTierManager.assignSpecificTier(mob, tier, finalAbilities);
         if (!level.addFreshEntity(mob)) {
             source.sendFailure(Component.literal("§cFailed to spawn entity."));
             return 0;

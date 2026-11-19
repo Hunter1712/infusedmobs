@@ -30,8 +30,9 @@ public final class MobDeathTrigger {
         LivingEntity killer = resolveKiller(source.getEntity());
 
         // Fire ALL DEATH abilities
-        AbilityRegistry.fireDeath(
-                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.DEATH), mob, killer);
+        AbilityRegistry.fireForTrigger(
+                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.DEATH), TriggerType.DEATH,
+                mob, killer, 0f);
 
         // Clean up tracking
         MobTierManager.removeMob(mob);

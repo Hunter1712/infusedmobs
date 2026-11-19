@@ -213,4 +213,32 @@ class MobTierManagerTest {
             assertFalse(plan.clearPersisted(), reason + " must not clear persisted state");
         }
     }
+
+    @Test
+    void despawnClearsBothStoresThroughOneSeam() {
+        InfusedRegistry live = new InfusedRegistry();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
+        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+
+        MobTierManager.applyRemoval(
+                Entity.RemovalReason.DISCARDED, id, live, persistedCleared::add);
+
+        assertNull(live.get(id));
+        assertEquals(List.of(id), persistedCleared);
+    }
+
+    @Test
+    void unloadClearsLiveButNotPersistedThroughOneSeam() {
+        InfusedRegistry live = new InfusedRegistry();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        live.put(id, new Rolled.Nothing());
+        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+
+        MobTierManager.applyRemoval(
+                Entity.RemovalReason.UNLOADED_TO_CHUNK, id, live, persistedCleared::add);
+
+        assertNull(live.get(id));
+        assertTrue(persistedCleared.isEmpty());
+    }
 }

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Rolls Tiers for hostile mobs and restores persisted rolls on reload.
@@ -157,23 +158,17 @@ public final class MobTierManager {
      * (tier + abilities) is restored on chunk reload or world restart — without
      * this the mob would be re-rolled randomly on load.
      * <p>
-     * Returns {@code false} (without modifying the mob) if the mod is
-     * inactive in the mob's level. The summon command checks this beforehand
-     * via {@link InfusionGate#status(ServerLevel)} and shows a clear failure message,
-     * but this guard protects against any future callers.
+     * The Gamerule Gate / World Blacklist decision is owned by
+     * {@link InfusionGate}; both production callers (summon and Bequest) gate
+     * before reaching this method, so no second decision lives here.
      */
-    public static boolean assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
-        ServerLevel serverLevel = mob.level() instanceof ServerLevel server ? server : null;
-        if (serverLevel != null && InfusionGate.status(serverLevel) != InfusionGate.Status.ACTIVE) {
-            return false;
-        }
+    public static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
         Rolled rolled = track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
                 ModConfig.get().forTier(tier).healthMultiplier(), 1.0, ModConfig.get());
 
-        if (serverLevel != null) {
+        if (mob.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, mob.getUUID(), rolled);
         }
-        return true;
     }
 
     /**
@@ -302,7 +297,7 @@ public final class MobTierManager {
 
     /** Removes all tracking for this mob (called on death). */
     public static void removeMob(Mob mob) {
-        applyRemoval(mob, Entity.RemovalReason.DISCARDED);
+        applyRemoval(Entity.RemovalReason.DISCARDED, mob.getUUID(), SHARED, persistedClear(mob));
     }
 
     /** What a removal reason clears: live only, both, or nothing. */
@@ -323,14 +318,31 @@ public final class MobTierManager {
         };
     }
 
-    /** Applies the removal policy for a mob leaving a level. */
-    public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
+    /**
+     * The roll-tracking seam: one removal decision applied to both stores.
+     * Package-private so tests drive reason → live + persisted through the
+     * same interface production uses. Lifetimes stay separate per ADR-0003.
+     */
+    static void applyRemoval(Entity.RemovalReason reason, UUID uuid,
+                             InfusedRegistry live, Consumer<UUID> clearPersisted) {
         RemovalPlan plan = removalPlan(reason);
         if (!plan.clearLive()) return;
-        SHARED.remove(mob.getUUID());
-        if (plan.clearPersisted() && mob.level() instanceof ServerLevel serverLevel) {
-            Platform.hooks().clearRoll(serverLevel, mob.getUUID());
-        }
+        live.remove(uuid);
+        if (plan.clearPersisted()) clearPersisted.accept(uuid);
+    }
+
+    /** Applies the removal policy for a mob leaving a level. */
+    public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
+        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob));
+    }
+
+    /** Production adapter for the persisted half of removal. */
+    private static Consumer<UUID> persistedClear(Mob mob) {
+        return uuid -> {
+            if (mob.level() instanceof ServerLevel serverLevel) {
+                Platform.hooks().clearRoll(serverLevel, uuid);
+            }
+        };
     }
 
     /** Clears all live tracking on server stop; persisted rolls stay. */

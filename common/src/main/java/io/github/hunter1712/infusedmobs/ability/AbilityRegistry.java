@@ -269,9 +269,14 @@ public final class AbilityRegistry {
     public static List<Ability> offensiveHurtAbilities(List<Ability> abilities) {
         List<Ability> result = new ArrayList<>(abilities.size());
         for (Ability ability : forTrigger(abilities, TriggerType.HURT)) {
-            if (!ability.id().equals(THORNS_ID)) result.add(ability);
+            if (!isThorns(ability)) result.add(ability);
         }
         return Collections.unmodifiableList(result);
+    }
+
+    /** The one place that knows Thorns is the reactive HURT Ability. */
+    private static boolean isThorns(Ability ability) {
+        return ability.id().equals(THORNS_ID);
     }
 
     /**
@@ -318,40 +323,14 @@ public final class AbilityRegistry {
     }
 
     /**
-     * Fires the offensive HURT abilities in {@code abilities} (HURT minus
-     * reactive Thorns) at the target, passing the damage amount through.
-     * Firing on an empty list is a no-op, so callers never branch on it.
+     * Fires the Thorns Ability from the mob's rolled HURT abilities, reflecting
+     * a fraction back at the attacker. No-op when the mob has no Thorns, so
+     * callers never gate on possession across the seam.
      */
-    public static void fireOffensiveHurt(List<Ability> abilities, Mob mob, Player target, float damage) {
-        fireForTrigger(abilities, TriggerType.HURT, mob, target, damage);
-    }
-
-    /**
-     * Fires the registered Thorns Ability once, reflecting a fraction back
-     * at the attacker. No-op when Thorns is unregistered — callers gate on
-     * possession via the Infusion seam, never on registration here.
-     */
-    public static void fireThorns(Mob mob, Player target, float damage) {
-        Ability thorns = getById(THORNS_ID);
-        if (thorns != null) {
-            thorns.effect().apply(mob, target, damage);
+    public static void fireThorns(List<Ability> abilities, Mob mob, Player target, float damage) {
+        for (Ability ability : forTrigger(abilities, TriggerType.HURT)) {
+            if (isThorns(ability)) ability.effect().apply(mob, target, damage);
         }
-    }
-
-    /**
-     * Fires the TICK abilities in {@code abilities} on the mob itself.
-     * Firing on an empty list is a no-op, so callers never branch on it.
-     */
-    public static void fireTick(List<Ability> abilities, Mob mob) {
-        fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f);
-    }
-
-    /**
-     * Fires the DEATH abilities in {@code abilities}, passing the killer
-     * (or null) through. Firing on an empty list is a no-op.
-     */
-    public static void fireDeath(List<Ability> abilities, Mob mob, LivingEntity killer) {
-        fireForTrigger(abilities, TriggerType.DEATH, mob, killer, 0f);
     }
 
     /**

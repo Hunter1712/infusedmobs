@@ -38,14 +38,38 @@ import java.util.Set;
  */
 public final class ModConfig {
 
-    /** What happened when the config was loaded — callers report repairs to the player. */
-    public enum LoadResult {
-        /** A valid config was read (or a fresh one was created). */
-        OK,
+    /**
+     * The outcome of a config lifecycle action (load or swap). One interface
+     * carries both the repair/read state and the persistence result, and owns
+     * the player-facing failure wording so callers never repeat it.
+     */
+    public enum ConfigOutcome {
+        /** A valid config was read (or a fresh one was created) and persisted. */
+        OK("§aConfig reloaded from disk.", true),
         /** A malformed file was moved to {@code .bak} and replaced with defaults. */
-        REPAIRED,
+        REPAIRED("§cConfig file was invalid — defaults are active. Your old file is at config/infusedmobs.json.bak.", false),
         /** The file could not be read; it was left untouched and defaults are in memory. */
-        UNREADABLE
+        UNREADABLE("§cConfig file could not be read — defaults are active and the file was left untouched. Check the server log.", false),
+        /** The new value is active in memory but could not be persisted. */
+        WRITE_FAILED("§cConfig change is active now but could not be saved — it will be lost on restart. Check the server log and the config file's permissions.", false);
+
+        private final String message;
+        private final boolean success;
+
+        ConfigOutcome(String message, boolean success) {
+            this.message = message;
+            this.success = success;
+        }
+
+        /** Player-facing text for this outcome. */
+        public String message() {
+            return message;
+        }
+
+        /** True when the action completed and was persisted. */
+        public boolean success() {
+            return success;
+        }
     }
 
     private static Instance instance;
@@ -98,7 +122,7 @@ public final class ModConfig {
      *                        caller (which owns pool-then-config init order)
      *                        so this module never pulls the pool itself.
      */
-    public static LoadResult load(List<String> knownAbilityIds) {
+    public static ConfigOutcome load(List<String> knownAbilityIds) {
         return load(knownAbilityIds, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
     }
 
@@ -106,9 +130,9 @@ public final class ModConfig {
      * Path-taking loader behind {@link #load(List)}, so the read-failure path
      * is testable without a Fabric config directory.
      */
-    static LoadResult load(List<String> knownAbilityIds, Path configPath) {
+    static ConfigOutcome load(List<String> knownAbilityIds, Path configPath) {
         int abilityPoolSize = knownAbilityIds == null ? 0 : knownAbilityIds.size();
-        LoadResult result = LoadResult.OK;
+        boolean repaired = false;
         if (Files.exists(configPath)) {
             try {
                 String json = Files.readString(configPath);
@@ -117,10 +141,10 @@ public final class ModConfig {
                     Instance fixed = parsed.clamped(abilityPoolSize, knownAbilityIds).backfillFromDefaults();
                     instance = fixed;
                     readOnly = false;
-                    if (!fixed.equals(parsed)) {
-                        save(configPath);
+                    if (!fixed.equals(parsed) && !save(configPath)) {
+                        return ConfigOutcome.WRITE_FAILED;
                     }
-                    return LoadResult.OK;
+                    return ConfigOutcome.OK;
                 }
                 // Malformed JSON: keep the original file for the user to inspect,
                 // mark it as a backup, and fall back to in-memory defaults.
@@ -128,21 +152,23 @@ public final class ModConfig {
                 Files.move(configPath, backup, StandardCopyOption.REPLACE_EXISTING);
                 readOnly = false;
                 LOGGER.error("Config file {} is malformed — moved to {} and replaced with defaults.", configPath, backup);
-                result = LoadResult.REPAIRED;
+                repaired = true;
             } catch (IOException e) {
                 // Never save over a file we could not read — the user's
                 // settings may still be recoverable by hand.
                 LOGGER.error("Could not read or back up config file {} — leaving it untouched and using defaults.", configPath, e);
                 readOnly = true;
                 instance = Instance.defaults();
-                return LoadResult.UNREADABLE;
+                return ConfigOutcome.UNREADABLE;
             }
         }
 
         readOnly = false;
         instance = Instance.defaults();
-        save(configPath);
-        return result;
+        if (!save(configPath)) {
+            return ConfigOutcome.WRITE_FAILED;
+        }
+        return repaired ? ConfigOutcome.REPAIRED : ConfigOutcome.OK;
     }
 
     /**
@@ -173,13 +199,17 @@ public final class ModConfig {
     /**
      * Atomically swaps the in-memory instance and persists to disk.
      * Used by runtime commands to modify live config values.
-     *
-     * @return true when the new value was written; false when a write was
-     *         refused or failed (the in-memory value still changed)
+     * The in-memory value changes even when the write fails; callers report
+     * the returned outcome so the failure is never silent.
      */
-    public static boolean swapInstance(Instance newInstance) {
+    public static ConfigOutcome swapInstance(Instance newInstance) {
+        return swapInstance(newInstance, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
+    }
+
+    /** Path-taking swap behind {@link #swapInstance(Instance)}, for disk-backed tests. */
+    static ConfigOutcome swapInstance(Instance newInstance, Path configPath) {
         instance = newInstance;
-        return save();
+        return save(configPath) ? ConfigOutcome.OK : ConfigOutcome.WRITE_FAILED;
     }
 
     /** Persists the current config to disk atomically. Returns false if the write was refused or failed. */
@@ -257,9 +287,8 @@ public final class ModConfig {
          * Mob Blacklist entries.
          */
         public static boolean isValidBlacklistEntry(String id) {
-            if (id == null) return false;
-            String trimmed = id.trim();
-            if (trimmed.isEmpty()) return false;
+            String trimmed = trimmedEntry(id);
+            if (trimmed == null) return false;
             if (trimmed.equals("*")) return true;
             // Ids never contain whitespace — a greedy command remainder with
             // spaces (e.g. `backrooms:* junk`) is a typo, not an id.
@@ -276,10 +305,8 @@ public final class ModConfig {
             if (trimmed.indexOf(':', colon + 1) != -1) return false;
             String namespace = trimmed.substring(0, colon);
             String path = trimmed.substring(colon + 1);
-            if (path.equals("*")) {
-                return !namespace.contains("*");
-            }
-            return !trimmed.contains("*");
+            if (namespace.contains("*")) return false;
+            return path.equals("*") || !path.contains("*");
         }
 
         /** HURT/TICK effect amplifier range — vanilla caps at V (4), one headroom. */
@@ -571,16 +598,11 @@ public final class ModConfig {
          */
         public double chanceMultiplier(String worldId) {
             if (worldId == null || worldChanceMultipliers == null) return 1.0;
-            String trimmed = worldId.trim();
-            Double exact = worldChanceMultipliers.get(trimmed);
-            if (exact != null) return exact;
-            int colon = trimmed.indexOf(':');
-            if (colon > 0) {
-                Double namespace = worldChanceMultipliers.get(trimmed.substring(0, colon) + ":*");
-                if (namespace != null) return namespace;
+            for (String key : candidateKeys(worldId.trim())) {
+                Double value = worldChanceMultipliers.get(key);
+                if (value != null) return value;
             }
-            Double all = worldChanceMultipliers.get("*");
-            return all == null ? 1.0 : all;
+            return 1.0;
         }
 
         /** Returns the tier config matching the given enum member. */
@@ -691,20 +713,33 @@ public final class ModConfig {
         /** Shared exact-or-wildcard scan behind {@link #isWorldBlacklisted} and {@link #isMobBlacklisted}. */
         private static boolean isListed(List<String> blacklist, String id) {
             if (id == null || blacklist == null) return false;
-            String trimmed = id.trim();
-            int colon = trimmed.indexOf(':');
-            String namespace = colon > 0 ? trimmed.substring(0, colon) : null;
+            List<String> keys = candidateKeys(id.trim());
             for (String raw : blacklist) {
-                if (raw == null) continue;
-                String entry = raw.trim();
-                if (entry.equals(trimmed)) return true;
-                if (entry.equals("*")) return true;
-                if (entry.endsWith(":*")) {
-                    String entryNamespace = entry.substring(0, entry.length() - 2);
-                    if (!entryNamespace.isEmpty() && entryNamespace.equals(namespace)) return true;
-                }
+                String entry = trimmedEntry(raw);
+                if (entry != null && keys.contains(entry)) return true;
             }
             return false;
+        }
+
+        /**
+         * The lookup keys for a concrete id, most specific first: exact,
+         * {@code namespace:*}, then the global {@code *}. One grammar shared
+         * by blacklist matching and multiplier precedence.
+         */
+        private static List<String> candidateKeys(String trimmedId) {
+            List<String> keys = new ArrayList<>(3);
+            keys.add(trimmedId);
+            int colon = trimmedId.indexOf(':');
+            if (colon > 0) keys.add(trimmedId.substring(0, colon) + ":*");
+            keys.add("*");
+            return keys;
+        }
+
+        /** Trims a raw entry, or null when it is null or blank. */
+        private static String trimmedEntry(String raw) {
+            if (raw == null) return null;
+            String trimmed = raw.trim();
+            return trimmed.isEmpty() ? null : trimmed;
         }
 
         /**
@@ -716,9 +751,8 @@ public final class ModConfig {
             if (entries == null) return List.of();
             Set<String> seen = new LinkedHashSet<>();
             for (String entry : entries) {
-                if (entry == null) continue;
-                String trimmed = entry.trim();
-                if (!trimmed.isEmpty()) seen.add(trimmed);
+                String trimmed = trimmedEntry(entry);
+                if (trimmed != null) seen.add(trimmed);
             }
             return List.copyOf(seen);
         }

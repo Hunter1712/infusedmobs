@@ -36,14 +36,14 @@ public final class InfusionGate {
     /** Status of the mod in the given level. */
     public static Status status(ServerLevel level) {
         boolean blacklisted = ModConfig.get().isWorldBlacklisted(Platform.hooks().dimensionId(level));
-        boolean enabled = ModGameRules.isEnabled(level.getServer());
-        return status(blacklisted, enabled);
+        // The Shim already resolves a missing rule to its default; the gate
+        // decides on that resolved value, never resolves a second time.
+        return status(blacklisted, ModGameRules.isEnabled(level.getServer()));
     }
 
     /** Pure decision helper — unit-testable without Minecraft bootstrap. */
-    static Status status(boolean worldBlacklisted, Boolean storedEnabled) {
+    static Status status(boolean worldBlacklisted, boolean enabled) {
         if (worldBlacklisted) return Status.WORLD_BLACKLISTED;
-        boolean enabled = ModGameRules.resolveRule(storedEnabled, ModGameRules.defaultValue());
         return enabled ? Status.ACTIVE : Status.RULE_DISABLED;
     }
 

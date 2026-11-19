@@ -27,7 +27,7 @@ class ModConfigIoTest {
         byte[] corrupt = {(byte) 0xFF, (byte) 0xFE, (byte) 0xFD};
         Files.write(config, corrupt);
 
-        assertEquals(ModConfig.LoadResult.UNREADABLE, ModConfig.load(KNOWN_IDS, config));
+        assertEquals(ModConfig.ConfigOutcome.UNREADABLE, ModConfig.load(KNOWN_IDS, config));
 
         assertArrayEquals(corrupt, Files.readAllBytes(config));
         assertEquals(ModConfig.Instance.defaults(), ModConfig.get());
@@ -49,7 +49,7 @@ class ModConfigIoTest {
     void missingConfigIsCreatedWithDefaults(@TempDir Path dir) throws IOException {
         Path config = dir.resolve("infusedmobs.json");
 
-        assertEquals(ModConfig.LoadResult.OK, ModConfig.load(KNOWN_IDS, config));
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
 
         assertTrue(Files.exists(config));
         assertEquals(ModConfig.Instance.defaults(), ModConfig.get());
@@ -61,7 +61,7 @@ class ModConfigIoTest {
         byte[] broken = "{\"cinder\": ".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Files.write(config, broken);
 
-        assertEquals(ModConfig.LoadResult.REPAIRED, ModConfig.load(KNOWN_IDS, config));
+        assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
 
         Path backup = config.resolveSibling("infusedmobs.json.bak");
         assertArrayEquals(broken, Files.readAllBytes(backup));
@@ -76,7 +76,34 @@ class ModConfigIoTest {
         String json = ModConfig.toJson(ModConfig.Instance.defaults());
         Files.writeString(config, json);
 
-        assertEquals(ModConfig.LoadResult.OK, ModConfig.load(KNOWN_IDS, config));
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
         assertEquals(true, ModConfig.save(config));
+    }
+
+    @Test
+    void failedWriteIsReportedInsteadOfOk(@TempDir Path dir) throws IOException {
+        Path blocker = dir.resolve("not-a-directory");
+        Files.writeString(blocker, "block");
+        Path config = blocker.resolve("infusedmobs.json");
+
+        assertEquals(ModConfig.ConfigOutcome.WRITE_FAILED, ModConfig.load(KNOWN_IDS, config));
+    }
+
+    @Test
+    void outcomesOwnTheirFailureWording() {
+        assertTrue(ModConfig.ConfigOutcome.REPAIRED.message().contains(".bak"));
+        assertTrue(ModConfig.ConfigOutcome.UNREADABLE.message().contains("could not be read"));
+        assertTrue(ModConfig.ConfigOutcome.WRITE_FAILED.message().contains("could not be saved"));
+    }
+
+    @Test
+    void swapInstanceReportsWriteFailure(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        Files.write(config, new byte[]{(byte) 0xFF});
+
+        ModConfig.load(KNOWN_IDS, config); // unreadable -> read-only
+
+        assertEquals(ModConfig.ConfigOutcome.WRITE_FAILED,
+                ModConfig.swapInstance(ModConfig.Instance.defaults(), config));
     }
 }

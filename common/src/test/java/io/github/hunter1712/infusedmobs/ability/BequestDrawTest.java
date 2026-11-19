@@ -107,7 +107,8 @@ class BequestDrawTest {
         Ability bequest = new Ability("bequest", "bequest", TriggerType.DEATH,
                 (mob, target, damage) -> applied.add("bequest"));
 
-        AbilityRegistry.fireDeath(List.of(rupture, combust, bequest), null, null);
+        AbilityRegistry.fireForTrigger(
+                List.of(rupture, combust, bequest), TriggerType.DEATH, null, null, 0f);
 
         assertEquals(List.of("rupture", "combust", "bequest"), applied);
     }
