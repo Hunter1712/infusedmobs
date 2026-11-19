@@ -5,6 +5,7 @@ import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
+import io.github.hunter1712.infusedmobs.platform.WorldIdArgument;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
@@ -47,6 +48,9 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class InfusedMobsCommand {
 
+    /** The one world-id argument, passed to both registration and extraction. */
+    private static final WorldIdArgument WORLD_ARG = new WorldIdArgument("world");
+
     private InfusedMobsCommand() {}
 
     // ========================================
@@ -79,11 +83,11 @@ public final class InfusedMobsCommand {
                 // --- world ---
                 .then(Commands.literal("world")
                         .then(Commands.literal("add")
-                                .then(Platform.hooks().worldIdArgument("world")
+                                .then(Platform.hooks().worldIdArgument(WORLD_ARG)
                                         .suggests(InfusedMobsCommand::suggestWorldIds)
                                         .executes(InfusedMobsCommand::worldAdd)))
                         .then(Commands.literal("remove")
-                                .then(Platform.hooks().worldIdArgument("world")
+                                .then(Platform.hooks().worldIdArgument(WORLD_ARG)
                                         .suggests(InfusedMobsCommand::suggestWorldIds)
                                         .executes(InfusedMobsCommand::worldRemove)))
                         .then(Commands.literal("list")
@@ -258,7 +262,7 @@ public final class InfusedMobsCommand {
     /** Shared add/remove behind {@code world add|remove}: edits, persists, and reports. */
     private static int mutateWorldBlacklist(CommandContext<CommandSourceStack> ctx, boolean add) {
         CommandSourceStack source = ctx.getSource();
-        String worldId = Platform.hooks().worldIdFromCommand(ctx, "world");
+        String worldId = Platform.hooks().worldIdFromCommand(ctx, WORLD_ARG);
         if (!ModConfig.Instance.isValidBlacklistEntry(worldId)) {
             source.sendFailure(Component.literal(
                     "§cInvalid world id '" + worldId + "'. Use namespace:path, namespace:* or *."));
@@ -267,37 +271,43 @@ public final class InfusedMobsCommand {
 
         ModConfig.Instance current = ModConfig.get();
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.worldBlacklist(), worldId, add);
-        var terminal = reportBlacklistNoChange(source, "World", worldId, edited.outcome());
-        if (terminal.isPresent()) return terminal.get();
         String message = add
                 ? "§eAdded §f" + worldId + " §eto the blacklist. The mod is now disabled there."
                 : "§eRemoved §f" + worldId + " §efrom the blacklist. The mod is now active there.";
-        return report(source, ModConfig.swapInstance(current.withWorldBlacklist(edited.updated())), message);
+        return reportBlacklistEdit(source, "World", worldId, edited, message, current::withWorldBlacklist);
     }
 
     /**
-     * Reports an idempotent blacklist outcome shared by the World Blacklist
-     * and Mob Blacklist subcommands: already-present and not-present end
-     * here, added/removed proceed to persist.
-     *
-     * @return the terminal command result, or empty when the caller must
-     *         persist the edit and confirm it
+     * The reply after persisting a changed edit: the caller's success text on
+     * a good write, the outcome's own wording on failure. Pure, so a test can
+     * drive it with any {@link ModConfig.ConfigOutcome}.
      */
-    private static Optional<Integer> reportBlacklistNoChange(
-            CommandSourceStack source, String label, String id, BlacklistEdit.Outcome outcome) {
-        return switch (outcome) {
-            case ALREADY_PRESENT -> {
-                source.sendSuccess(() -> Component.literal(
-                        "§e" + label + " §f" + id + " §eis already on the blacklist."), false);
-                yield Optional.of(1);
-            }
-            case NOT_PRESENT -> {
-                source.sendFailure(Component.literal(
-                        "§c" + label + " §f" + id + " §cis not on the blacklist."));
-                yield Optional.of(0);
-            }
-            case ADDED, REMOVED -> Optional.empty();
-        };
+    static BlacklistEdit.Reply persistedReply(ModConfig.ConfigOutcome outcome, String successMessage) {
+        return outcome.success()
+                ? new BlacklistEdit.Reply(successMessage, true)
+                : new BlacklistEdit.Reply(outcome.message(), false);
+    }
+
+    /**
+     * One edit-and-report seam for the world, mob and Ability blacklist
+     * handlers: a no-op stops at the pure reply, a changed list is persisted
+     * through the same config lifecycle as every other config mutation.
+     */
+    private static int reportBlacklistEdit(
+            CommandSourceStack source, String label, String id, BlacklistEdit.Result edited,
+            String successMessage, java.util.function.Function<List<String>, ModConfig.Instance> withList) {
+        Optional<BlacklistEdit.Reply> terminal = BlacklistEdit.noChangeReply(edited.outcome(), label, id);
+        if (terminal.isPresent()) {
+            BlacklistEdit.Reply reply = terminal.get();
+            if (reply.success()) source.sendSuccess(() -> Component.literal(reply.message()), false);
+            else source.sendFailure(Component.literal(reply.message()));
+            return reply.success() ? 1 : 0;
+        }
+        BlacklistEdit.Reply reply = persistedReply(
+                ModConfig.swapInstance(withList.apply(edited.updated())), successMessage);
+        if (reply.success()) source.sendSuccess(() -> Component.literal(reply.message()), true);
+        else source.sendFailure(Component.literal(reply.message()));
+        return reply.success() ? 1 : 0;
     }
 
     /** Lists all worlds currently on the blacklist. */
@@ -331,12 +341,10 @@ public final class InfusedMobsCommand {
 
         ModConfig.Instance current = ModConfig.get();
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.mobBlacklist(), entityId, add);
-        var terminal = reportBlacklistNoChange(source, "Mob", entityId, edited.outcome());
-        if (terminal.isPresent()) return terminal.get();
         String message = add
                 ? "§eAdded §f" + entityId + " §eto the blacklist. It now always spawns vanilla."
                 : "§eRemoved §f" + entityId + " §efrom the blacklist. It can now infuse naturally.";
-        return report(source, ModConfig.swapInstance(current.withMobBlacklist(edited.updated())), message);
+        return reportBlacklistEdit(source, "Mob", entityId, edited, message, current::withMobBlacklist);
     }
 
     /** Lists all mob types currently on the blacklist. */
@@ -375,12 +383,10 @@ public final class InfusedMobsCommand {
 
         ModConfig.Instance current = ModConfig.get();
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.disabledAbilities(), id, disable);
-        var terminal = reportBlacklistNoChange(source, "Ability", id, edited.outcome());
-        if (terminal.isPresent()) return terminal.get();
         String message = disable
                 ? "§eDisabled §f" + id + " §e— future rolls no longer draw it. Existing mobs keep it."
                 : "§eEnabled §f" + id + " §e— future rolls can draw it again.";
-        return report(source, ModConfig.swapInstance(current.withDisabledAbilities(edited.updated())), message);
+        return reportBlacklistEdit(source, "Ability", id, edited, message, current::withDisabledAbilities);
     }
 
     /** Lists every Ability with its enabled/disabled state. */

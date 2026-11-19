@@ -99,4 +99,27 @@ class InfusedMobsCommandTest {
     void levenshteinHandlesDifferentLengths() {
         assertEquals(2, FuzzyMatcher.distance("ba", "bane"));
     }
+
+    // ========================================
+    // Blacklist persistence reply (driven by a ConfigOutcome)
+    // ========================================
+
+    @Test
+    void successfulWriteKeepsTheHandlersSuccessText() {
+        BlacklistEdit.Reply reply = InfusedMobsCommand.persistedReply(
+                io.github.hunter1712.infusedmobs.config.ModConfig.ConfigOutcome.OK, "done");
+
+        assertTrue(reply.success());
+        assertEquals("done", reply.message());
+    }
+
+    @Test
+    void failedWriteUsesTheOutcomesOwnWording() {
+        BlacklistEdit.Reply reply = InfusedMobsCommand.persistedReply(
+                io.github.hunter1712.infusedmobs.config.ModConfig.ConfigOutcome.WRITE_FAILED, "done");
+
+        assertFalse(reply.success());
+        assertEquals(io.github.hunter1712.infusedmobs.config.ModConfig.ConfigOutcome.WRITE_FAILED.message(),
+                reply.message());
+    }
 }

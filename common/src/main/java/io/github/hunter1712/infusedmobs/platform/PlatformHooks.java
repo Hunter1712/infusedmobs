@@ -63,10 +63,14 @@ public interface PlatformHooks {
     Predicate<CommandSourceStack> gamemasterPermission();
 
     /** Argument node for a world id or wildcard ({@code namespace:*}, {@code *}). */
-    RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(String name);
+    RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(WorldIdArgument argument);
 
-    /** Extracts the world id string from command context (bare names gain {@code minecraft:}). */
-    String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, String name);
+    /**
+     * Extracts the world id string from command context (bare names gain
+     * {@code minecraft:}). The same {@link WorldIdArgument} used to register
+     * the node is passed back here, so the two halves cannot drift.
+     */
+    String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument);
 
     // ---- Status-effect tokens ----
 

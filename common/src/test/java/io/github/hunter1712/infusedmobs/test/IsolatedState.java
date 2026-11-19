@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.test;
 
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
@@ -27,5 +28,6 @@ public final class IsolatedState implements BeforeEachCallback, AfterEachCallbac
         AbilityRegistry.resetForTests();
         MobTierManager.clearForTests();
         Platform.resetForTests();
+        ModConfig.resetForTests();
     }
 }

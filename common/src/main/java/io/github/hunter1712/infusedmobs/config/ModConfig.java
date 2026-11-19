@@ -197,6 +197,15 @@ public final class ModConfig {
     }
 
     /**
+     * Test hook — restores fresh in-memory state. Public so the shared
+     * isolation extension can clear this global without reflection.
+     */
+    public static void resetForTests() {
+        instance = Instance.defaults();
+        readOnly = false;
+    }
+
+    /**
      * Atomically swaps the in-memory instance and persists to disk.
      * Used by runtime commands to modify live config values.
      * The in-memory value changes even when the write fails; callers report

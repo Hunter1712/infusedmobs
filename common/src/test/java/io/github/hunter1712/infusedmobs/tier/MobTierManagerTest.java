@@ -214,6 +214,75 @@ class MobTierManagerTest {
         }
     }
 
+    // ========================================
+    // decideRoll — carry + gate ordering behind assignTier
+    // ========================================
+
+    private static final Rolled.Tiered LIVE = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+    private static final Rolled.Nothing PERSISTED_NONE = new Rolled.Nothing();
+
+    @Test
+    void liveRollIsCarriedIntoTheLevelEvenWhenBlacklisted() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE);
+
+        assertTrue(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void liveRollIsCarriedIntoTheLevelEvenWhenGatedOff() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                LIVE, PERSISTED_NONE, false, InfusionGate.Status.RULE_DISABLED);
+
+        assertTrue(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void matchingLiveAndPersistedRollsAreNotCarried() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                LIVE, LIVE, false, InfusionGate.Status.ACTIVE);
+
+        assertFalse(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void blacklistedFreshMobSkipsWithoutCarrying() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, null, true, InfusionGate.Status.ACTIVE);
+
+        assertFalse(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void disabledRuleSkipsBeforeAnyRestore() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, LIVE, false, InfusionGate.Status.RULE_DISABLED);
+
+        assertFalse(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void activeLevelRestoresPersistedRollWithoutApplyingStats() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, LIVE, false, InfusionGate.Status.ACTIVE);
+
+        assertFalse(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
+    }
+
+    @Test
+    void activeLevelWithNoStateRolls() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, null, false, InfusionGate.Status.ACTIVE);
+
+        assertEquals(MobTierManager.TrackAction.ROLL, decision.action());
+    }
+
     @Test
     void despawnClearsBothStoresThroughOneSeam() {
         InfusedRegistry live = new InfusedRegistry();

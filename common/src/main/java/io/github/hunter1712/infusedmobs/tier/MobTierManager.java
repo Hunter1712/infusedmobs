@@ -72,18 +72,17 @@ public final class MobTierManager {
         UUID uuid = mob.getUUID();
         Rolled live = SHARED.get(uuid);
         Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
+        RollDecision decision = decideRoll(live, persisted,
+                isMobBlacklisted(mob), InfusionGate.status(serverLevel));
 
         // Dimension change: the live roll is authoritative, so carry it into
         // the destination level even when infusion is gated there. This also
         // replaces a stale roll from an earlier visit.
-        if (live != null && !live.equals(persisted)) {
+        if (decision.carryLive()) {
             Platform.hooks().storeRoll(serverLevel, uuid, live);
         }
 
-        if (isMobBlacklisted(mob)) return;  // Config Mob Blacklist — these types never infuse
-        if (InfusionGate.status(serverLevel) != InfusionGate.Status.ACTIVE) return;
-
-        TrackAction action = trackAction(live != null, persisted);
+        TrackAction action = decision.action();
         if (!action.register()) return;  // Already live-tracked — prevents stacking
 
         ModConfig.Instance config = ModConfig.get();
@@ -145,6 +144,23 @@ public final class MobTierManager {
         if (persisted == null) return TrackAction.ROLL;
         if (persisted instanceof Rolled.Nothing) return TrackAction.SKIP;
         return TrackAction.RESTORE;
+    }
+
+    /** Carry flag plus registration decision behind {@link #assignTier}. */
+    record RollDecision(boolean carryLive, TrackAction action) {}
+
+    /**
+     * Pure carry + gate ordering behind {@link #assignTier}. The live roll is
+     * carried across a dimension change before the blacklist and gate decide
+     * whether to register — so a gated destination still keeps its roll.
+     */
+    static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
+                                   InfusionGate.Status gate) {
+        boolean carryLive = live != null && !live.equals(persisted);
+        if (blacklisted || gate != InfusionGate.Status.ACTIVE) {
+            return new RollDecision(carryLive, TrackAction.SKIP);
+        }
+        return new RollDecision(carryLive, trackAction(live != null, persisted));
     }
 
     /**

@@ -2,6 +2,7 @@ package io.github.hunter1712.infusedmobs.test;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
+import io.github.hunter1712.infusedmobs.platform.WorldIdArgument;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierRollStore;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
@@ -107,12 +108,12 @@ public final class FakePlatform implements PlatformHooks {
     }
 
     @Override
-    public RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(String name) {
+    public RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(WorldIdArgument argument) {
         return null;
     }
 
     @Override
-    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, String name) {
+    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
         return null;
     }
 

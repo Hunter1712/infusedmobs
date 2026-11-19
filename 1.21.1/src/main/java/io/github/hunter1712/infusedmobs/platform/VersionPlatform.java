@@ -74,17 +74,17 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
-    public RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(String name) {
+    public RequiredArgumentBuilder<CommandSourceStack, ?> worldIdArgument(WorldIdArgument argument) {
         // Greedy phrase so namespace wildcards (e.g. `backrooms:*`) parse —
         // a ResourceLocation argument would reject the star before the
         // handler ever runs. Ids contain no spaces, so a multi-word remainder
         // can only be a typo the handler rejects as an invalid id.
-        return Commands.argument(name, StringArgumentType.greedyString());
+        return Commands.argument(argument.name(), StringArgumentType.greedyString());
     }
 
     @Override
-    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, String name) {
-        String raw = StringArgumentType.getString(ctx, name).trim();
+    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
+        String raw = StringArgumentType.getString(ctx, argument.name()).trim();
         // Expands the bare-name shorthand (`overworld`) the old
         // ResourceLocation argument used to grant.
         if (raw.equals("*") || raw.contains(":")) return raw;

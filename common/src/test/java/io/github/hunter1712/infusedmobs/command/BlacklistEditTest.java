@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BlacklistEditTest {
 
@@ -34,5 +36,30 @@ class BlacklistEditTest {
         BlacklistEdit.Result result = BlacklistEdit.edit(List.of(), "a", false);
         assertEquals(BlacklistEdit.Outcome.NOT_PRESENT, result.outcome());
         assertEquals(List.of(), result.updated());
+    }
+
+    @Test
+    void alreadyPresentReplyNamesTheEntryAndSucceeds() {
+        BlacklistEdit.Reply reply = BlacklistEdit.noChangeReply(
+                BlacklistEdit.Outcome.ALREADY_PRESENT, "World", "minecraft:overworld").orElseThrow();
+
+        assertTrue(reply.success());
+        assertTrue(reply.message().contains("World"));
+        assertTrue(reply.message().contains("minecraft:overworld"));
+    }
+
+    @Test
+    void notPresentReplyFails() {
+        BlacklistEdit.Reply reply = BlacklistEdit.noChangeReply(
+                BlacklistEdit.Outcome.NOT_PRESENT, "Mob", "minecraft:spider").orElseThrow();
+
+        assertFalse(reply.success());
+        assertTrue(reply.message().contains("not on the blacklist"));
+    }
+
+    @Test
+    void changedEditsHaveNoTerminalReply() {
+        assertTrue(BlacklistEdit.noChangeReply(BlacklistEdit.Outcome.ADDED, "World", "x").isEmpty());
+        assertTrue(BlacklistEdit.noChangeReply(BlacklistEdit.Outcome.REMOVED, "World", "x").isEmpty());
     }
 }

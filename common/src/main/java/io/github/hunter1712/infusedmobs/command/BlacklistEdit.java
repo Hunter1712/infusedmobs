@@ -2,6 +2,7 @@ package io.github.hunter1712.infusedmobs.command;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Pure blacklist add/remove behind the command seam.
@@ -23,7 +24,25 @@ public final class BlacklistEdit {
     /** Updated list plus what happened. */
     public record Result(List<String> updated, Outcome outcome) {}
 
+    /** Player-facing text for a blacklist reply, plus whether it is a success. */
+    public record Reply(String message, boolean success) {}
+
     private BlacklistEdit() {}
+
+    /**
+     * The terminal reply for a no-op edit, shared by the world, mob and
+     * Ability handlers. Empty when the list actually changed — that case is
+     * persisted and reported by the caller instead.
+     */
+    public static Optional<Reply> noChangeReply(Outcome outcome, String label, String id) {
+        return switch (outcome) {
+            case ALREADY_PRESENT -> Optional.of(new Reply(
+                    "§e" + label + " §f" + id + " §eis already on the blacklist.", true));
+            case NOT_PRESENT -> Optional.of(new Reply(
+                    "§c" + label + " §f" + id + " §cis not on the blacklist.", false));
+            case ADDED, REMOVED -> Optional.empty();
+        };
+    }
 
     /**
      * Adds or removes {@code id} from {@code current}.

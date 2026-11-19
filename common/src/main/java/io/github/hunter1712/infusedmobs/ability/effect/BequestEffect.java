@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Converts nearby vanilla mobs into Cinder-tiered mobs carrying the dead mob's
@@ -38,7 +39,7 @@ public final class BequestEffect {
     public record Conversion(int allyIndex, String abilityId) {}
 
     /** A plain-data snapshot of a nearby mob, for the conversion plan. */
-    public record MobCandidate(String entityKey, String category, boolean tiered, boolean splitCopy) {}
+    public record MobCandidate(String category, boolean tiered, boolean splitCopy, boolean blacklisted) {}
 
     private BequestEffect() {}
 
@@ -63,19 +64,20 @@ public final class BequestEffect {
         }
         allies.sort(Comparator.comparingDouble(a -> a.distanceTo(mob)));
 
+        ModConfig.Instance config = ModConfig.get();
         List<MobCandidate> candidates = new ArrayList<>();
         for (Mob ally : allies) {
             candidates.add(new MobCandidate(
-                    Platform.hooks().entityKey(ally.getType()),
                     ally.getType().getCategory().name(),
                     MobTierManager.getTier(ally) != null,
-                    MobTierManager.isSplitCopy(ally)
+                    MobTierManager.isSplitCopy(ally),
+                    config.isMobBlacklisted(Platform.hooks().entityKey(ally.getType()))
             ));
         }
 
-        ModConfig.Instance config = ModConfig.get();
         Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
-        for (Conversion conversion : planConversions(deadIds, candidates, knownIds, config, true)) {
+        for (Conversion conversion : planConversions(
+                deadIds, candidates, knownIds, AbilityRegistry.grantable(config), true)) {
             Mob ally = allies.get(conversion.allyIndex());
             var ability = AbilityRegistry.getById(conversion.abilityId());
             if (ability == null) continue;
@@ -85,29 +87,29 @@ public final class BequestEffect {
 
     /**
      * Pure conversion plan behind {@link #apply}: selects the dead mob's
-     * transferable (non-Bequest, still registered, not Ability-Blacklisted)
-     * abilities, then hands them out one at a time to each eligible ally —
+     * transferable (non-Bequest, still registered, grantable under the shared
+     * Ability rule) abilities, then hands them out one at a time to each eligible ally —
      * not already tiered, not a split copy, a hostile monster, not
      * blacklisted — nearest first. Each ally receives at most one ability
      * (Cinder's cap); once the dead mob's abilities are exhausted the
      * remaining allies stay vanilla.
      *
-     * @param deadIds   the dead mob's persisted ability ids
-     * @param allies    nearby mobs, pre-sorted nearest first
-     * @param knownIds  ids currently registered in the Ability pool
-     * @param config    live config (for the mob blacklist and tier caps)
+     * @param deadIds    the dead mob's persisted ability ids
+     * @param allies     nearby mobs, pre-sorted nearest first
+     * @param knownIds   ids currently registered in the Ability pool
+     * @param grantable  the shared Ability grant rule (carries the config decision)
      * @param gateActive whether infusion is active in this dimension
      * @return one conversion per ally that receives an ability, in ally order
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,
-                                            Set<String> knownIds, ModConfig.Instance config,
+                                            Set<String> knownIds, Predicate<String> grantable,
                                             boolean gateActive) {
         if (!gateActive) return List.of();
 
         List<String> transferable = deadIds.stream()
                 .filter(id -> !id.equals(AbilityRegistry.BEQUEST_ID))
                 .filter(knownIds::contains)
-                .filter(id -> !config.isAbilityDisabled(id))
+                .filter(grantable)
                 .distinct()
                 .toList();
         if (transferable.isEmpty()) return List.of();
@@ -119,7 +121,7 @@ public final class BequestEffect {
             if (ally.tiered()) continue;
             if (ally.splitCopy()) continue;
             if (!MobCategory.MONSTER.name().equals(ally.category())) continue;
-            if (ally.entityKey() != null && config.isMobBlacklisted(ally.entityKey())) continue;
+            if (ally.blacklisted()) continue;
             if (abilityIndex >= transferable.size()) continue;  // exhausted — no ability left to give
             conversions.add(new Conversion(i, transferable.get(abilityIndex++)));
         }

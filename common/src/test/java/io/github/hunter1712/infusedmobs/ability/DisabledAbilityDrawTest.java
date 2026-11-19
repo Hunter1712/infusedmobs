@@ -73,6 +73,19 @@ class DisabledAbilityDrawTest {
     }
 
     @Test
+    void grantRuleMatchesWhatTheDrawActuallyExcludes() {
+        registerAll();
+        ModConfig.Instance config = config("bane", "ward");
+
+        java.util.function.Predicate<String> grantable = AbilityRegistry.grantable(config);
+        for (long seed = 0; seed < 20; seed++) {
+            List<Ability> drawn = AbilityRegistry.getRandomAbilities(5, new Random(seed), config);
+            assertTrue(drawn.stream().allMatch(a -> grantable.test(a.id())),
+                    "seed " + seed + " drew an id the shared grant rule rejects");
+        }
+    }
+
+    @Test
     void unknownDisabledIdIsHarmless() {
         registerAll();
         ModConfig.Instance config = config("does-not-exist");

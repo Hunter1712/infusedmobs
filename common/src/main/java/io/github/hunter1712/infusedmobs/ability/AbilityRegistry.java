@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 
 /**
  * Global Ability pool: registration, id lookup in input order,
@@ -209,13 +210,17 @@ public final class AbilityRegistry {
     /** Seeded Ability-Blacklist draw behind {@link #getRandomAbilities(int, ModConfig.Instance, String...)}. */
     public static List<Ability> getRandomAbilities(int count, Random random, ModConfig.Instance config,
                                                    String... excludedIds) {
-        // shortcut: the blacklist only gates new draws, existing rolls keep their abilities, upgrade when a strip-existing mode is requested.
-        if (config == null || config.disabledAbilities().isEmpty()) {
-            return SHARED.random(count, random, excludedIds);
-        }
-        List<String> all = new ArrayList<>(List.of(excludedIds));
-        all.addAll(config.disabledAbilities());
-        return SHARED.random(count, random, all.toArray(String[]::new));
+        return SHARED.random(count, random, grantable(config), excludedIds);
+    }
+
+    /**
+     * The one grant rule: a disabled Ability is never granted to a new mob —
+     * by natural roll, split copy or Bequest conversion. All three paths ask
+     * this question instead of deciding the disabled case themselves.
+     */
+    public static Predicate<String> grantable(ModConfig.Instance config) {
+        // shortcut: the blacklist only gates new grants, existing rolls keep their abilities, upgrade when a strip-existing mode is requested.
+        return config == null ? id -> true : id -> !config.isAbilityDisabled(id);
     }
 
     /**
@@ -369,12 +374,16 @@ public final class AbilityRegistry {
      * the draw deterministic for tests.
      */
     public List<Ability> random(int count, Random random, String... excludedIds) {
+        return random(count, random, id -> true, excludedIds);
+    }
+
+    /** Draw core with the shared grant rule applied on top of explicit exclusions. */
+    public List<Ability> random(int count, Random random, Predicate<String> grantable,
+                                String... excludedIds) {
         if (count <= 0 || all.isEmpty()) return List.of();
+        Set<String> excluded = new HashSet<>(List.of(excludedIds));
         List<Ability> pool = new ArrayList<>(all);
-        if (excludedIds.length > 0) {
-            Set<String> excluded = new HashSet<>(List.of(excludedIds));
-            pool.removeIf(a -> excluded.contains(a.id()));
-        }
+        pool.removeIf(a -> excluded.contains(a.id()) || !grantable.test(a.id()));
         if (pool.isEmpty()) return List.of();
         Collections.shuffle(pool, random);
         return Collections.unmodifiableList(pool.subList(0, Math.min(count, pool.size())));
