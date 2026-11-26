@@ -18,6 +18,10 @@ _Avoid_: Level, Rank, Difficulty
 A named power such as Bane or Thorns that an Infused Mob can use. Rupture spawning two Cinder-stat copies is part of the Ability contract.
 _Avoid_: Effect, Skill, Power
 
+**Split Copy**:
+A Tier-less mob spawned by Rupture on death, carrying Cinder stats and one Ability; it never splits again and neither gives nor receives Bequest.
+_Avoid_: Clone, Fragment, Duplicate
+
 **TriggerType**:
 The moment an Ability fires: HURT on damage involving an Infused Mob and a player (offensive melee plus mob-owned projectiles, or reactive Thorns when the Infused Mob is damaged), TICK passively each second, or DEATH on death.
 _Avoid_: Event Type, Ability Type, Trigger

@@ -6,6 +6,7 @@ import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.platform.WorldIdArgument;
+import io.github.hunter1712.infusedmobs.placement.SafePlacement;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
@@ -39,6 +40,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -511,7 +513,13 @@ public final class InfusedMobsCommand {
             return 0;
         }
 
-        mob.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+        Optional<Vec3> safe = SafePlacement.findHereOrNearby(level, mob, spawnPos, false, Set.of());
+        if (safe.isEmpty()) {
+            source.sendFailure(Component.literal("§cNo free space at or near that position."));
+            return 0;
+        }
+        Vec3 placedPos = safe.get();
+        mob.setPos(placedPos);
 
         // Use specific abilities if provided, otherwise draw random ones per tier config
         // (Cinder random draws exclude Bequest — explicit ids still allow it as operator intent)
@@ -526,10 +534,13 @@ public final class InfusedMobsCommand {
         }
 
         String entityName = entityType.getDescription().getString();
-        String pos = String.format("§7[%.1f, %.1f, %.1f]§r", spawnPos.x, spawnPos.y, spawnPos.z);
+        String pos = String.format("§7[%.1f, %.1f, %.1f]§r",
+                placedPos.x, placedPos.y, placedPos.z);
+        boolean adjusted = !placedPos.equals(spawnPos);
         source.sendSuccess(() -> Component.literal(
                 "§aSpawned §f" + tier.colourCode() + tier.name()
-                        + " §f" + entityName + " §aat " + pos + "."), true);
+                        + " §f" + entityName + " §aat " + pos + "."
+                        + (adjusted ? " §7(adjusted to a free spot)" : "")), true);
         return 1;
     }
 

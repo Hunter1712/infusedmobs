@@ -84,6 +84,7 @@ Rules:
 - Ability IDs are tab-completed and fuzzy-checked. A typo produces an **unknown ID** error with a "did you mean" hint and the valid ID list — nothing is spawned.
 - Summon **bypasses the Mob Blacklist and the MONSTER-category restriction**, so you can tier any mob, including passive ones.
 - Summon **refuses** in a blacklisted dimension or when `infusedmobs:enabled` is `false`, with a distinct message telling you which gate is closed.
+- **Placement is checked.** If the target spot is blocked or inside a contact-hazard block, the mob is nudged to the nearest free spot and the message notes the adjustment; if nothing passes, the command refuses and nothing spawns. An already-safe target is used exactly as given.
 - The result is persisted exactly as chosen: the mob keeps the tier and ability set you gave it across chunk reloads and restarts — it is never re-rolled.
 
 Examples:

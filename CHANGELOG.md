@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Rupture copy placement** — split copies are no longer placed blindly 1.5 blocks diagonally into a wall and left to suffocate. Each copy now takes the nearest spot where its body fits, keeps the corpse's footing when the corpse was grounded, and avoids fire, lava, magma, campfires, powder snow, cactus, sweet berries and wither roses unless the mob type is immune; both copies fan to opposite sides and still spawn at the corpse's position when nothing passes. `/infusedmobs summon` shares the same search: an already-safe target is kept exactly, an unsafe one is nudged to a free spot with a note in the message, and a fully blocked target is refused.
+
 ## [2.11.1] - 2026-11-19
 
 ### Changed

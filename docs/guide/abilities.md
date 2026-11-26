@@ -71,6 +71,7 @@ When a mob with Rupture dies it spawns **2 copies of itself**:
 - Each copy gets **1 random ability**, drawn with `rupture`, `bequest` and every Ability-Blacklist id excluded — so a copy can never split again, never draws dead-weight support, and never reintroduces a disabled ability. Any other ability, including **Combust**, is possible.
 - Copies show a **grey nametag** with no Tier colour, and grant the **Cinder XP multiplier** (vanilla at defaults).
 - Their split-copy status is persisted **before** they enter the world, so chunk reloads and restarts keep them as copies — they can never be re-rolled into a normal Infused Mob.
+- Copies are placed where their body fits: the nearest free spot to the corpse, starting from the same diagonals as before, then a wider ring, keeping the corpse's footing and avoiding blocks that damage on contact — fire, soul fire, lava, magma, campfires, powder snow, cactus, sweet berries and wither roses — unless the mob type is immune. If nothing passes, they spawn at the corpse's position, so Rupture always produces two copies.
 - In a blacklisted dimension or with the gamerule off, Rupture spawns **no copies** — the same gate as every other infusion path.
 
 ### Combust
