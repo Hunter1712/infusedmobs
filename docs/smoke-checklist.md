@@ -10,7 +10,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 | 1.21.1 | — | pending |
 | 1.21.11 | — | pending |
 | 26.2 | — | pending |
-| 26.3 | — | pending |
+| 26.3 | 2026-11-29 | pass — 2.11.3, full checklist incl. placement and warden regression |
 
 ## Setup
 
