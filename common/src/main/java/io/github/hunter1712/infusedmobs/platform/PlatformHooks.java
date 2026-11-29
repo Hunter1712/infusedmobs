@@ -51,6 +51,15 @@ public interface PlatformHooks {
      */
     <T extends Entity> T spawn(EntityType<T> type, ServerLevel level, SpawnKind kind);
 
+    /**
+     * Runs the mob's vanilla spawn finalisation for the same reason as
+     * {@link #spawn}. Mobs seed spawn-time brain state here — a Warden's
+     * idle-dig cooldown is set only in {@code Warden.finalizeSpawn} — so a
+     * mob created through this seam must be finalised before it enters the
+     * world, or it starts in the wrong brain activity.
+     */
+    void finalizeSpawn(Mob mob, ServerLevel level, SpawnKind kind);
+
     /** Registry key of an entity type as string, or null if unregistered. */
     String entityKey(EntityType<?> type);
 

@@ -62,6 +62,15 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
+    public void finalizeSpawn(Mob mob, ServerLevel level, SpawnKind kind) {
+        EntitySpawnReason reason = switch (kind) {
+            case REINFORCEMENT -> EntitySpawnReason.REINFORCEMENT;
+            case COMMAND -> EntitySpawnReason.COMMAND;
+        };
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), reason, null);
+    }
+
+    @Override
     public String entityKey(EntityType<?> type) {
         Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
         return id == null ? null : id.toString();

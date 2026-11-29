@@ -28,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.UUID;
@@ -55,6 +56,13 @@ public final class VersionPlatform implements PlatformHooks {
     @SuppressWarnings("unchecked")
     public <T extends Entity> T spawn(EntityType<T> type, ServerLevel level, SpawnKind kind) {
         return (T) type.create(level);
+    }
+
+    @Override
+    public void finalizeSpawn(Mob mob, ServerLevel level, SpawnKind kind) {
+        MobSpawnType reason = kind == SpawnKind.COMMAND
+                ? MobSpawnType.COMMAND : MobSpawnType.REINFORCEMENT;
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), reason, null);
     }
 
     @Override

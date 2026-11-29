@@ -61,6 +61,9 @@ public final class SplitEffect {
                 Vec3 spot = SafePlacement.findNearby(level, copy, origin, requireFooting, taken)
                         .orElse(origin);
                 copy.setPos(spot);
+                // Finalise before the copy enters the world: Warden (and
+                // other brain-driven mobs) seed spawn-time state here.
+                Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT);
                 taken.add(spot);
                 // Registers the copy (split-copy entry) BEFORE it enters the
                 // world, so the spawn handler won't roll a tier for it.

@@ -520,6 +520,9 @@ public final class InfusedMobsCommand {
         }
         Vec3 placedPos = safe.get();
         mob.setPos(placedPos);
+        // Vanilla /summon finalises the spawn; mobs such as Warden seed their
+        // brain state there, so skipping this makes them dig immediately.
+        Platform.hooks().finalizeSpawn(mob, level, PlatformHooks.SpawnKind.COMMAND);
 
         // Use specific abilities if provided, otherwise draw random ones per tier config
         // (Cinder random draws exclude Bequest — explicit ids still allow it as operator intent)

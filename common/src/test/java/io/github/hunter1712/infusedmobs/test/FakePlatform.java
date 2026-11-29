@@ -40,6 +40,8 @@ public final class FakePlatform implements PlatformHooks {
     /** Recorded calls for spawn/combat conformance. */
     public int spawnCalls;
     public SpawnKind lastSpawnKind;
+    public int finalizeSpawnCalls;
+    public SpawnKind lastFinalizeKind;
     public int hurtApplications;
     public int tickApplications;
     public int damageArmorCalls;
@@ -90,6 +92,12 @@ public final class FakePlatform implements PlatformHooks {
         spawnCalls++;
         lastSpawnKind = kind;
         return null;
+    }
+
+    @Override
+    public void finalizeSpawn(Mob mob, ServerLevel level, SpawnKind kind) {
+        finalizeSpawnCalls++;
+        lastFinalizeKind = kind;
     }
 
     @Override

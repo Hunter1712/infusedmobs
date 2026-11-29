@@ -27,6 +27,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Kill a Rupture mob -> splits into 2 grey-tagged copies at 60% of vanilla max health and vanilla XP (no Tier) that never split again (other abilities on copies OK, including Combust).
 - [ ] Kill a Rupture mob in a 1-block-wide corridor, in a corner, on a staircase, and standing on a magma block -> both copies land in free space and survive (no suffocation or hot-floor damage), fanning to opposite sides; kill one next to lava -> copies avoid the lava.
 - [ ] `/infusedmobs summon cinder zombie` aimed at a wall face or the top of a magma block -> the mob is nudged to a free spot and the message notes the adjustment; aimed at open ground -> it lands exactly at the crosshair with no note; aimed into a space too small for the mob (e.g. a 1x1 shaft with a ravager) -> the command refuses and nothing spawns.
+- [ ] `/infusedmobs summon warden` and a Rupture warden copy -> no immediate digging: both behave like a vanilla `/summon warden` and only dig after about 60 s without a target.
 - [ ] Kill a Combust mob -> nearby damage + explosion sound, NO block damage, NO particles.
 - [ ] Kill a Bequest mob with nearby vanilla hostile mobs -> the nearest ones become green-tagged Cinder converts with one of the dead mob's other abilities each (already-infused allies, split copies, blacklisted types, and non-monsters are skipped; sole-Bequest death fizzles).
 - [ ] Infused kills grant multiplied XP (1x Cinder / 2x Shade / 3x Doom / 4x Void).

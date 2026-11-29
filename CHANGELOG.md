@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Warden spawn finalisation** — `/infusedmobs summon` and Rupture split copies now run vanilla `finalizeSpawn` before the mob enters the world. A Warden no longer starts in the digging activity and vanishes within seconds; it keeps the vanilla idle-dig timer (~60 s without a target), and other brain-driven mobs get their spawn-time state seeded too.
+
 ## [2.11.2] - 2026-11-29
 
 ### Fixed

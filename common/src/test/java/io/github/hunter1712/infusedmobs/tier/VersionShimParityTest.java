@@ -78,6 +78,22 @@ class VersionShimParityTest {
                 "spawn kind diverged through the seam");
     }
 
+    @Test
+    void spawnFinalisationThroughSeam() {
+        FakePlatform fake = new FakePlatform();
+        Platform.setProvider(fake);
+
+        // The call every created mob needs before addFreshEntity: a Warden's
+        // idle-dig cooldown is seeded only in Warden.finalizeSpawn.
+        Platform.hooks().finalizeSpawn(null, null, PlatformHooks.SpawnKind.REINFORCEMENT);
+        Platform.hooks().finalizeSpawn(null, null, PlatformHooks.SpawnKind.COMMAND);
+
+        assertEquals(2, fake.finalizeSpawnCalls,
+                "spawn finalisation diverged through the seam");
+        assertEquals(PlatformHooks.SpawnKind.COMMAND, fake.lastFinalizeKind,
+                "finalisation kind diverged through the seam");
+    }
+
     // ========================================
     // 4. Hurt/tick application through the seam methods
     // ========================================
@@ -201,7 +217,8 @@ class VersionShimParityTest {
         // the legacy path forwards pre-mitigation amounts mirrored with
         // blocked=false, so a shielded hit still fires there; the modern
         // path forwards base and actual amounts with the real blocked flag.
-        // User docs scope shield negation to modern versions for this reason.
+        // The legacy shape is only a test double now: 1.20.1 is gone, and all
+        // supported versions negate shields on a blocked hit.
         var recorded = new float[3];
         MobHurtTrigger.HurtHandler recorder = (entity, source, base, actual, blocked) -> {
             recorded[0] = base;
