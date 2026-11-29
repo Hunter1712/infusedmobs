@@ -1,6 +1,6 @@
 # Infused Mobs — In-Game Smoke Checklist
 
-Release gate: run once per supported version. Jars: `infusedmobs-2.11.1+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar` and `+26.3.jar`, each under its own `<version>/build/libs/`.
+Release gate: run once per supported version. Jars: `infusedmobs-2.11.2+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar` and `+26.3.jar`, each under its own `<version>/build/libs/`.
 Needs: fresh world, cheats on, op level 2. Report failures as: version + steps + what happened vs expected.
 
 ## Smoke test record
@@ -51,7 +51,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Fly far away and back (chunk unload/reload) -> mobs keep their tiers.
 - [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart; a valid, current-version file is left untouched. Out-of-range or older-version values are normalised and written back by design (not a bug).
 - [ ] Add a typo to the config, run `/infusedmobs reload` -> command reports the file was invalid and defaults were restored; old file is at `config/infusedmobs.json.bak`.
-- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.11.0 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
+- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.11.2 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
 
 ## Regression watch
 

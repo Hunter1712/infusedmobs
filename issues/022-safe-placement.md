@@ -4,7 +4,7 @@ title: "Safe placement for Rupture split copies and summon"
 state: closed
 labels: [ready-for-agent]
 created: "2026-11-26T09:00:00Z"
-updated: "2026-11-26T09:56:52Z"
+updated: "2026-11-29T21:24:38Z"
 assignee: ""
 ---
 
@@ -112,6 +112,6 @@ always spawns two. Summon keeps an already-safe target exactly, nudges
 otherwise with a note, and refuses when nothing passes. The abilities and
 commands guides, smoke checklist, changelog and the `Split Copy` glossary term
 are updated. Verified with `bash ./gradlew :common:test`,
-`bash ./gradlew build` and `bash scripts/check-docs.sh`; all four 2.11.1 jars
+`bash ./gradlew build` and `bash scripts/check-docs.sh`; all four 2.11.2 jars
 contain `SafePlacement`. The in-game smoke pass is still a human step and is
 not asserted here.
