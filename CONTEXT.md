@@ -51,7 +51,7 @@ A small file duplicated per version where Mojang/Fabric APIs diverge (e.g. `game
 _Avoid_: Version-specific file, Compat layer
 
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for published jars (`2.11.2+1.21.1`, `2.11.2+1.21.11`, `2.11.2+26.2`, `2.11.2+26.3`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
+The `+mc` qualifier appended to `mod_version` for published jars (`2.11.3+1.21.1`, `2.11.3+1.21.11`, `2.11.3+26.2`, `2.11.3+26.3`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
 _Avoid_: Version suffix, Build suffix
 
 **Support Policy**:
