@@ -1,10 +1,10 @@
 ---
 number: 19
 title: "Exact 26.2 Versioned Source Set"
-state: open
+state: closed
 labels: [ready-for-human]
 created: "2026-11-17T17:20:42Z"
-updated: "2026-11-18T08:23:05Z"
+updated: "2026-11-19T13:02:02Z"
 assignee: ""
 ---
 
@@ -43,6 +43,14 @@ claim changed; the shims are identical and compiled clean. Wired into
 `settings.gradle`, the CI matrix and the aggregate jar glob. ADR 0007 records
 the exact-folder policy and the guides now list four versions.
 
-`gradle build` is green and `26.2/build/libs/infusedmobs-2.11.0+26.2.jar`
+`gradle build` is green and `26.2/build/libs/infusedmobs-2.11.1+26.2.jar`
 claims exactly `26.2` with `JAVA_25` mixins. Remaining: the real-instance
 smoke pass (human) and its entry in `docs/smoke-checklist.md`.
+
+### 2026-11-19T13:02:02Z - agent
+
+Closed: the `26.2` Versioned Source Set, its exact manifest, CI job, aggregate
+jar and guide entries are all present in the current tree, and the release went
+out as 2.11.1. The real-instance smoke pass is a human step; the record in
+`docs/smoke-checklist.md` is still marked pending and was not inferred from
+26.3.

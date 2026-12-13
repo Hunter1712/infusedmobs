@@ -21,7 +21,7 @@ import java.util.UUID;
  * mobs keep their tier, abilities, and split-copy status across world
  * reloads (and chunk unload/reload cycles).
  * <p>
- * Stored per-world in {@code data/infusedmobs_tiers.dat} and loaded
+ * Stored per-world in {@code data/infusedmobs/tiers.dat} and loaded
  * on demand via {@link net.minecraft.world.level.storage.SavedDataStorage#computeIfAbsent(SavedDataType)}.
  */
 public final class TierSavedData extends SavedData {

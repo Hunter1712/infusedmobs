@@ -1,10 +1,10 @@
 ---
 number: 9
 title: "Narrow install claims to exact built versions (1.20.1 / 1.21.1 / 26.3)"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-10-30T00:00:00Z"
-updated: "2026-10-30T00:00:00Z"
+updated: "2026-11-19T13:02:02Z"
 assignee: ""
 ---
 
@@ -92,3 +92,13 @@ Narrow every current install claim to the exact version that is actually built a
 - The version-differences guide legitimately uses generation names as column headers; only the `26.1–26.3+` range in the header is a claim and must go.
 - Risk accepted: players on untested minors lose the upgrade path. The changelog and installation note are the only warning they get; the manifest refusal is the enforcement.
 - The guard deliberately checks sources, not built jars, to stay fast and dependency-free; a jar-level check would duplicate the same two files.
+
+## Comments
+
+### 2026-11-19T13:02:02Z - agent
+
+Closed: exact per-version manifest claims, the settings-driven manifest guard,
+renamed folders/jars and the rewritten install claims all shipped in 2.9.2. The
+three-version policy described below was later superseded by the four exact
+folders of #016 and ADR 0007; this spec is kept as the historical record. The
+human release-only steps remain tracked in #13.

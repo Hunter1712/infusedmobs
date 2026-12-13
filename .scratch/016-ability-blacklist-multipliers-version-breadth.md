@@ -1,10 +1,10 @@
 ---
 number: 16
 title: "2.11.0: Ability Blacklist, per-dimension chance multiplier, and 1.21.11/26.2 support"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-11-17T17:20:00Z"
-updated: "2026-11-17T17:20:00Z"
+updated: "2026-11-19T13:02:02Z"
 assignee: ""
 ---
 
@@ -168,3 +168,13 @@ All three ship under one `mod_version` (`2.11.0`) and one config version (`6`).
 - **Seam note:** the whole change fits existing seams — one draw entry point, one config instance, one Tier decision helper, one Bequest plan, one command edit matrix, one manifest guard. No new seam is proposed, which keeps the next change cheap to test.
 - **Config risk:** version-6 backfill is the most fragile part of the release. A v5 file must load with both new fields defaulted and receive no warnings; a corrupted or unreadable file must retain the existing backup/refusal behaviour.
 - **Range risk:** the manifest guard compares the manifest to that folder's `minecraft_version`, so a copied folder whose `minecraft_version` was not updated will pass the guard. Only its own smoke test catches that; do not skip it.
+
+## Comments
+
+### 2026-11-19T13:02:02Z - agent
+
+Closed: all three changes shipped in 2.11.0 as four exact jars with config
+version 6, and the codebase is now at 2.11.1. The spec text below is kept as
+the original plan; the Ability Blacklist, per-dimension chance multiplier,
+`1.21.11` and `26.2` folders, ADR 0007 and the guide updates are all present in
+the current tree.

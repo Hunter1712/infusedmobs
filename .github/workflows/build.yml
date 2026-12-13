@@ -79,9 +79,9 @@ jobs:
         with:
           name: Artifacts-all
           path: |
-            26.3/build/libs/infusedmobs-*.jar
-            26.2/build/libs/infusedmobs-*.jar
-            1.21.11/build/libs/infusedmobs-*.jar
-            1.21.1/build/libs/infusedmobs-*.jar
+            versions/26.3/build/libs/infusedmobs-*.jar
+            versions/26.2/build/libs/infusedmobs-*.jar
+            versions/1.21.11/build/libs/infusedmobs-*.jar
+            versions/1.21.1/build/libs/infusedmobs-*.jar
             !**/*-sources.jar
             !**/*-dev.jar

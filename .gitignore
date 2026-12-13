@@ -43,3 +43,7 @@ replay_*.log
 # sessions / task files
 
 .tmp/
+
+# bundled toolchain / scratch JDKs
+
+jdk-*/

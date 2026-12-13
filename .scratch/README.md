@@ -27,8 +27,8 @@ Markdown content follows the front matter.
 ## Conventions
 
 - **Create an issue**: Add a new file with the next sequential number
-- **Read an issue**: `cat issues/NNN-*.md`
-- **List issues**: `ls issues/*.md` (filter by state in front matter)
+- **Read an issue**: `cat .scratch/NNN-*.md`
+- **List issues**: `ls .scratch/*.md` (filter by state in front matter)
 - **Comment on an issue**: Append to the file under a `## Comments` section
 - **Apply/remove labels**: Edit the `labels` array in front matter
 - **Close**: Change `state: closed` in front matter and add closure comment
@@ -44,4 +44,4 @@ See `docs/agents/triage-labels.md` for the canonical label vocabulary:
 
 ## Example
 
-See `issues/001-example.md` for a template.
+See `.scratch/001-example.md` for a template.

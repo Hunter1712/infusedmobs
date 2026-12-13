@@ -1,12 +1,12 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as Markdown files in `issues/`. Use standard shell tools for all operations.
+Issues and specs for this repo live as Markdown files in `.scratch/`. Use standard shell tools for all operations.
 
 ## Conventions
 
-- **Create an issue**: Add a new file `issues/NNN-title-slug.md` with the next sequential number. Use the front matter format documented in `issues/README.md`.
-- **Read an issue**: `cat issues/NNN-*.md`
-- **List issues**: `ls issues/*.md` — filter by `state` in front matter (e.g., `grep -l 'state: open' issues/*.md`)
+- **Create an issue**: Add a new file `.scratch/NNN-title-slug.md` with the next sequential number. Use the front matter format documented in `.scratch/README.md`.
+- **Read an issue**: `cat .scratch/NNN-*.md`
+- **List issues**: `ls .scratch/*.md` — filter by `state` in front matter (e.g., `grep -l 'state: open' .scratch/*.md`)
 - **Comment on an issue**: Append to the file under a `## Comments` section with timestamp and author
 - **Apply / remove labels**: Edit the `labels` array in front matter
 - **Close**: Change `state: closed` in front matter and add a closure comment
@@ -38,15 +38,15 @@ See `docs/agents/triage-labels.md` for the canonical label vocabulary:
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
 
-When set to `yes`, PRs run through the same labels and states as issues, tracked in the same `issues/` directory with a `pr:` prefix in the title.
+When set to `yes`, PRs run through the same labels and states as issues, tracked in the same `.scratch/` directory with a `pr:` prefix in the title.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a Markdown file in `issues/`.
+Create a Markdown file in `.scratch/`.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `cat issues/NNN-*.md`.
+Run `cat .scratch/NNN-*.md`.
 
 ## Wayfinding operations
 

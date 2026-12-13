@@ -28,6 +28,9 @@ class ManifestVersionClaimTest {
     private static final Pattern MANIFEST_CLAIM = Pattern.compile("\"minecraft\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern ARTIFACT_SUFFIX = Pattern.compile("(?m)^\\s*version\\s*=.*\\+\\$\\{project\\.name\\}");
 
+    /** Versioned Source Sets live under this folder; the folder name is the game version. */
+    private static final String VERSIONED_ROOT = "versions";
+
     @Test
     void repositoryIsFullyWired() throws IOException {
         assertTrue(findDrift(repositoryRoot()).isEmpty(),
@@ -37,7 +40,7 @@ class ManifestVersionClaimTest {
     @Test
     void copiedGenerationWithStaleClaimIsDetected(@TempDir Path root) throws IOException {
         Files.writeString(root.resolve("settings.gradle"), "include 'common'\ninclude '26.4'\n");
-        writeGeneration(root, "26.4", "26.3");
+        writeGeneration(root.resolve(VERSIONED_ROOT), "26.4", "26.3");
         Files.createDirectories(root.resolve(".github/workflows"));
         Files.writeString(root.resolve(".github/workflows/build.yml"), "");
 
@@ -62,7 +65,7 @@ class ManifestVersionClaimTest {
             if (!included.contains(generation)) {
                 drift.add(generation + ": folder missing from settings.gradle include");
             }
-            Path subproject = root.resolve(generation);
+            Path subproject = root.resolve(VERSIONED_ROOT).resolve(generation);
             String built = capture(subproject.resolve("gradle.properties"), MINECRAFT_VERSION, "minecraft_version");
             String claimed = capture(subproject.resolve("src/main/resources/fabric.mod.json"), MANIFEST_CLAIM, "\"minecraft\"");
             if (!generation.equals(built)) {
@@ -82,15 +85,15 @@ class ManifestVersionClaimTest {
             if (!ci.contains("project: " + generation) || !ci.contains(":" + generation + ":build")) {
                 drift.add(generation + ": missing from the CI build matrix");
             }
-            if (!ci.contains(generation + "/build/libs/infusedmobs-*.jar")) {
+            if (!ci.contains(VERSIONED_ROOT + "/" + generation + "/build/libs/infusedmobs-*.jar")) {
                 drift.add(generation + ": missing from the aggregate jar glob (CI)");
             }
         }
         return drift;
     }
 
-    private static void writeGeneration(Path root, String folder, String claim) throws IOException {
-        Path subproject = root.resolve(folder);
+    private static void writeGeneration(Path versionedRoot, String folder, String claim) throws IOException {
+        Path subproject = versionedRoot.resolve(folder);
         Files.createDirectories(subproject.resolve("src/main/resources"));
         Files.writeString(subproject.resolve("gradle.properties"), "minecraft_version=" + claim + "\n");
         Files.writeString(subproject.resolve("src/main/resources/fabric.mod.json"),
@@ -115,11 +118,10 @@ class ManifestVersionClaimTest {
     /** Folders are the source of truth; a copied folder is checked even if nobody wired it. */
     private static List<String> versionedFolders(Path root) throws IOException {
         List<String> folders = new ArrayList<>();
-        try (var entries = Files.list(root)) {
+        // A missing versions/ throws here rather than passing an empty list.
+        try (var entries = Files.list(root.resolve(VERSIONED_ROOT))) {
             for (Path entry : entries.sorted().toList()) {
-                if (Files.isDirectory(entry)
-                        && Files.isRegularFile(entry.resolve("gradle.properties"))
-                        && !entry.getFileName().toString().equals("common")) {
+                if (Files.isDirectory(entry) && Files.isRegularFile(entry.resolve("gradle.properties"))) {
                     folders.add(entry.getFileName().toString());
                 }
             }

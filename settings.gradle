@@ -16,3 +16,9 @@ include '1.21.1'
 include '1.21.11'
 include '26.2'
 include '26.3'
+
+// Versioned Source Sets live under versions/; the project name stays the game version.
+project(':1.21.1').projectDir = file('versions/1.21.1')
+project(':1.21.11').projectDir = file('versions/1.21.11')
+project(':26.2').projectDir = file('versions/26.2')
+project(':26.3').projectDir = file('versions/26.3')

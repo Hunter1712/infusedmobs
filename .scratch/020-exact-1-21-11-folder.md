@@ -1,10 +1,10 @@
 ---
 number: 20
 title: "Exact 1.21.11 Versioned Source Set"
-state: open
+state: closed
 labels: [ready-for-human]
 created: "2026-11-17T17:20:42Z"
-updated: "2026-11-18T08:23:05Z"
+updated: "2026-11-19T13:02:02Z"
 assignee: ""
 ---
 
@@ -45,7 +45,15 @@ registration; the gamerule read goes through `WorldData#getGameRules` with the
 missing-rule fallback. Mixin compatibility is `JAVA_21`.
 
 `gradle build` is green and
-`1.21.11/build/libs/infusedmobs-2.11.0+1.21.11.jar` claims exactly `1.21.11`.
+`1.21.11/build/libs/infusedmobs-2.11.1+1.21.11.jar` claims exactly `1.21.11`.
 CI and the aggregate artifact step include the folder, and the guides list all
 four versions. Remaining: the real-instance smoke pass (human) and its entry
 in `docs/smoke-checklist.md`.
+
+### 2026-11-19T13:02:02Z - agent
+
+Closed: the `1.21.11` Versioned Source Set, its exact manifest, CI job,
+aggregate jar and guide entries are all present in the current tree, and the
+release went out as 2.11.1. The real-instance smoke pass is a human step; the
+record in `docs/smoke-checklist.md` is still marked pending and was not
+inferred from a neighbouring version.

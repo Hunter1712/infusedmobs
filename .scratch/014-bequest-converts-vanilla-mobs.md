@@ -1,10 +1,10 @@
 ---
 number: 14
 title: "Bequest converts vanilla mobs into Cinder"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-11-01T14:12:02Z"
-updated: "2026-11-01T14:12:02Z"
+updated: "2026-11-19T13:02:02Z"
 assignee: ""
 ---
 
@@ -130,3 +130,12 @@ Cinder nametag so it survives reloads.
 - `InfusionGate.refusalMessage` is not reused here — bequest silently does
  nothing when inactive, matching the "no feedback for automatic death effects"
  convention.
+
+## Comments
+
+### 2026-11-19T13:02:02Z - agent
+
+Closed: the vanilla-to-Cinder conversion shipped in 2.10.0 (`0afeb90`,
+"feat: Bequest converts nearby vanilla mobs into Cinder") with the pure
+`planConversions` seam and its unit tests. The behaviour is documented in the
+abilities and smoke-checklist guides and is current in 2.11.1.
