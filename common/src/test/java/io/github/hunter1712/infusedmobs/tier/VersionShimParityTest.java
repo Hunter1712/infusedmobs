@@ -8,8 +8,14 @@ import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobTickTrigger;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
+import io.github.hunter1712.infusedmobs.platform.VersionPlatform;
 import io.github.hunter1712.infusedmobs.test.FakePlatform;
 import io.github.hunter1712.infusedmobs.test.IsolatedState;
+
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.suggestions.CustomSuggestion;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -169,6 +175,19 @@ class VersionShimParityTest {
                 "suggestion provider must come from the version adapter");
         assertEquals(1, fake.suggestionWraps,
                 "suggestion wrapping must go through the version adapter");
+    }
+
+    @Test
+    void realShimSuggestionSurvivesTreePacking() {
+        // The Reference Shim on this test classpath is 26.4. Packing the
+        // command tree calls CustomSuggestion.castOrThrow on every provider,
+        // so the adapter's provider must unwrap as a CustomSuggestion or the
+        // world load throws before any command runs.
+        SuggestionProvider<CommandSourceStack> provider =
+                new VersionPlatform().suggestion((builder, server, level) -> builder.buildFuture());
+
+        assertNotNull(CustomSuggestion.unwrapOrThrow(provider),
+                "26.4 suggestion providers must be CustomSuggestion wrappers");
     }
 
     // ========================================

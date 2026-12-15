@@ -132,7 +132,7 @@ public final class FakePlatform implements PlatformHooks {
 
     @Override
     public RequiredArgumentBuilder<CommandSourceStack, ?> wordArgument(String name) {
-        return RequiredArgumentBuilder.argument(name, StringArgumentType.string());
+        return RequiredArgumentBuilder.argument(name, StringArgumentType.word());
     }
 
     @Override

@@ -26,7 +26,7 @@ Instead `PlatformHooks` owns command registration wherever the API diverges:
   `CustomSuggestion.castOrThrow` on every provider, so a plain Brigadier lambda
   throws at world load; the 26.4 adapter returns a
   `ServerOnlyCustomSuggestion` (serialised as `AskServer`), while older
-  versions return the handler as a plain provider.
+  versions just adapt the handler to a plain Brigadier provider.
 
 `InfusedMobsCommand` names only seam methods and plain Brigadier types, so it
 compiles unchanged for all five versions.
@@ -34,5 +34,8 @@ compiles unchanged for all five versions.
 The cost is one more seam method whenever the command API moves again, and the
 opaque build-context parameter that one version ignores. The alternative — five
 copies of the command tree — was rejected as the larger and drift-prone diff.
-`VersionShimParityTest` calls every new member through the 26.4 Reference Shim
-so a shim that forgets one fails the shared test run.
+A shim that forgets a member fails to compile; `VersionShimParityTest` also runs
+the 26.4 Reference Shim's suggestion adapter through
+`CustomSuggestion.unwrapOrThrow`, the same call the tree packer makes, so a
+provider the packer would reject fails the shared test run rather than a real
+world load.

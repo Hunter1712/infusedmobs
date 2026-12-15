@@ -73,10 +73,13 @@ The command seam grew `wordArgument`, `greedyArgument`, `stringValue`,
 version-neutral. 26.4 implements the suggestion with
 `ServerOnlyCustomSuggestion`/`SuggestionContext` because the tree is now packed
 for the client; older versions keep the plain Brigadier provider. All five
-shims implement every member and `VersionShimParityTest` exercises them through
-the 26.4 Reference Shim. The `entityArgument` signature keeps the
-`CommandBuildContext` parameter for the pre-26.4 versions; 26.4 ignores it, so
-the toolchain's API removal is handled without duplicating the command tree.
+shims implement every member, and `VersionShimParityTest` runs the 26.4
+Reference Shim's suggestion adapter through `CustomSuggestion.unwrapOrThrow` —
+the call the tree packer makes — so a provider the packer would reject fails
+the suite instead of a world load. The `entityArgument` signature takes the
+`buildContext` opaquely for the pre-26.4 versions; 26.4 ignores it, so
+`common/` no longer names `CommandBuildContext` and the command tree is not
+duplicated.
 
 `common/build.gradle`'s Reference Shim and the root pins moved to 26.4. ADR 0008
 records the seam decision; ADR 0007's supported set and near-copy claim are
