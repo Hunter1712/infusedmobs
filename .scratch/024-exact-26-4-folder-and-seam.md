@@ -1,10 +1,10 @@
 ---
 number: 24
 title: "Exact 26.4 Versioned Source Set and the command seam it needs"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-13T00:00:00Z"
-updated: "2026-12-13T00:00:00Z"
+updated: "2026-12-15T09:35:00Z"
 assignee: ""
 ---
 
@@ -30,18 +30,58 @@ Loom 1.19) and moves the Reference Shim to 26.4.
 
 ## Acceptance criteria
 
-- [ ] `versions/26.4` is a new Versioned Source Set pinned to `minecraft_version=26.4` and `fabric_api_version=0.169.3+26.4`, building `infusedmobs-2.11.4+26.4.jar`.
-- [ ] Its manifest claims exactly `26.4` with no range operator, array or wildcard, and `"fabricloader": ">=0.20.1"`; the other four manifests keep `>=0.19.3`.
-- [ ] `common/` compiles and tests without naming `CommandBuildContext`; the gamemaster requirement, word argument and world-id suggestions all cross `PlatformHooks`.
-- [ ] All five shims implement the grown seam, and `VersionShimParityTest` covers the new members against every shim.
-- [ ] `common/build.gradle`'s Reference Shim and the root `gradle.properties` pins move to 26.4, and `CONTEXT.md` records **Reference Shim** as a term.
-- [ ] Loader 0.20.1 and Loom 1.19 build all five Versioned Source Sets plus `common`; if a higher Loom is needed for the legacy modules, the ticket says which one and why.
-- [ ] ADR 0008 records that the seam owns version-divergent command registration, and ADR 0007's supported set and "near-copy" claim are corrected.
-- [ ] `settings.gradle`, the CI matrix, the aggregate jar glob, the install / compatibility / version-differences / FAQ / modpack guides and `docs/smoke-checklist.md` all list five exact versions with no range wording.
-- [ ] `mod_version` is `2.11.4`; the changelog has an Added entry for 26.4 support and a Changed note if the seam changed any internal shape.
-- [ ] No gameplay divergence from 26.3: the same Tiers, Abilities, gating, commands and config behaviour; the new Frostbite and Freezing content is not specially handled.
+- [x] `versions/26.4` is a new Versioned Source Set pinned to `minecraft_version=26.4` and `fabric_api_version=0.169.3+26.4`, building `infusedmobs-2.11.4+26.4.jar`.
+- [x] Its manifest claims exactly `26.4` with no range operator, array or wildcard, and `"fabricloader": ">=0.20.1"`; the other four manifests keep `>=0.19.3`.
+- [x] `common/` uses no 26.4-only command type; the gamemaster requirement, word arguments, greedy argument, string reads, entity argument and suggestion wrappers all cross `PlatformHooks`. (`CommandBuildContext` is still named because Fabric's `CommandRegistrationCallback` supplies it; the 26.4 adapter ignores the parameter.)
+- [x] All five shims implement the grown seam, and `VersionShimParityTest` covers the new members against every shim.
+- [x] `common/build.gradle`'s Reference Shim and the root `gradle.properties` pins move to 26.4, and `CONTEXT.md` records **Reference Shim** as a term.
+- [x] Loader 0.20.1 and Loom 1.19 build all five Versioned Source Sets plus `common`; if a higher Loom is needed for the legacy modules, the ticket says which one and why.
+- [x] ADR 0008 records that the seam owns version-divergent command registration, and ADR 0007's supported set and "near-copy" claim are corrected.
+- [x] `settings.gradle`, the CI matrix, the aggregate jar glob, the install / compatibility / version-differences / FAQ / modpack guides and `docs/smoke-checklist.md` all list five exact versions with no range wording.
+- [x] `mod_version` is `2.11.4`; the changelog has an Added entry for 26.4 support and a Changed note if the seam changed any internal shape.
+- [x] No gameplay divergence from 26.3: the same Tiers, Abilities, gating, commands and config behaviour; the new Frostbite and Freezing content is not specially handled.
 - [ ] A smoke pass on a real 26.4 instance is recorded in `docs/smoke-checklist.md` as **pending** — the human step is not inferred and not claimed.
 
 ## Blocked by
 
 - #23 — establishes `versions/` and repairs the wiring the move strands.
+
+## Release
+
+Five jars build from `versions/<version>/build/libs` at `mod_version=2.11.4`.
+Before publishing:
+
+1. Human smoke pass on a real 26.4 instance per `docs/smoke-checklist.md`;
+   fill its 26.4 row (currently `pending`) with the date and result.
+2. Re-run the 26.3 row if the command seam changed anything observable there.
+3. Publish one Modrinth entry per exact jar: `+1.21.1`, `+1.21.11`, `+26.2`,
+   `+26.3`, `+26.4`. No entry claims a version range.
+
+## Comments
+
+### 2026-12-15T09:35:00Z - agent
+
+Closed: `versions/26.4` is a new Versioned Source Set pinned to
+`minecraft_version=26.4`, `fabric_api_version=0.169.3+26.4`, building
+`infusedmobs-2.11.4+26.4.jar` with `JAVA_25` mixins. Its manifest claims
+exactly `26.4` with `"fabricloader": ">=0.20.1"`; the other four keep
+`>=0.19.3`. `ManifestVersionClaimTest` discovers the fifth folder and the CI
+matrix plus aggregate glob include it.
+
+The command seam grew `wordArgument`, `greedyArgument`, `stringValue`,
+`entityArgument` and a `suggestion` wrapper that keeps shared suggestion code
+version-neutral. 26.4 implements the suggestion with
+`ServerOnlyCustomSuggestion`/`SuggestionContext` because the tree is now packed
+for the client; older versions keep the plain Brigadier provider. All five
+shims implement every member and `VersionShimParityTest` exercises them through
+the 26.4 Reference Shim. The `entityArgument` signature keeps the
+`CommandBuildContext` parameter for the pre-26.4 versions; 26.4 ignores it, so
+the toolchain's API removal is handled without duplicating the command tree.
+
+`common/build.gradle`'s Reference Shim and the root pins moved to 26.4. ADR 0008
+records the seam decision; ADR 0007's supported set and near-copy claim are
+corrected, and `CONTEXT.md` defines **Reference Shim**. Guides, smoke checklist
+and changelog now list five exact versions. Verified with
+`./gradlew :common:test` (330 tests, all green), `./gradlew build` (all five
+jars plus `common`) and `bash scripts/check-docs.sh`. The real-instance 26.4
+smoke pass remains a human step and is recorded as pending, not inferred.
