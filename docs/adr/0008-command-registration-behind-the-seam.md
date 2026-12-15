@@ -1,9 +1,10 @@
 # Version-divergent command registration lives behind the seam
 
-Issue #024 added 26.4. It changed the command API a Shared `common/` file
+Issue #024 added 26.4. It changed the command API a shared `common/` file
 cannot straddle: `ResourceArgument.resource` lost its `CommandBuildContext`
-parameter, the `StringArgumentType` arguments became `StringArgument`, and
-`Commands.LEVEL_GAMEMASTERS` moved to `CommandPermissionLevels`. Because
+parameter, the `StringArgumentType` arguments became `StringArgument`,
+`Commands.LEVEL_GAMEMASTERS` moved to `CommandPermissionLevels`, and the tree
+serialiser only accepts wrapped suggestions and arguments. Because
 `common/src/main/java` is compiled into every jar, a per-version copy of
 `InfusedMobsCommand` was the alternative — the whole command tree duplicated
 five times.
@@ -17,16 +18,21 @@ Instead `PlatformHooks` owns command registration wherever the API diverges:
   whichever string argument type the version serialises.
 - `stringValue` — reading the string back out of a `CommandContext`.
 - `entityArgument(name, buildContext)` — the registry-backed entity node. The
-  `buildContext` parameter is kept because pre-26.4 versions need it; 26.4
-  ignores it.
+  registration callback's build context crosses as an opaque value because
+  pre-26.4 versions still pass it to `ResourceArgument.resource`; 26.4 ignores
+  it, so `common/` never names the type.
+- `suggestion(handler)` — wraps a shared tab-completion function in the
+  version's provider. 26.4 packs the tree for the client and calls
+  `CustomSuggestion.castOrThrow` on every provider, so a plain Brigadier lambda
+  throws at world load; the 26.4 adapter returns a
+  `ServerOnlyCustomSuggestion` (serialised as `AskServer`), while older
+  versions return the handler as a plain provider.
 
 `InfusedMobsCommand` names only seam methods and plain Brigadier types, so it
-compiles unchanged for all five versions. Suggestion lambdas stay in `common/`
-and are attached by the command itself; only the node they attach to crosses
-the seam.
+compiles unchanged for all five versions.
 
 The cost is one more seam method whenever the command API moves again, and the
-`buildContext` parameter that one version ignores. The alternative — five
+opaque build-context parameter that one version ignores. The alternative — five
 copies of the command tree — was rejected as the larger and drift-prone diff.
 `VersionShimParityTest` calls every new member through the 26.4 Reference Shim
 so a shim that forgets one fails the shared test run.

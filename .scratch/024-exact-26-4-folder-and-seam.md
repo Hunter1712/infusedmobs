@@ -32,7 +32,7 @@ Loom 1.19) and moves the Reference Shim to 26.4.
 
 - [x] `versions/26.4` is a new Versioned Source Set pinned to `minecraft_version=26.4` and `fabric_api_version=0.169.3+26.4`, building `infusedmobs-2.11.4+26.4.jar`.
 - [x] Its manifest claims exactly `26.4` with no range operator, array or wildcard, and `"fabricloader": ">=0.20.1"`; the other four manifests keep `>=0.19.3`.
-- [x] `common/` uses no 26.4-only command type; the gamemaster requirement, word arguments, greedy argument, string reads, entity argument and suggestion wrappers all cross `PlatformHooks`. (`CommandBuildContext` is still named because Fabric's `CommandRegistrationCallback` supplies it; the 26.4 adapter ignores the parameter.)
+- [x] `common/` uses no 26.4-only command type and names no `CommandBuildContext`; the gamemaster requirement, word arguments, greedy argument, string reads, entity argument and suggestion wrappers all cross `PlatformHooks`.
 - [x] All five shims implement the grown seam, and `VersionShimParityTest` covers the new members against every shim.
 - [x] `common/build.gradle`'s Reference Shim and the root `gradle.properties` pins move to 26.4, and `CONTEXT.md` records **Reference Shim** as a term.
 - [x] Loader 0.20.1 and Loom 1.19 build all five Versioned Source Sets plus `common`; if a higher Loom is needed for the legacy modules, the ticket says which one and why.
@@ -85,3 +85,15 @@ and changelog now list five exact versions. Verified with
 `./gradlew :common:test` (330 tests, all green), `./gradlew build` (all five
 jars plus `common`) and `bash scripts/check-docs.sh`. The real-instance 26.4
 smoke pass remains a human step and is recorded as pending, not inferred.
+
+### 2026-12-15T09:40:00Z - agent
+
+Follow-up correction after the final bytecode check: the entity argument's build
+context now crosses the seam as an opaque `Object`, so `common/` names
+`CommandBuildContext` nowhere. The suggestion providers also cross the seam
+(`suggestion(SuggestionHandler)`): 26.4's tree serialiser calls
+`CustomSuggestion.castOrThrow` and throws on a plain Brigadier lambda at world
+load, so the 26.4 adapter returns a `ServerOnlyCustomSuggestion` while older
+versions return the provider unchanged. ADR 0008 and
+`docs/research/26.4-command-api.md` now record both. Still pending: the real
+26.4 world-load smoke pass that proves the wrappers behave end to end.

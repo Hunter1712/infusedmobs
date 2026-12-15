@@ -1,5 +1,5 @@
 NOTE: the version set in this ADR is historical (LTS 1.20.1 has been dropped).
-Current policy and the four exact folders are in ADR 0007.
+Current policy and the five exact folders are in ADR 0007.
 
 # Multi-project single repo for LTS 1.20.1, 1.21.1 and 26.2
 
