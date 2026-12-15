@@ -196,7 +196,7 @@ If anything was repaired, the corrected file is **written back to disk**. A vali
 
 > This corrects a common misconception: it isn't only malformed JSON that gets rewritten. A config missing newer fields, or holding any out-of-range value, is normalised and saved. See `configVersion` in the file — `6` is current, and older versions are backfilled.
 
-`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier, `v6` = 2.11.0, current in 2.11.3, added `disabledAbilities` and `worldChanceMultipliers`). Leave it alone.
+`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier, `v6` = 2.11.0, current in 2.11.4, added `disabledAbilities` and `worldChanceMultipliers`). Leave it alone.
 
 ## Reloading
 

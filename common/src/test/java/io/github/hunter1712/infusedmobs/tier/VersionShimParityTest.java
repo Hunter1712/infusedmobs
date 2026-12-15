@@ -145,9 +145,35 @@ class VersionShimParityTest {
     }
 
     // ========================================
-    // 5. Armor damage through the seam
+    // 4b. Command argument nodes through the seam
     // ========================================
 
+    @Test
+    void commandArgumentNodesThroughSeam() {
+        // 26.4 replaced the Brigadier argument types with serialisable
+        // wrappers, so the nodes and their reader must be built by the
+        // version adapter. The fake proves shared code only ever goes
+        // through the seam.
+        FakePlatform fake = new FakePlatform();
+        Platform.setProvider(fake);
+
+        assertEquals("id", Platform.hooks().wordArgument("id").getName(),
+                "word argument node must come from the version adapter");
+        assertEquals("abilities", Platform.hooks().greedyArgument("abilities").getName(),
+                "greedy argument node must come from the version adapter");
+        assertEquals("tier", Platform.hooks().stringValue(null, "tier"),
+                "string reads must come from the version adapter");
+        assertEquals("entity", Platform.hooks().entityArgument("entity", null).getName(),
+                "entity argument node must come from the version adapter");
+        assertNotNull(Platform.hooks().suggestion((builder, server, level) -> builder.buildFuture()),
+                "suggestion provider must come from the version adapter");
+        assertEquals(1, fake.suggestionWraps,
+                "suggestion wrapping must go through the version adapter");
+    }
+
+    // ========================================
+    // 5. Armor damage through the seam
+    // ========================================
     @Test
     void armorDamageThroughSeam() {
         FakePlatform fake = new FakePlatform();

@@ -7,8 +7,10 @@ import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierRollStore;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerLevel;
@@ -50,6 +52,9 @@ public final class FakePlatform implements PlatformHooks {
     public int igniteCalls;
     public float lastReflected;
     public int lastIgniteSeconds;
+
+    /** Number of suggestion handlers wrapped by the adapter. */
+    public int suggestionWraps;
 
     /** Captured HURT handler for blocked-behaviour conformance. */
     public MobHurtTrigger.HurtHandler hurtHandler;
@@ -123,6 +128,33 @@ public final class FakePlatform implements PlatformHooks {
     @Override
     public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
         return null;
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> wordArgument(String name) {
+        return RequiredArgumentBuilder.argument(name, StringArgumentType.string());
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> greedyArgument(String name) {
+        return RequiredArgumentBuilder.argument(name, StringArgumentType.greedyString());
+    }
+
+    @Override
+    public String stringValue(CommandContext<CommandSourceStack> ctx, String name) {
+        return name;
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> entityArgument(String name,
+                                                                        Object buildContext) {
+        return RequiredArgumentBuilder.argument(name, StringArgumentType.string());
+    }
+
+    @Override
+    public SuggestionProvider<CommandSourceStack> suggestion(SuggestionHandler handler) {
+        suggestionWraps++;
+        return (ctx, builder) -> handler.suggest(builder, null, null);
     }
 
     @Override

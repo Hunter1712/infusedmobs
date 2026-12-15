@@ -1,7 +1,7 @@
 # One folder per exact game version, ranges never claimed
 
-Updated by issue #019. The supported set is `1.21.1`, `1.21.11`, `26.2` and
-`26.3`, one Versioned Source Set each.
+Updated by issues #019, #023 and #024. The supported set is `1.21.1`,
+`1.21.11`, `26.2`, `26.3` and `26.4`, one Versioned Source Set each.
 
 We ship one jar per exact Minecraft version instead of a jar that claims a
 range. Each folder's `fabric.mod.json` names exactly one `minecraft` version,
@@ -24,9 +24,11 @@ The policy:
   dependency ranges are unchanged — the restriction is specifically the game
   version.
 
-Consequences: each release builds and smoke-tests four jars, publishes four
-Modrinth entries, and carries four bug-report surfaces. That is accepted in
-exchange for never shipping a claim we did not test. The 26.2 folder is a
-near-copy of 26.3; the 1.21.11 folder is a near-copy of 26.3 with a string-id
-`SavedDataType` and the older gamerule read path, compiled against Java 21.
-The shim duplication is inherent and is recorded as accepted in ADR 0002.
+Consequences: each release builds and smoke-tests five jars, publishes five
+Modrinth entries, and carries five bug-report surfaces. That is accepted in
+exchange for never shipping a claim we did not test. The 26.2 and 26.3
+folders are near-copies of each other; the 1.21.11 folder is a near-copy of
+26.3 with a string-id `SavedDataType` and the older gamerule read path,
+compiled against Java 21. 26.4 is near-copy too except for the command API,
+which ADR 0008 moves behind the seam. The shim duplication is inherent and is
+recorded as accepted in ADR 0002.

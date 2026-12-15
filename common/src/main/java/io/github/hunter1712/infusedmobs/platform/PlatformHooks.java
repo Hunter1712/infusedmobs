@@ -6,6 +6,9 @@ import io.github.hunter1712.infusedmobs.tier.Rolled;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
@@ -19,6 +22,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
 /**
@@ -80,6 +84,48 @@ public interface PlatformHooks {
      * the node is passed back here, so the two halves cannot drift.
      */
     String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument);
+
+    /**
+     * Argument node for a single word ({@code ability id}, {@code tier}).
+     * 26.4 replaced the Brigadier argument types with serialisable wrappers
+     * ({@code StringArgument}), so the factory has to be version-owned.
+     */
+    RequiredArgumentBuilder<CommandSourceStack, ?> wordArgument(String name);
+
+    /** Argument node for a greedy phrase (the ability list). */
+    RequiredArgumentBuilder<CommandSourceStack, ?> greedyArgument(String name);
+
+    /** Reads a string argument back out of a command context. */
+    String stringValue(CommandContext<CommandSourceStack> ctx, String name);
+
+    /**
+     * Argument node for a registry-backed entity id. 26.4 dropped the
+     * build context from {@code ResourceArgument#resource}; older versions
+     * still need the one the registration callback carries, so the context
+     * crosses opaquely and only the adapter knows its type.
+     */
+    RequiredArgumentBuilder<CommandSourceStack, ?> entityArgument(String name, Object buildContext);
+
+    /**
+     * Version-neutral tab-completion function. Older versions hand the
+     * provider a {@code CommandSourceStack}; 26.4 hands it a
+     * {@code SuggestionContext}, so shared code receives only the server and
+     * level it needs.
+     */
+    @FunctionalInterface
+    interface SuggestionHandler {
+        CompletableFuture<Suggestions> suggest(
+                SuggestionsBuilder builder, MinecraftServer server, ServerLevel level);
+    }
+
+    /**
+     * Wraps a shared suggestion function in the version's provider. 26.4
+     * only serialises {@code CustomSuggestion} wrappers — a plain lambda
+     * crashes when the tree is packed for the client — so the adapter owns
+     * the wrapper shape.
+     */
+    SuggestionProvider<CommandSourceStack> suggestion(SuggestionHandler handler);
+
 
     // ---- Status-effect tokens ----
 

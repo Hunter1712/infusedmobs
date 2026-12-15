@@ -3,14 +3,14 @@
 ## Install / launch
 
 **Do I need Fabric API?**
-Yes. Install Fabric API for your game version alongside Fabric Loader 0.19.3+.
+Yes. Install Fabric API for your game version alongside Fabric Loader 0.19.3+ (0.20.1+ on 26.4).
 
 **The game says I'm missing a dependency.**
-Usually a missing or outdated **Fabric API**, or the **wrong jar** for your game version. Each jar declares its exact game version — `+1.21.1` will not load on 1.21.11, 26.2 or 26.3. See [installation.md](installation.md).
+Usually a missing or outdated **Fabric API**, or the **wrong jar** for your game version. Each jar declares its exact game version — `+1.21.1` will not load on 1.21.11, 26.2, 26.3 or 26.4. See [installation.md](installation.md).
 
 **Why did 1.20.1 support end, and will there be NeoForge?**
 
-1.20.1 never reached full parity with the modern versions — it ran on a legacy damage event that couldn't report shield blocks, so a blocked hit still fired HURT abilities and Siphon/Thorns saw pre-mitigation damage. Maintaining that one-off build alongside four exact versions is a lot for a solo developer, so 2.9.2 is the last 1.20.1 jar.
+1.20.1 never reached full parity with the modern versions — it ran on a legacy damage event that couldn't report shield blocks, so a blocked hit still fired HURT abilities and Siphon/Thorns saw pre-mitigation damage. Maintaining that one-off build alongside five exact versions is a lot for a solo developer, so 2.9.2 is the last 1.20.1 jar.
 
 I'm a solo developer, and supporting many version/mod-loader combinations takes real time. NeoForge is on my radar as a possible future loader, but nothing is planned or promised yet.
 
@@ -18,7 +18,7 @@ I'm a solo developer, and supporting many version/mod-loader combinations takes 
 The supported setup installs the mod on **both client and server**. All logic is server-side, and tier nametags are vanilla custom names, but install the same jar on both sides to match the tested configuration. See [compatibility.md](compatibility.md#client--server).
 
 **Will it break my existing world?**
-No. Add or remove it freely; it adds no blocks, items, effects or worldgen. Removing it leaves a harmless `data/infusedmobs_tiers.dat` in the world folder. See [compatibility.md](compatibility.md).
+No. Add or remove it freely; it adds no blocks, items, effects or worldgen. Removing it leaves a harmless `data/infusedmobs_tiers.dat` in the world folder (`data/infusedmobs/tiers.dat` on 26.2+). See [compatibility.md](compatibility.md).
 
 ## Gameplay
 
@@ -80,6 +80,6 @@ Open an issue on the [GitHub issue tracker](https://github.com/hunter1712/infuse
 ## Known behaviour (not bugs)
 
 - Rupture copies are grey, carry Cinder stats, and never re-split.
-- Nametags use vanilla colour codes (`§a`, `§e`, `§c`, `§7`), so they're visible without any client mod.
+- Nametags use vanilla colour codes (tier `§a`/`§e`/`§c`/`§5`, ability separator `§7`, mob name `§f`), so they're visible without any client mod.
 - Older config files are backfilled on load, preserving your tier/effect settings.
 - Corrupted tier data in a save degrades that mob to vanilla instead of failing the world load.

@@ -16,6 +16,9 @@ jobs:
           - project: common
             java: 25
             task: :common:build
+          - project: 26.4
+            java: 25
+            task: :26.4:build
           - project: 26.3
             java: 25
             task: :26.3:build
@@ -79,6 +82,7 @@ jobs:
         with:
           name: Artifacts-all
           path: |
+            versions/26.4/build/libs/infusedmobs-*.jar
             versions/26.3/build/libs/infusedmobs-*.jar
             versions/26.2/build/libs/infusedmobs-*.jar
             versions/1.21.11/build/libs/infusedmobs-*.jar

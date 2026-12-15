@@ -60,7 +60,7 @@ The Tier is decided when the mob first enters the world, then **persisted by the
 - **XP** is the mob's normal reward multiplied by the tier's XP multiplier, rounded to the nearest whole point. The multiplier is read from the config, so changing a tier's XP value affects future kills.
 - **Abilities** are drawn at random from the shared pool, with no duplicates within one mob (see [abilities.md](abilities.md)). Cinder never draws Bequest; Bequest converts gain exactly one Ability as Cinder (see [abilities.md](abilities.md#bequest)).
 
-Persistence is stored per world in `data/infusedmobs_tiers.dat`. Corrupted or unknown saved data degrades to "vanilla" rather than failing the world load. Live tracking is cleared when the mob dies, despawns, leaves the loaded world, or the server stops. Death and despawn also clear the persisted roll; chunk unload and server stop keep it, so reloads restore the same Tier. Empty rolls are saved too, and they are pruned first when the saved-roll store reaches its safety cap; if the store is full of real rolls, arbitrary ones are dropped and those mobs roll again on their next load.
+Persistence is stored per world in `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+). Corrupted or unknown saved data degrades to "vanilla" rather than failing the world load. Live tracking is cleared when the mob dies, despawns, leaves the loaded world, or the server stops. Death and despawn also clear the persisted roll; chunk unload and server stop keep it, so reloads restore the same Tier. Empty rolls are saved too, and they are pruned first when the saved-roll store reaches its safety cap; if the store is full of real rolls, arbitrary ones are dropped and those mobs roll again on their next load.
 
 ## Nametags
 

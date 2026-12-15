@@ -2,11 +2,11 @@ package io.github.hunter1712.infusedmobs.command;
 
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 
-import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
-import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -25,7 +25,7 @@ public final class AbilitySuggestions {
 
     /** Suggests ability IDs for the argument at the cursor. */
     public static CompletableFuture<Suggestions> suggest(
-            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
         // getRemaining() returns text AFTER the cursor position, NOT the full argument value.
         // When cursor is at end of input, getRemaining() is "" even when text was typed.
         // Use getInput() + getStart() to reconstruct the actual argument content.

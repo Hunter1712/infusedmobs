@@ -8,14 +8,18 @@ import io.github.hunter1712.infusedmobs.tier.TierSavedData;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
+import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,6 +101,33 @@ public final class VersionPlatform implements PlatformHooks {
         // ResourceLocation argument used to grant.
         if (raw.equals("*") || raw.contains(":")) return raw;
         return "minecraft:" + raw;
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> wordArgument(String name) {
+        return Commands.argument(name, StringArgumentType.word());
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> greedyArgument(String name) {
+        return Commands.argument(name, StringArgumentType.greedyString());
+    }
+
+    @Override
+    public String stringValue(CommandContext<CommandSourceStack> ctx, String name) {
+        return StringArgumentType.getString(ctx, name);
+    }
+
+    @Override
+    public RequiredArgumentBuilder<CommandSourceStack, ?> entityArgument(String name, Object buildContext) {
+        return Commands.argument(name, ResourceArgument.resource(
+                (CommandBuildContext) buildContext, Registries.ENTITY_TYPE));
+    }
+
+    @Override
+    public SuggestionProvider<CommandSourceStack> suggestion(SuggestionHandler handler) {
+        return (ctx, builder) -> handler.suggest(builder,
+                ctx.getSource().getServer(), ctx.getSource().getLevel());
     }
 
     @Override

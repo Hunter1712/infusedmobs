@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.4] - 2026-12-15
+
+### Added
+
+- **Minecraft 26.4 support** — a fifth exact jar, `infusedmobs-2.11.4+26.4.jar`, joins 1.21.1, 1.21.11, 26.2 and 26.3. Same Tiers, Abilities, gating, commands and config; the Deep Freeze Frostbite and Freezing content is not specially handled. 26.4 requires Fabric Loader 0.20.1+; the other jars keep 0.19.3+.
+
+### Changed
+
+- **Toolchain** — Fabric Loader 0.20.1, Loom 1.19.7 and Gradle 9.8.0. Internal only.
+- **Command registration seam** — version-divergent command nodes (permission level, string arguments, entity argument) now cross `PlatformHooks`, so the shared command tree compiles unchanged for every version. Internal only.
+
 ## [2.11.3] - 2026-11-29
 
 ### Fixed

@@ -13,19 +13,17 @@ import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -65,7 +63,7 @@ public final class InfusedMobsCommand {
                 register(dispatcher, buildContext));
     }
 
-    private static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
+    private static void register(CommandDispatcher<CommandSourceStack> dispatcher, Object buildContext) {
         dispatcher.register(Commands.literal("infusedmobs")
                 .requires(Platform.hooks().gamemasterPermission())
                 .executes(InfusedMobsCommand::executeHelp)
@@ -86,11 +84,11 @@ public final class InfusedMobsCommand {
                 .then(Commands.literal("world")
                         .then(Commands.literal("add")
                                 .then(Platform.hooks().worldIdArgument(WORLD_ARG)
-                                        .suggests(InfusedMobsCommand::suggestWorldIds)
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestWorldIds))
                                         .executes(InfusedMobsCommand::worldAdd)))
                         .then(Commands.literal("remove")
                                 .then(Platform.hooks().worldIdArgument(WORLD_ARG)
-                                        .suggests(InfusedMobsCommand::suggestWorldIds)
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestWorldIds))
                                         .executes(InfusedMobsCommand::worldRemove)))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::worldList))
@@ -99,16 +97,14 @@ public final class InfusedMobsCommand {
                 // --- mob ---
                 .then(Commands.literal("mob")
                         .then(Commands.literal("add")
-                                .then(Commands.argument("entity",
-                                                ResourceArgument.resource(buildContext, Registries.ENTITY_TYPE))
-                                        .suggests(InfusedMobsCommand::suggestHostileEntities)
+                                .then(Platform.hooks().entityArgument("entity", buildContext)
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> mobAdd(ctx,
                                                 ResourceArgument.getSummonableEntityType(ctx, "entity")
                                                         .value()))))
                         .then(Commands.literal("remove")
-                                .then(Commands.argument("entity",
-                                                ResourceArgument.resource(buildContext, Registries.ENTITY_TYPE))
-                                        .suggests(InfusedMobsCommand::suggestHostileEntities)
+                                .then(Platform.hooks().entityArgument("entity", buildContext)
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> mobRemove(ctx,
                                                 ResourceArgument.getSummonableEntityType(ctx, "entity")
                                                         .value()))))
@@ -119,12 +115,12 @@ public final class InfusedMobsCommand {
                 // --- ability ---
                 .then(Commands.literal("ability")
                         .then(Commands.literal("disable")
-                                .then(Commands.argument("id", StringArgumentType.word())
-                                        .suggests(InfusedMobsCommand::suggestAbilityIds)
+                                .then(Platform.hooks().wordArgument("id")
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestAbilityIds))
                                         .executes(ctx -> mutateAbilityBlacklist(ctx, true))))
                         .then(Commands.literal("enable")
-                                .then(Commands.argument("id", StringArgumentType.word())
-                                        .suggests(InfusedMobsCommand::suggestAbilityIds)
+                                .then(Platform.hooks().wordArgument("id")
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestAbilityIds))
                                         .executes(ctx -> mutateAbilityBlacklist(ctx, false))))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::abilityList))
@@ -140,36 +136,34 @@ public final class InfusedMobsCommand {
 
                 // --- summon ---
                 .then(Commands.literal("summon")
-                        .then(Commands.argument("tier", StringArgumentType.word())
-                                .suggests((ctx, builder) -> {
+                        .then(Platform.hooks().wordArgument("tier")
+                                .suggests(Platform.hooks().suggestion((builder, server, level) -> {
                                     for (MobTier tier : MobTier.values()) {
                                         builder.suggest(tier.name().toLowerCase());
                                     }
                                     return builder.buildFuture();
-                                })
+                                }))
                                 .executes(ctx -> summon(ctx,
-                                        StringArgumentType.getString(ctx, "tier"),
+                                        Platform.hooks().stringValue(ctx, "tier"),
                                         null, null)) // default zombie
-                                .then(Commands.argument("entity",
-                                                ResourceArgument.resource(buildContext, Registries.ENTITY_TYPE))
-                                        .suggests(InfusedMobsCommand::suggestHostileEntities)
+                                .then(Platform.hooks().entityArgument("entity", buildContext)
+                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> summon(ctx,
-                                                StringArgumentType.getString(ctx, "tier"),
+                                                Platform.hooks().stringValue(ctx, "tier"),
                                                 ResourceArgument.getSummonableEntityType(ctx, "entity")
                                                         .value(),
                                                 null))
-                                        .then(Commands.argument("abilities",
-                                                         StringArgumentType.greedyString())
-                                                 .suggests(AbilitySuggestions::suggest)
+                                        .then(Platform.hooks().greedyArgument("abilities")
+                                                 .suggests(Platform.hooks().suggestion(AbilitySuggestions::suggest))
                                                  .executes(ctx -> {
                                                      AbilityParser.Parsed parsed = AbilityParser.parse(
-                                                             StringArgumentType.getString(ctx, "abilities"));
+                                                             Platform.hooks().stringValue(ctx, "abilities"));
                                                      if (!parsed.unknown().isEmpty()) {
                                                          sendUnknownAbilities(ctx, parsed.unknown());
                                                          return 0;
                                                      }
                                                      return summon(ctx,
-                                                             StringArgumentType.getString(ctx, "tier"),
+                                                             Platform.hooks().stringValue(ctx, "tier"),
                                                              ResourceArgument.getSummonableEntityType(ctx, "entity")
                                                                      .value(),
                                                              parsed.abilities());
@@ -377,7 +371,7 @@ public final class InfusedMobsCommand {
     /** Shared add/remove behind {@code ability disable|enable}: edits, persists, and reports. */
     private static int mutateAbilityBlacklist(CommandContext<CommandSourceStack> ctx, boolean disable) {
         CommandSourceStack source = ctx.getSource();
-        String id = StringArgumentType.getString(ctx, "id").toLowerCase(Locale.ROOT);
+        String id = Platform.hooks().stringValue(ctx, "id").toLowerCase(Locale.ROOT);
         if (AbilityRegistry.getById(id) == null) {
             sendUnknownAbilities(ctx, List.of(id));
             return 0;
@@ -408,7 +402,7 @@ public final class InfusedMobsCommand {
 
     /** Tab-completion provider suggesting every registered Ability id. */
     private static CompletableFuture<Suggestions> suggestAbilityIds(
-            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
         for (String id : AbilityRegistry.getAllAbilityIds()) {
             builder.suggest(id);
         }
@@ -417,7 +411,7 @@ public final class InfusedMobsCommand {
 
     /** Tab-completion provider suggesting hostile (infusable) entity ids. */
     private static CompletableFuture<Suggestions> suggestHostileEntities(
-            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
         for (String key : infusableKeys()) {
             builder.suggest(key);
         }
@@ -426,16 +420,14 @@ public final class InfusedMobsCommand {
 
     /** Tab-completion provider suggesting loaded world dimension ids + the current world. */
     private static CompletableFuture<Suggestions> suggestWorldIds(
-            CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
-        CommandSourceStack source = ctx.getSource();
-
+            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
         // Always suggest the world the caller is standing in first.
-        String currentWorld = Platform.hooks().dimensionId(source.getLevel());
+        String currentWorld = Platform.hooks().dimensionId(level);
         builder.suggest(currentWorld);
 
         // Then suggest every other loaded level's dimension id.
-        for (ServerLevel level : source.getServer().getAllLevels()) {
-            String id = Platform.hooks().dimensionId(level);
+        for (ServerLevel other : server.getAllLevels()) {
+            String id = Platform.hooks().dimensionId(other);
             if (!id.equals(currentWorld)) {
                 builder.suggest(id);
             }

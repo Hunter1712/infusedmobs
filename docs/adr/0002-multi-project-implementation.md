@@ -1,5 +1,5 @@
 NOTE: the version set in this ADR is historical (`1.20.x` is dropped).
-Current policy and the four exact folders are in ADR 0007.
+Current policy and the five exact folders are in ADR 0007.
 
 # Multi-project implementation with Gradle subprojects and shims
 

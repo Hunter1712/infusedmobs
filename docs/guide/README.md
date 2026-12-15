@@ -22,6 +22,7 @@ Pick your version:
 | 1.21.11 | 21+ | `infusedmobs-<mod>+1.21.11.jar` |
 | 26.2 | 25+ | `infusedmobs-<mod>+26.2.jar` |
 | 26.3 | 25+ | `infusedmobs-<mod>+26.3.jar` |
+| 26.4 | 25+ | `infusedmobs-<mod>+26.4.jar` |
 
 Full details in [installation.md](installation.md) and [compatibility.md](compatibility.md).
 
@@ -35,7 +36,7 @@ Full details in [installation.md](installation.md) and [compatibility.md](compat
 | [Commands](commands.md) | Every `/infusedmobs` subcommand and the gamerule |
 | [Configuration](configuration.md) | Every JSON field, defaults, valid ranges, clamping, gating lists |
 | [Compatibility](compatibility.md) | Supported versions, dependencies, safe add/remove |
-| [Version differences](version-differences.md) | What changes between the four exact versions (nothing player-visible) |
+| [Version differences](version-differences.md) | What changes between the five exact versions (nothing player-visible) |
 | [Modpack authors](modpack-authors.md) | Licence terms, launch-time gating, balance defaults |
 | [FAQ & troubleshooting](faq.md) | Common questions and known behaviour |
 
