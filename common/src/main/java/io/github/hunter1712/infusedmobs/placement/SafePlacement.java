@@ -93,11 +93,30 @@ public final class SafePlacement {
      */
     public static Optional<Vec3> findNearby(ServerLevel level, Entity entity, Vec3 origin,
                                             boolean requireFooting, Set<Vec3> taken) {
-        return firstAcceptable(candidates(origin), placementTest(level, entity, requireFooting, taken))
-                .map(spot -> {
-                    entity.setPos(spot);
-                    return spot;
+        return placeAt(entity, firstAcceptable(candidates(origin),
+                placementTest(level, entity, requireFooting, taken)));
+    }
+
+    /**
+     * Like {@link #findNearby} but never empty: when no candidate passes,
+     * the entity is placed at the origin explicitly and the origin is
+     * returned. Rupture uses this so the corpse-position fallback is this
+     * module's decision, not the caller's — the entity always ends where
+     * this module chose.
+     */
+    public static Vec3 findNearbyOrOrigin(ServerLevel level, Entity entity, Vec3 origin,
+                                          boolean requireFooting, Set<Vec3> taken) {
+        return findNearby(level, entity, origin, requireFooting, taken)
+                .orElseGet(() -> {
+                    entity.setPos(origin);
+                    return origin;
                 });
+    }
+
+    /** Moves the entity onto an accepted spot (the probe already left it at the last tested candidate). */
+    private static Optional<Vec3> placeAt(Entity entity, Optional<Vec3> spot) {
+        spot.ifPresent(entity::setPos);
+        return spot;
     }
 
     /**
@@ -111,18 +130,15 @@ public final class SafePlacement {
         List<Vec3> positions = new ArrayList<>(nearby.size() + 1);
         positions.add(origin);
         positions.addAll(nearby);
-        return firstAcceptable(positions, placementTest(level, entity, requireFooting, taken))
-                .map(spot -> {
-                    entity.setPos(spot);
-                    return spot;
-                });
+        return placeAt(entity, firstAcceptable(positions,
+                placementTest(level, entity, requireFooting, taken)));
     }
 
     /**
      * The live placement test: not taken, body fits, footing when the caller
      * requires it, and no immediate-hazard block. The test moves the entity
-     * to each candidate because the collision API reads its box; callers set
-     * the final position from the returned value.
+     * to each candidate because the collision API reads its box; the find
+     * methods move it onto the accepted spot before returning.
      */
     private static Predicate<Vec3> placementTest(ServerLevel level, Entity entity,
                                                  boolean requireFooting, Set<Vec3> taken) {

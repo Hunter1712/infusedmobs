@@ -99,16 +99,18 @@ public final class BequestEffect {
      * @param deadIds    the dead mob's persisted ability ids
      * @param allies     nearby mobs, pre-sorted nearest first
      * @param knownIds   ids currently registered in the Ability pool
-     * @param grantable  the shared Ability grant rule (carries the config decision)
+     * @param eligible  the conversion eligibility rule — grantable plus the
+     *                  pool's CONVERSION exclusions (production passes
+     *                  {@code AbilityRegistry.eligibleFor(CONVERSION, config)})
      * @return one conversion per ally that receives an ability, in ally order
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,
-                                            Set<String> knownIds, Predicate<String> grantable) {
+                                            Set<String> knownIds, Predicate<String> eligible) {
         // Eligibility (incl. "Bequest never migrates") is the supplied rule —
         // the pool owns it per recipient kind, this plan only applies it.
         List<String> transferable = deadIds.stream()
                 .filter(knownIds::contains)
-                .filter(grantable)
+                .filter(eligible)
                 .distinct()
                 .toList();
         if (transferable.isEmpty()) return List.of();

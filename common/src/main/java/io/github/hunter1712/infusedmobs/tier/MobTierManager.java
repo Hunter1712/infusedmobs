@@ -5,6 +5,7 @@ import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -194,17 +195,12 @@ public final class MobTierManager {
     }
 
     /**
-     * The effective roll for a mob — live state wins, persisted fills in —
-     * or null when untracked. Callers answering "what is this mob?" ask
-     * once here and discriminate on the result, instead of composing the
-     * per-kind queries.
+     * The effective roll for a mob — live state wins, persisted fills in
+     * when not live-tracked — or null when untracked. Callers answering
+     * "what is this mob?" ask once here and discriminate on the result,
+     * instead of composing the per-kind queries.
      */
     public static Rolled rollOf(Mob mob) {
-        return effectiveRoll(mob);
-    }
-
-    /** Effective roll for a mob, consulting persisted state when not live-tracked. */
-    private static Rolled effectiveRoll(Mob mob) {
         Rolled live = SHARED.get(mob.getUUID());
         Rolled persisted = live == null && mob.level() instanceof ServerLevel level
                 ? Platform.hooks().loadRoll(level, mob.getUUID())
@@ -342,24 +338,28 @@ public final class MobTierManager {
 
     /**
      * The one spawn-and-register sequence behind summon and Rupture split
-     * copies: spawn → place (finalising spawn state) → assign → add to the
-     * world, in that order. Assign-before-add keeps the spawn handler from
-     * rolling a fresh Tier for the new mob; a failed add routes to
-     * {@code onAddFailure} so an assigned mob never leaks its tracking,
-     * while a placement failure needs no cleanup (nothing was assigned).
-     * Generic over the spawned holder so unit tests pin the ordering with
-     * fakes, no Minecraft bootstrap.
+     * copies: spawn → place → finalize spawn state → assign → add to the
+     * world, in that order. Finalising before add is load-bearing (brain-
+     * driven mobs seed spawn-time state there — see
+     * {@link PlatformHooks#finalizeSpawn}); assign-before-add keeps the
+     * spawn handler from rolling a fresh Tier for the new mob; a failed
+     * add routes to {@code onAddFailure} so an assigned mob never leaks
+     * its tracking, while a placement failure needs no cleanup (nothing
+     * was assigned or finalised). Generic over the spawned holder so unit
+     * tests pin the ordering with fakes, no Minecraft bootstrap.
      *
      * @return how the attempt ended
      */
     public static <M> SpawnOutcome attemptSpawn(Supplier<? extends M> spawner,
                                                 Predicate<? super M> placer,
+                                                Consumer<? super M> finalizer,
                                                 Consumer<? super M> assigner,
                                                 Predicate<? super M> adder,
                                                 Consumer<? super M> onAddFailure) {
         M spawned = spawner.get();
         if (spawned == null) return SpawnOutcome.NO_SPAWN;
         if (!placer.test(spawned)) return SpawnOutcome.PLACE_FAILED;
+        finalizer.accept(spawned);
         assigner.accept(spawned);
         if (adder.test(spawned)) return SpawnOutcome.SPAWNED;
         onAddFailure.accept(spawned);

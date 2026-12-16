@@ -61,18 +61,13 @@ public final class SplitEffect {
                     return raw instanceof Mob copy ? copy : null;
                 },
                 copy -> {
-                    // Placement owns the accepted spot; only the origin
-                    // fallback needs an explicit move here.
-                    Vec3 spot = SafePlacement.findNearby(level, copy, origin, requireFooting, taken)
-                            .orElseGet(() -> {
-                                copy.setPos(origin);
-                                return origin;
-                            });
-                    // Finalise before the copy enters the world: Warden (and
-                    // other brain-driven mobs) seed spawn-time state here.
-                    Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT);
+                    // Placement owns the final spot, corpse-position fallback included.
+                    Vec3 spot = SafePlacement.findNearbyOrOrigin(level, copy, origin, requireFooting, taken);
                     taken.add(spot);
                 },
+                // Finalise before the copy enters the world: Warden (and
+                // other brain-driven mobs) seed spawn-time state here.
+                copy -> Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT),
                 // Registers the copy (split-copy entry) BEFORE it enters the
                 // world, so the spawn handler won't roll a tier for it.
                 assigner,
@@ -90,7 +85,8 @@ public final class SplitEffect {
      * @return the number of copies actually added
      */
     static <M> int spawnCopies(int count, Supplier<? extends M> spawner,
-                               Consumer<? super M> placer, Consumer<? super M> assigner,
+                               Consumer<? super M> placer, Consumer<? super M> finalizer,
+                               Consumer<? super M> assigner,
                                Predicate<? super M> adder, Consumer<? super M> onAddFailure) {
         int spawned = 0;
         for (int i = 0; i < count; i++) {
@@ -99,7 +95,7 @@ public final class SplitEffect {
                         placer.accept(copy);
                         return true;
                     },
-                    assigner, adder, onAddFailure) == MobTierManager.SpawnOutcome.SPAWNED) {
+                    finalizer, assigner, adder, onAddFailure) == MobTierManager.SpawnOutcome.SPAWNED) {
                 spawned++;
             }
         }

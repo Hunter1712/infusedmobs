@@ -31,12 +31,8 @@ class BequestDrawTest {
 
     /** Mirrors the production recipient exclusions declared in registerAll(). */
     private static void registerBequestAndRupture() {
-        TestAbilities.register("bequest", TriggerType.DEATH,
-                java.util.Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,
-                        AbilityRegistry.Recipient.SPLIT_COPY,
-                        AbilityRegistry.Recipient.CONVERSION));
-        TestAbilities.register("rupture", TriggerType.DEATH,
-                java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
+        TestAbilities.registerBequest();
+        TestAbilities.registerRupture();
     }
 
     private static ModConfig.Instance config() {

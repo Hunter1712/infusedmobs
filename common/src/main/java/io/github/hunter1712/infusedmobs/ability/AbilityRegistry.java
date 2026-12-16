@@ -34,7 +34,6 @@ public final class AbilityRegistry {
 
     private final List<Ability> all = new ArrayList<>();
     private final Map<String, Ability> byId = new HashMap<>();
-    private final Map<String, Set<Recipient>> excludedRecipients = new HashMap<>();
 
     private static final AbilityRegistry SHARED = new AbilityRegistry();
 
@@ -234,7 +233,7 @@ public final class AbilityRegistry {
      * The caller supplies the instance so the exclusion matrix is testable
      * with an explicit config; the seeded overload below stays pure.
      */
-    public static List<Ability> getRandomAbilities(int count, ModConfig.Instance config, String... excludedIds) {
+    static List<Ability> getRandomAbilities(int count, ModConfig.Instance config, String... excludedIds) {
         return getRandomAbilities(count, ThreadLocalRandom.current(), config, excludedIds);
     }
 
@@ -414,27 +413,29 @@ public final class AbilityRegistry {
         if (byId.containsKey(id)) {
             throw new IllegalArgumentException("Duplicate ability id: '" + id + "'");
         }
-        Ability ability = new Ability(id, name, trigger, effect);
+        Ability ability = new Ability(id, name, trigger, effect, excludedFrom);
         all.add(ability);
         byId.put(id, ability);
-        if (excludedFrom != null && !excludedFrom.isEmpty()) {
-            excludedRecipients.put(id, Set.copyOf(excludedFrom));
-        }
     }
 
     public void clear() {
         all.clear();
         byId.clear();
-        excludedRecipients.clear();
     }
 
     /**
      * The eligibility rule for one recipient: grantable under the given
-     * rule and not declared excluded for this recipient at registration.
+     * rule and not declared excluded for this recipient on the Ability
+     * itself. Unknown ids carry no declaration, so only the grant rule
+     * decides for them.
      */
     public Predicate<String> eligibility(Recipient recipient, Predicate<String> grantable) {
-        return id -> grantable.test(id)
-                && !excludedRecipients.getOrDefault(id, Set.of()).contains(recipient);
+        return id -> grantable.test(id) && !excludedFrom(id, recipient);
+    }
+
+    private boolean excludedFrom(String id, Recipient recipient) {
+        Ability ability = byId.get(id);
+        return ability != null && ability.excludedFrom().contains(recipient);
     }
 
     /**
@@ -444,9 +445,9 @@ public final class AbilityRegistry {
      */
     public List<Ability> randomFor(Recipient recipient, int count, Random random,
                                    Predicate<String> grantable) {
-        String[] excluded = excludedRecipients.entrySet().stream()
-                .filter(entry -> entry.getValue().contains(recipient))
-                .map(Map.Entry::getKey)
+        String[] excluded = all.stream()
+                .filter(ability -> ability.excludedFrom().contains(recipient))
+                .map(Ability::id)
                 .toArray(String[]::new);
         return random(count, random, grantable, excluded);
     }

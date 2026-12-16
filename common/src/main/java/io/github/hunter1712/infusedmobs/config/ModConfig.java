@@ -309,7 +309,7 @@ public final class ModConfig {
          * {@link #build()} assembles the record. Adding a field touches
          * this builder once, not every reconstruction site.
          */
-        public static final class Builder {
+        static final class Builder {
             private TierConfig cinder;
             private TierConfig shade;
             private TierConfig doom;
@@ -348,25 +348,25 @@ public final class ModConfig {
                 configVersion = src.configVersion;
             }
 
-            public Builder cinder(TierConfig value) { cinder = value; return this; }
-            public Builder shade(TierConfig value) { shade = value; return this; }
-            public Builder doom(TierConfig value) { doom = value; return this; }
-            public Builder voidTier(TierConfig value) { voidTier = value; return this; }
-            public Builder hurtEffectDuration(int value) { hurtEffectDuration = value; return this; }
-            public Builder hurtEffectAmplifier(int value) { hurtEffectAmplifier = value; return this; }
-            public Builder tickEffectDuration(int value) { tickEffectDuration = value; return this; }
-            public Builder tickEffectAmplifier(int value) { tickEffectAmplifier = value; return this; }
-            public Builder infernoFireSeconds(int value) { infernoFireSeconds = value; return this; }
-            public Builder acidArmorDamage(int value) { acidArmorDamage = value; return this; }
-            public Builder combustExplosionPower(float value) { combustExplosionPower = value; return this; }
-            public Builder showNametags(boolean value) { showNametags = value; return this; }
-            public Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
-            public Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
-            public Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
-            public Builder worldChanceMultipliers(Map<String, Double> value) { worldChanceMultipliers = value; return this; }
-            public Builder configVersion(int value) { configVersion = value; return this; }
+            Builder cinder(TierConfig value) { cinder = value; return this; }
+            Builder shade(TierConfig value) { shade = value; return this; }
+            Builder doom(TierConfig value) { doom = value; return this; }
+            Builder voidTier(TierConfig value) { voidTier = value; return this; }
+            Builder hurtEffectDuration(int value) { hurtEffectDuration = value; return this; }
+            Builder hurtEffectAmplifier(int value) { hurtEffectAmplifier = value; return this; }
+            Builder tickEffectDuration(int value) { tickEffectDuration = value; return this; }
+            Builder tickEffectAmplifier(int value) { tickEffectAmplifier = value; return this; }
+            Builder infernoFireSeconds(int value) { infernoFireSeconds = value; return this; }
+            Builder acidArmorDamage(int value) { acidArmorDamage = value; return this; }
+            Builder combustExplosionPower(float value) { combustExplosionPower = value; return this; }
+            Builder showNametags(boolean value) { showNametags = value; return this; }
+            Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
+            Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
+            Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
+            Builder worldChanceMultipliers(Map<String, Double> value) { worldChanceMultipliers = value; return this; }
+            Builder configVersion(int value) { configVersion = value; return this; }
 
-            public Instance build() {
+            Instance build() {
                 return new Instance(cinder, shade, doom, voidTier,
                         hurtEffectDuration, hurtEffectAmplifier,
                         tickEffectDuration, tickEffectAmplifier,
@@ -377,7 +377,7 @@ public final class ModConfig {
         }
 
         /** Starts a copy-builder seeded from this Instance. */
-        public Builder toBuilder() {
+        Builder toBuilder() {
             return new Builder(this);
         }
 
@@ -592,6 +592,10 @@ public final class ModConfig {
          * Normalises the per-dimension multiplier map: malformed dimension ids
          * and non-numeric values are dropped with one warning, values clamp to
          * {@code [0.0, 10.0]}, and NaN falls back to the neutral {@code 1.0}.
+         * Keys deliberately share the blacklist entry grammar
+         * ({@link #isValidBlacklistEntry}): dimension ids are resource ids,
+         * and wildcard keys ({@code namespace:*}, {@code *}) are what
+         * {@link #candidateKeys} precedence matches against.
          */
         private static Map<String, Double> clampedChanceMultipliers(
                 Map<String, Double> multipliers, List<String> warnings) {

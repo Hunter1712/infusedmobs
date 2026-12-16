@@ -392,12 +392,13 @@ class MobTierManagerTest {
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return "mob"; },
                 mob -> { calls.add("place"); return true; },
+                mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
                 mob -> { calls.add("add"); return true; },
                 mob -> calls.add("cleanup"));
 
         assertEquals(MobTierManager.SpawnOutcome.SPAWNED, outcome);
-        assertEquals(List.of("spawn", "place", "assign", "add"), calls);
+        assertEquals(List.of("spawn", "place", "finalize", "assign", "add"), calls);
     }
 
     @Test
@@ -407,6 +408,7 @@ class MobTierManagerTest {
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return null; },
                 mob -> { calls.add("place"); return true; },
+                mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
                 mob -> { calls.add("add"); return true; },
                 mob -> calls.add("cleanup"));
@@ -422,6 +424,7 @@ class MobTierManagerTest {
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return "mob"; },
                 mob -> { calls.add("place"); return false; },
+                mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
                 mob -> { calls.add("add"); return true; },
                 mob -> calls.add("cleanup"));
@@ -438,11 +441,12 @@ class MobTierManagerTest {
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return "mob"; },
                 mob -> { calls.add("place"); return true; },
+                mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
                 mob -> { calls.add("add"); return false; },
                 mob -> calls.add("cleanup"));
 
         assertEquals(MobTierManager.SpawnOutcome.ADD_FAILED, outcome);
-        assertEquals(List.of("spawn", "place", "assign", "add", "cleanup"), calls);
+        assertEquals(List.of("spawn", "place", "finalize", "assign", "add", "cleanup"), calls);
     }
 }

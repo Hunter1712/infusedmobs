@@ -494,23 +494,22 @@ public final class InfusedMobsCommand {
         }
 
         // One spawn-and-register sequence (see MobTierManager.attemptSpawn):
-        // spawn -> place+finalize -> assign -> add, cleanup on failed add.
-        Vec3[] placed = new Vec3[1];
+        // spawn -> place -> finalize -> assign -> add, cleanup on failed add.
+        Mob[] summoned = new Mob[1];
         EntityType<?> summonType = entityType;
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> {
                     Entity raw = Platform.hooks().spawn(summonType, level, PlatformHooks.SpawnKind.COMMAND);
-                    return raw instanceof Mob mob ? mob : null;
+                    if (raw instanceof Mob mob) {
+                        summoned[0] = mob;
+                        return mob;
+                    }
+                    return null;
                 },
-                mob -> {
-                    Optional<Vec3> safe = SafePlacement.findHereOrNearby(level, mob, spawnPos, false, Set.of());
-                    if (safe.isEmpty()) return false;
-                    placed[0] = safe.get();
-                    // Vanilla /summon finalises the spawn; mobs such as Warden seed their
-                    // brain state there, so skipping this makes them dig immediately.
-                    Platform.hooks().finalizeSpawn(mob, level, PlatformHooks.SpawnKind.COMMAND);
-                    return true;
-                },
+                mob -> SafePlacement.findHereOrNearby(level, mob, spawnPos, false, Set.of()).isPresent(),
+                // Vanilla /summon finalises the spawn; mobs such as Warden seed their
+                // brain state there, so skipping this makes them dig immediately.
+                mob -> Platform.hooks().finalizeSpawn(mob, level, PlatformHooks.SpawnKind.COMMAND),
                 // Use specific abilities if provided, otherwise draw random ones per tier config
                 // (Cinder random draws exclude Bequest — explicit ids still allow it as operator intent)
                 mob -> MobTierManager.assignSpecificTier(mob, tier,
@@ -533,7 +532,7 @@ public final class InfusedMobsCommand {
             source.sendFailure(Component.literal("§cFailed to spawn entity."));
             return 0;
         }
-        Vec3 placedPos = placed[0];
+        Vec3 placedPos = summoned[0].position();
 
         String entityName = entityType.getDescription().getString();
         String pos = String.format("§7[%.1f, %.1f, %.1f]§r",

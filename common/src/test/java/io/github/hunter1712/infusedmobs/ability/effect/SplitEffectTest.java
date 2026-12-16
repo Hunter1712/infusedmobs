@@ -32,6 +32,7 @@ class SplitEffectTest {
         int spawned = SplitEffect.spawnCopies(2,
                 spawnerOf(copies),
                 copy -> events.add("place:" + copy.name()),
+                copy -> events.add("finalize:" + copy.name()),
                 copy -> events.add("assign:" + copy.name()),
                 copy -> {
                     events.add("add:" + copy.name());
@@ -41,8 +42,8 @@ class SplitEffectTest {
 
         assertEquals(2, spawned);
         assertEquals(List.of(
-                "place:a", "assign:a", "add:a",
-                "place:b", "assign:b", "add:b"), events);
+                "place:a", "finalize:a", "assign:a", "add:a",
+                "place:b", "finalize:b", "assign:b", "add:b"), events);
     }
 
     @Test
@@ -52,6 +53,7 @@ class SplitEffectTest {
 
         int spawned = SplitEffect.spawnCopies(2,
                 spawnerOf(copies),
+                copy -> {},
                 copy -> {},
                 copy -> {},
                 copy -> copy.name().equals("b"),
@@ -71,6 +73,7 @@ class SplitEffectTest {
 
         int spawned = SplitEffect.spawnCopies(2,
                 spawnerOf(sequence),
+                copy -> {},
                 copy -> {},
                 assigned::add,
                 copy -> true,
