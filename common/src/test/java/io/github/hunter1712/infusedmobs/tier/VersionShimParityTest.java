@@ -30,6 +30,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -188,6 +189,30 @@ class VersionShimParityTest {
 
         assertNotNull(CustomSuggestion.unwrapOrThrow(provider),
                 "26.4 suggestion providers must be CustomSuggestion wrappers");
+    }
+
+    @Test
+    void realShimEffectTokenRejectsUnknownIds() {
+        // The Reference Shim adapter itself, not the fake: a typo'd effect
+        // id is a dev error the real adapter must fail fast on. (Known ids
+        // stay unexecuted here — resolving them touches MobEffects, whose
+        // registry needs a Minecraft bootstrap the suite never performs;
+        // the unknown-id path throws before any effect constant is read.)
+        VersionPlatform real = new VersionPlatform();
+
+        assertThrows(IllegalArgumentException.class, () -> real.effectToken("bogus"));
+        assertThrows(IllegalArgumentException.class, () -> real.effectToken(null));
+    }
+
+    @Test
+    void worldIdExpansionIsSharedAndExact() {
+        // The bare-name expansion every adapter used to copy now lives once
+        // behind the seam default.
+        assertEquals("minecraft:overworld", PlatformHooks.expandWorldId("overworld"));
+        assertEquals("backrooms:*", PlatformHooks.expandWorldId(" backrooms:* "));
+        assertEquals("*", PlatformHooks.expandWorldId("*"));
+        assertEquals("twilightforest:twilight_forest",
+                PlatformHooks.expandWorldId("twilightforest:twilight_forest"));
     }
 
     // ========================================

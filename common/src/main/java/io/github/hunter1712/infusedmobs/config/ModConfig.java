@@ -228,11 +228,6 @@ public final class ModConfig {
     }
 
     /** Persists the current config to disk atomically. Returns false if the write was refused or failed. */
-    public static boolean save() {
-        return save(FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
-    }
-
-    /** Path-taking save behind {@link #save()}. */
     static boolean save(Path configPath) {
         if (readOnly) {
             LOGGER.warn("Config file could not be read earlier — refusing to overwrite {}; fix or delete it and reload.",
@@ -308,6 +303,84 @@ public final class ModConfig {
             Map<String, Double> worldChanceMultipliers,
             int configVersion
     ) {
+        /**
+         * Copy-builder behind every {@code withX} reconstruction: seeded
+         * from an existing Instance, each setter names one changed field,
+         * {@link #build()} assembles the record. Adding a field touches
+         * this builder once, not every reconstruction site.
+         */
+        public static final class Builder {
+            private TierConfig cinder;
+            private TierConfig shade;
+            private TierConfig doom;
+            private TierConfig voidTier;
+            private int hurtEffectDuration;
+            private int hurtEffectAmplifier;
+            private int tickEffectDuration;
+            private int tickEffectAmplifier;
+            private int infernoFireSeconds;
+            private int acidArmorDamage;
+            private float combustExplosionPower;
+            private boolean showNametags;
+            private List<String> worldBlacklist;
+            private List<String> mobBlacklist;
+            private List<String> disabledAbilities;
+            private Map<String, Double> worldChanceMultipliers;
+            private int configVersion;
+
+            private Builder(Instance src) {
+                cinder = src.cinder;
+                shade = src.shade;
+                doom = src.doom;
+                voidTier = src.voidTier;
+                hurtEffectDuration = src.hurtEffectDuration;
+                hurtEffectAmplifier = src.hurtEffectAmplifier;
+                tickEffectDuration = src.tickEffectDuration;
+                tickEffectAmplifier = src.tickEffectAmplifier;
+                infernoFireSeconds = src.infernoFireSeconds;
+                acidArmorDamage = src.acidArmorDamage;
+                combustExplosionPower = src.combustExplosionPower;
+                showNametags = src.showNametags;
+                worldBlacklist = src.worldBlacklist;
+                mobBlacklist = src.mobBlacklist;
+                disabledAbilities = src.disabledAbilities;
+                worldChanceMultipliers = src.worldChanceMultipliers;
+                configVersion = src.configVersion;
+            }
+
+            public Builder cinder(TierConfig value) { cinder = value; return this; }
+            public Builder shade(TierConfig value) { shade = value; return this; }
+            public Builder doom(TierConfig value) { doom = value; return this; }
+            public Builder voidTier(TierConfig value) { voidTier = value; return this; }
+            public Builder hurtEffectDuration(int value) { hurtEffectDuration = value; return this; }
+            public Builder hurtEffectAmplifier(int value) { hurtEffectAmplifier = value; return this; }
+            public Builder tickEffectDuration(int value) { tickEffectDuration = value; return this; }
+            public Builder tickEffectAmplifier(int value) { tickEffectAmplifier = value; return this; }
+            public Builder infernoFireSeconds(int value) { infernoFireSeconds = value; return this; }
+            public Builder acidArmorDamage(int value) { acidArmorDamage = value; return this; }
+            public Builder combustExplosionPower(float value) { combustExplosionPower = value; return this; }
+            public Builder showNametags(boolean value) { showNametags = value; return this; }
+            public Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
+            public Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
+            public Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
+            public Builder worldChanceMultipliers(Map<String, Double> value) { worldChanceMultipliers = value; return this; }
+            public Builder configVersion(int value) { configVersion = value; return this; }
+
+            public Instance build() {
+                return new Instance(cinder, shade, doom, voidTier,
+                        hurtEffectDuration, hurtEffectAmplifier,
+                        tickEffectDuration, tickEffectAmplifier,
+                        infernoFireSeconds, acidArmorDamage,
+                        combustExplosionPower, showNametags,
+                        worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion);
+            }
+        }
+
+        /** Starts a copy-builder seeded from this Instance. */
+        public Builder toBuilder() {
+            return new Builder(this);
+        }
+
         /** Bump when config fields change so {@link #backfillFromDefaults()} knows what to fill. */
         private static final int CURRENT_CONFIG_VERSION = 6;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers
 
@@ -401,21 +474,20 @@ public final class ModConfig {
                         + " — exceeds 1.0; these chances are renormalised by the roller to a 100% total. "
                         + "Roll order is void, doom, shade, cinder.");
             }
-            return new Instance(
-                    cinderFixed, shadeFixed, doomFixed, voidFixed,
-                    clampMin("hurtEffectDuration", hurtEffectDuration, 1, warnings),
-                    clampRange("hurtEffectAmplifier", hurtEffectAmplifier, 0, MAX_AMPLIFIER, warnings),
-                    clampMin("tickEffectDuration", tickEffectDuration, 1, warnings),
-                    clampRange("tickEffectAmplifier", tickEffectAmplifier, 0, MAX_AMPLIFIER, warnings),
-                    clampMin("infernoFireSeconds", infernoFireSeconds, 1, warnings),
-                    clampMin("acidArmorDamage", acidArmorDamage, 1, warnings),
-                    clampExplosion(combustExplosionPower, warnings),
-                    showNametags,
-                    clampedBlacklist("worldBlacklist", worldBlacklist, warnings),
-                    clampedBlacklist("mobBlacklist", mobBlacklist, warnings),
-                    clampedAbilities(knownAbilityIds, warnings),
-                    clampedChanceMultipliers(worldChanceMultipliers, warnings),
-                    configVersion);
+            return toBuilder()
+                    .cinder(cinderFixed).shade(shadeFixed).doom(doomFixed).voidTier(voidFixed)
+                    .hurtEffectDuration(clampMin("hurtEffectDuration", hurtEffectDuration, 1, warnings))
+                    .hurtEffectAmplifier(clampRange("hurtEffectAmplifier", hurtEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
+                    .tickEffectDuration(clampMin("tickEffectDuration", tickEffectDuration, 1, warnings))
+                    .tickEffectAmplifier(clampRange("tickEffectAmplifier", tickEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
+                    .infernoFireSeconds(clampMin("infernoFireSeconds", infernoFireSeconds, 1, warnings))
+                    .acidArmorDamage(clampMin("acidArmorDamage", acidArmorDamage, 1, warnings))
+                    .combustExplosionPower(clampExplosion(combustExplosionPower, warnings))
+                    .worldBlacklist(clampedBlacklist("worldBlacklist", worldBlacklist, warnings))
+                    .mobBlacklist(clampedBlacklist("mobBlacklist", mobBlacklist, warnings))
+                    .disabledAbilities(clampedAbilities(knownAbilityIds, warnings))
+                    .worldChanceMultipliers(clampedChanceMultipliers(worldChanceMultipliers, warnings))
+                    .build();
         }
 
         private static TierConfig clampedTier(String name, TierConfig tier, MobTier fallback,
@@ -546,14 +618,7 @@ public final class ModConfig {
 
         /** Returns a copy with a new showNametags value. */
         public Instance withShowNametags(boolean show) {
-            return new Instance(
-                    cinder, shade, doom, voidTier,
-                    hurtEffectDuration, hurtEffectAmplifier,
-                    tickEffectDuration, tickEffectAmplifier,
-                    infernoFireSeconds, acidArmorDamage,
-                    combustExplosionPower, show,
-                    worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion
-            );
+            return toBuilder().showNametags(show).build();
         }
 
         /**
@@ -607,12 +672,7 @@ public final class ModConfig {
          * keep theirs. Matching is case-sensitive and trims the input.
          */
         public boolean isAbilityDisabled(String id) {
-            if (id == null || disabledAbilities == null) return false;
-            String trimmed = id.trim();
-            for (String raw : disabledAbilities) {
-                if (raw != null && raw.equals(trimmed)) return true;
-            }
-            return false;
+            return isListedExact(disabledAbilities, id);
         }
 
         /**
@@ -708,18 +768,13 @@ public final class ModConfig {
             List<String> backfilledAbilities = (disabledAbilities == null) ? List.of() : normaliseEntries(disabledAbilities);
             Map<String, Double> backfilledMultipliers = (worldChanceMultipliers == null)
                     ? Map.of() : worldChanceMultipliers;
-            return new Instance(
-                    cinder, shade, doom, voidTier,
-                    hurtEffectDuration, hurtEffectAmplifier,
-                    tickEffectDuration, tickEffectAmplifier,
-                    infernoFireSeconds, acidArmorDamage,
-                    combustExplosionPower, showNametags,
-                    backfilledWorlds,
-                    backfilledMobs,
-                    backfilledAbilities,
-                    backfilledMultipliers,
-                    CURRENT_CONFIG_VERSION
-            ).withMissingFieldDefaults(defaults());
+            return toBuilder()
+                    .worldBlacklist(backfilledWorlds)
+                    .mobBlacklist(backfilledMobs)
+                    .disabledAbilities(backfilledAbilities)
+                    .worldChanceMultipliers(backfilledMultipliers)
+                    .configVersion(CURRENT_CONFIG_VERSION)
+                    .build().withMissingFieldDefaults(defaults());
         }
 
         /**
@@ -742,18 +797,14 @@ public final class ModConfig {
                     && doomFilled == doom && voidFilled == voidTier) {
                 return this;
             }
-            return new Instance(
-                    cinderFilled, shadeFilled, doomFilled, voidFilled,
-                    hurtEffectDuration != 0 ? hurtEffectDuration : defaults.hurtEffectDuration(),
-                    hurtEffectAmplifier,
-                    tickEffectDuration != 0 ? tickEffectDuration : defaults.tickEffectDuration(),
-                    tickEffectAmplifier,
-                    infernoFireSeconds != 0 ? infernoFireSeconds : defaults.infernoFireSeconds(),
-                    acidArmorDamage != 0 ? acidArmorDamage : defaults.acidArmorDamage(),
-                    combustExplosionPower != 0.0f ? combustExplosionPower : defaults.combustExplosionPower(),
-                    showNametags,
-                    worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion
-            );
+            return toBuilder()
+                    .cinder(cinderFilled).shade(shadeFilled).doom(doomFilled).voidTier(voidFilled)
+                    .hurtEffectDuration(hurtEffectDuration != 0 ? hurtEffectDuration : defaults.hurtEffectDuration())
+                    .tickEffectDuration(tickEffectDuration != 0 ? tickEffectDuration : defaults.tickEffectDuration())
+                    .infernoFireSeconds(infernoFireSeconds != 0 ? infernoFireSeconds : defaults.infernoFireSeconds())
+                    .acidArmorDamage(acidArmorDamage != 0 ? acidArmorDamage : defaults.acidArmorDamage())
+                    .combustExplosionPower(combustExplosionPower != 0.0f ? combustExplosionPower : defaults.combustExplosionPower())
+                    .build();
         }
 
         /** TierConfig twin of {@link #withMissingFieldDefaults}: zero fields take the tier's defaults. */
@@ -773,25 +824,25 @@ public final class ModConfig {
 
         /** Shared combiner behind the list mutators. */
         private Instance withLists(List<String> worlds, List<String> mobs, List<String> abilities) {
-            return new Instance(
-                    cinder, shade, doom, voidTier,
-                    hurtEffectDuration, hurtEffectAmplifier,
-                    tickEffectDuration, tickEffectAmplifier,
-                    infernoFireSeconds, acidArmorDamage,
-                    combustExplosionPower, showNametags,
-                    worlds, mobs, abilities, worldChanceMultipliers, configVersion
-            );
+            return toBuilder().worldBlacklist(worlds).mobBlacklist(mobs).disabledAbilities(abilities).build();
         }
 
         private Instance withChanceMultipliers(Map<String, Double> multipliers) {
-            return new Instance(
-                    cinder, shade, doom, voidTier,
-                    hurtEffectDuration, hurtEffectAmplifier,
-                    tickEffectDuration, tickEffectAmplifier,
-                    infernoFireSeconds, acidArmorDamage,
-                    combustExplosionPower, showNametags,
-                    worldBlacklist, mobBlacklist, disabledAbilities, multipliers, configVersion
-            );
+            return toBuilder().worldChanceMultipliers(multipliers).build();
+        }
+
+        /**
+         * Exact-only scan behind {@link #isAbilityDisabled}: trimmed entry
+         * equals trimmed id — Ability ids carry no wildcard grammar, unlike
+         * {@link #isListed}. Both scans share the entry trimming here.
+         */
+        private static boolean isListedExact(List<String> entries, String id) {
+            if (id == null || entries == null) return false;
+            String trimmed = id.trim();
+            for (String raw : entries) {
+                if (trimmed.equals(trimmedEntry(raw))) return true;
+            }
+            return false;
         }
 
         /** Shared exact-or-wildcard scan behind {@link #isWorldBlacklisted} and {@link #isMobBlacklisted}. */

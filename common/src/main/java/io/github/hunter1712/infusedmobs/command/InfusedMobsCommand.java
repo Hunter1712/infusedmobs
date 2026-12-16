@@ -20,7 +20,6 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -100,14 +99,12 @@ public final class InfusedMobsCommand {
                                 .then(Platform.hooks().entityArgument("entity", buildContext)
                                         .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> mobAdd(ctx,
-                                                ResourceArgument.getSummonableEntityType(ctx, "entity")
-                                                        .value()))))
+                                                Platform.hooks().entityTypeFromCommand(ctx, "entity")))))
                         .then(Commands.literal("remove")
                                 .then(Platform.hooks().entityArgument("entity", buildContext)
                                         .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> mobRemove(ctx,
-                                                ResourceArgument.getSummonableEntityType(ctx, "entity")
-                                                        .value()))))
+                                                Platform.hooks().entityTypeFromCommand(ctx, "entity")))))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::mobList))
                         .executes(InfusedMobsCommand::mobList))
@@ -150,8 +147,7 @@ public final class InfusedMobsCommand {
                                         .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
                                         .executes(ctx -> summon(ctx,
                                                 Platform.hooks().stringValue(ctx, "tier"),
-                                                ResourceArgument.getSummonableEntityType(ctx, "entity")
-                                                        .value(),
+                                                Platform.hooks().entityTypeFromCommand(ctx, "entity"),
                                                 null))
                                         .then(Platform.hooks().greedyArgument("abilities")
                                                  .suggests(Platform.hooks().suggestion(AbilitySuggestions::suggest))
@@ -164,8 +160,7 @@ public final class InfusedMobsCommand {
                                                      }
                                                      return summon(ctx,
                                                              Platform.hooks().stringValue(ctx, "tier"),
-                                                             ResourceArgument.getSummonableEntityType(ctx, "entity")
-                                                                     .value(),
+                                                             Platform.hooks().entityTypeFromCommand(ctx, "entity"),
                                                              parsed.abilities());
                                                   })))))
         );
@@ -233,12 +228,16 @@ public final class InfusedMobsCommand {
 
     /** One reporting seam for every config lifecycle action. */
     private static int report(CommandSourceStack source, ModConfig.ConfigOutcome outcome, String successMessage) {
-        if (!outcome.success()) {
-            source.sendFailure(Component.literal(outcome.message()));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal(successMessage), true);
-        return 1;
+        return sendReply(source, outcome.success(),
+                outcome.success() ? successMessage : outcome.message(), true);
+    }
+
+    /** The one send path behind every config-mutating reply. */
+    private static int sendReply(CommandSourceStack source, boolean success,
+                                 String message, boolean broadcast) {
+        if (success) source.sendSuccess(() -> Component.literal(message), broadcast);
+        else source.sendFailure(Component.literal(message));
+        return success ? 1 : 0;
     }
 
     // ========================================
@@ -295,15 +294,11 @@ public final class InfusedMobsCommand {
         Optional<BlacklistEdit.Reply> terminal = BlacklistEdit.noChangeReply(edited.outcome(), label, id);
         if (terminal.isPresent()) {
             BlacklistEdit.Reply reply = terminal.get();
-            if (reply.success()) source.sendSuccess(() -> Component.literal(reply.message()), false);
-            else source.sendFailure(Component.literal(reply.message()));
-            return reply.success() ? 1 : 0;
+            return sendReply(source, reply.success(), reply.message(), false);
         }
         BlacklistEdit.Reply reply = persistedReply(
                 ModConfig.swapInstance(withList.apply(edited.updated())), successMessage);
-        if (reply.success()) source.sendSuccess(() -> Component.literal(reply.message()), true);
-        else source.sendFailure(Component.literal(reply.message()));
-        return reply.success() ? 1 : 0;
+        return sendReply(source, reply.success(), reply.message(), true);
     }
 
     /** Lists all worlds currently on the blacklist. */

@@ -3,20 +3,27 @@ package io.github.hunter1712.infusedmobs.platform;
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
+import io.github.hunter1712.infusedmobs.tier.TierSavedData;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -82,8 +89,26 @@ public interface PlatformHooks {
      * Extracts the world id string from command context (bare names gain
      * {@code minecraft:}). The same {@link WorldIdArgument} used to register
      * the node is passed back here, so the two halves cannot drift.
+     * <p>
+     * Shared default: the string read itself is version-owned
+     * ({@link #stringValue}), the bare-name expansion is not — adapters
+     * inherit this body instead of copying it.
      */
-    String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument);
+    default String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
+        return expandWorldId(stringValue(ctx, argument.name()));
+    }
+
+    /**
+     * Bare-name expansion behind {@link #worldIdFromCommand}: trims, keeps
+     * the global wildcard and namespaced ids (incl. {@code namespace:*})
+     * untouched, and grants bare names the {@code minecraft:} namespace the
+     * old identifier argument used to. Pure, so tests pin it directly.
+     */
+    static String expandWorldId(String raw) {
+        String trimmed = raw.trim();
+        if (trimmed.equals("*") || trimmed.contains(":")) return trimmed;
+        return "minecraft:" + trimmed;
+    }
 
     /**
      * Argument node for a single word ({@code ability id}, {@code tier}).
@@ -105,6 +130,17 @@ public interface PlatformHooks {
      * crosses opaquely and only the adapter knows its type.
      */
     RequiredArgumentBuilder<CommandSourceStack, ?> entityArgument(String name, Object buildContext);
+
+    /**
+     * Extracts the entity type value from a command context — the reading
+     * half of {@link #entityArgument}, behind the same seam (ADR-0008).
+     * Shared default while the extraction call is version-stable; an
+     * adapter overrides it the version its shape moves.
+     */
+    default EntityType<?> entityTypeFromCommand(CommandContext<CommandSourceStack> ctx, String name)
+            throws CommandSyntaxException {
+        return ResourceArgument.getSummonableEntityType(ctx, name).value();
+    }
 
     /**
      * Version-neutral tab-completion function. Older versions hand the
@@ -140,8 +176,15 @@ public interface PlatformHooks {
 
     // ---- Combat ----
 
-    /** Damages all worn armor by the given durability amount. */
-    void damageArmor(ServerPlayer player, ServerLevel level, int amount);
+    /**
+     * Damages all worn armor by the given durability amount. Shared
+     * default: the four-slot loop is version-invariant, adapters inherit.
+     */
+    default void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            player.getItemBySlot(slot).hurtAndBreak(amount, level, player, item -> {});
+        }
+    }
 
     /** Reflects Thorns damage back at the attacker. */
     void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level);
@@ -152,8 +195,14 @@ public interface PlatformHooks {
     /** Ignites the target for the given seconds. */
     void ignite(LivingEntity target, int seconds);
 
-    /** Registers the HURT trigger against the version's damage event. */
-    void registerHurtTrigger(MobHurtTrigger.HurtHandler handler);
+    /**
+     * Registers the HURT trigger against the version's damage event.
+     * Shared default while every version exposes the same Fabric event;
+     * an adapter overrides it where the event shape diverges.
+     */
+    default void registerHurtTrigger(MobHurtTrigger.HurtHandler handler) {
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(handler::onHurt);
+    }
 
     /**
      * Version-neutral TICK callback. Mirrors the per-second pass shape so
@@ -163,8 +212,10 @@ public interface PlatformHooks {
         void onTick(MinecraftServer server);
     }
 
-    /** Registers the TICK trigger against the version's server-tick event. */
-    void registerTickTrigger(TickHandler handler);
+    /** Registers the TICK trigger against the version's server-tick event. Shared default, see {@link #registerHurtTrigger}. */
+    default void registerTickTrigger(TickHandler handler) {
+        ServerTickEvents.END_SERVER_TICK.register(handler::onTick);
+    }
 
     /**
      * Version-neutral DEATH callback. Mirrors the post-death shape so
@@ -174,17 +225,30 @@ public interface PlatformHooks {
         void onDeath(LivingEntity entity, DamageSource source);
     }
 
-    /** Registers the DEATH trigger against the version's death event. */
-    void registerDeathTrigger(DeathHandler handler);
+    /** Registers the DEATH trigger against the version's death event. Shared default, see {@link #registerHurtTrigger}. */
+    default void registerDeathTrigger(DeathHandler handler) {
+        ServerLivingEntityEvents.AFTER_DEATH.register(handler::onDeath);
+    }
 
     // ---- Persisted rolls ----
 
-    /** Stored roll for this UUID, or null if never rolled. */
-    Rolled loadRoll(ServerLevel level, UUID uuid);
+    /**
+     * Stored roll for this UUID, or null if never rolled. Shared defaults
+     * bridge to the per-version {@link TierSavedData} Shim (same
+     * {@code get}/{@code getRolled} shape on every version); the codec
+     * behind it stays version-owned.
+     */
+    default Rolled loadRoll(ServerLevel level, UUID uuid) {
+        return TierSavedData.get(level).getRolled(uuid);
+    }
 
-    /** Records the roll result for this UUID. */
-    void storeRoll(ServerLevel level, UUID uuid, Rolled rolled);
+    /** Records the roll result for this UUID. Shared default, see {@link #loadRoll}. */
+    default void storeRoll(ServerLevel level, UUID uuid, Rolled rolled) {
+        TierSavedData.get(level).setRolled(uuid, rolled);
+    }
 
-    /** Removes stored state for this UUID. */
-    void clearRoll(ServerLevel level, UUID uuid);
+    /** Removes stored state for this UUID. Shared default, see {@link #loadRoll}. */
+    default void clearRoll(ServerLevel level, UUID uuid) {
+        TierSavedData.get(level).remove(uuid);
+    }
 }

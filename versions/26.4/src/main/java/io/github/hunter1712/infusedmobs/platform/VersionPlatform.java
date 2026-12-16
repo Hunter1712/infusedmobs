@@ -1,18 +1,12 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
-import io.github.hunter1712.infusedmobs.tier.Rolled;
-import io.github.hunter1712.infusedmobs.tier.TierSavedData;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -27,7 +21,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -35,12 +28,10 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
@@ -53,8 +44,7 @@ import java.util.function.Predicate;
  * Duplication across versions is inherent — Mojang/Fabric APIs diverge
  * (Identifier versus ResourceLocation, Holder versus raw effects,
  * AFTER_DAMAGE versus ALLOW_DAMAGE, reasoned versus plain spawns,
- * hurtServer versus hurt, SavedDataType versus Factory/Function) — and no
- * further thinning is possible without a preprocessor.
+ * hurtServer versus hurt, SavedDataType versus Factory/Function).
  */
 public final class VersionPlatform implements PlatformHooks {
     @Override
@@ -107,15 +97,6 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
-    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
-        String raw = StringArgument.getString(ctx, argument.name()).trim();
-        // Expands the bare-name shorthand (`overworld`) the old
-        // Identifier argument used to grant.
-        if (raw.equals("*") || raw.contains(":")) return raw;
-        return "minecraft:" + raw;
-    }
-
-    @Override
     public RequiredArgumentBuilder<CommandSourceStack, ?> wordArgument(String name) {
         return Commands.argument(name, StringArgument.word());
     }
@@ -165,13 +146,6 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
-    public void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            player.getItemBySlot(slot).hurtAndBreak(amount, level, player, item -> {});
-        }
-    }
-
-    @Override
     public void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
         attacker.hurtServer(level, attacker.damageSources().thorns(mob), reflected);
     }
@@ -184,36 +158,6 @@ public final class VersionPlatform implements PlatformHooks {
     @Override
     public void ignite(LivingEntity target, int seconds) {
         target.igniteForSeconds(seconds);
-    }
-
-    @Override
-    public void registerHurtTrigger(MobHurtTrigger.HurtHandler handler) {
-        ServerLivingEntityEvents.AFTER_DAMAGE.register(handler::onHurt);
-    }
-
-    @Override
-    public void registerTickTrigger(TickHandler handler) {
-        ServerTickEvents.END_SERVER_TICK.register(handler::onTick);
-    }
-
-    @Override
-    public void registerDeathTrigger(DeathHandler handler) {
-        ServerLivingEntityEvents.AFTER_DEATH.register(handler::onDeath);
-    }
-
-    @Override
-    public Rolled loadRoll(ServerLevel level, UUID uuid) {
-        return TierSavedData.get(level).getRolled(uuid);
-    }
-
-    @Override
-    public void storeRoll(ServerLevel level, UUID uuid, Rolled rolled) {
-        TierSavedData.get(level).setRolled(uuid, rolled);
-    }
-
-    @Override
-    public void clearRoll(ServerLevel level, UUID uuid) {
-        TierSavedData.get(level).remove(uuid);
     }
 
     /**

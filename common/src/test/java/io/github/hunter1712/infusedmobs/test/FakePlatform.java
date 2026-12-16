@@ -125,8 +125,12 @@ public final class FakePlatform implements PlatformHooks {
         return null;
     }
 
+    // worldIdFromCommand inherited: the shared default expands via
+    // stringValue() above, exactly as the real adapters now behave.
+
     @Override
-    public String worldIdFromCommand(CommandContext<CommandSourceStack> ctx, WorldIdArgument argument) {
+    public EntityType<?> entityTypeFromCommand(CommandContext<CommandSourceStack> ctx, String name)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         return null;
     }
 
@@ -159,7 +163,12 @@ public final class FakePlatform implements PlatformHooks {
 
     @Override
     public EffectToken effectToken(String id) {
-        return new FakeToken(id);
+        // Mirrors the real adapters' fail-fast contract: known ids only.
+        return switch (id) {
+            case "slowness", "resistance", "strength", "speed",
+                    "poison", "wither", "weakness", "regeneration" -> new FakeToken(id);
+            case null, default -> throw new IllegalArgumentException("Unknown effect id: '" + id + "'");
+        };
     }
 
     @Override
