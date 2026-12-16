@@ -61,9 +61,13 @@ public final class SplitEffect {
                     return raw instanceof Mob copy ? copy : null;
                 },
                 copy -> {
+                    // Placement owns the accepted spot; only the origin
+                    // fallback needs an explicit move here.
                     Vec3 spot = SafePlacement.findNearby(level, copy, origin, requireFooting, taken)
-                            .orElse(origin);
-                    copy.setPos(spot);
+                            .orElseGet(() -> {
+                                copy.setPos(origin);
+                                return origin;
+                            });
                     // Finalise before the copy enters the world: Warden (and
                     // other brain-driven mobs) seed spawn-time state here.
                     Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT);
@@ -78,11 +82,10 @@ public final class SplitEffect {
     }
 
     /**
-     * Spawn loop behind {@link #apply(LivingEntity, Consumer)}: each copy is
-     * placed, then assigned, then added to the world — in that order — and a
-     * failed add routes the copy to {@code onAddFailure} instead of leaking
-     * its tracking. Generic over the copy holder so unit tests pin the
-     * ordering with fakes.
+     * Spawn loop behind {@link #apply(LivingEntity, Consumer)}: each copy
+     * runs the shared spawn-and-register sequence
+     * ({@link MobTierManager#attemptSpawn}) with an always-placing placer —
+     * Rupture copies fall back to the corpse's position instead of failing.
      *
      * @return the number of copies actually added
      */
@@ -91,14 +94,13 @@ public final class SplitEffect {
                                Predicate<? super M> adder, Consumer<? super M> onAddFailure) {
         int spawned = 0;
         for (int i = 0; i < count; i++) {
-            M copy = spawner.get();
-            if (copy == null) continue;
-            placer.accept(copy);
-            assigner.accept(copy);
-            if (adder.test(copy)) {
+            if (MobTierManager.attemptSpawn(spawner,
+                    copy -> {
+                        placer.accept(copy);
+                        return true;
+                    },
+                    assigner, adder, onAddFailure) == MobTierManager.SpawnOutcome.SPAWNED) {
                 spawned++;
-            } else {
-                onAddFailure.accept(copy);
             }
         }
         return spawned;

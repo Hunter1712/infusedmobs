@@ -36,4 +36,26 @@ class MobHurtTriggerTest {
     void nonMobNonProjectileDoesNotCount() {
         assertFalse(MobHurtTrigger.isMobAttack(false, false, true));
     }
+
+    // ---- isPlayerAttack — the Thorns-side twin of the table above ----
+
+    @Test
+    void directPlayerMeleeCountsForThorns() {
+        assertTrue(MobHurtTrigger.isPlayerAttack(true, false, false));
+    }
+
+    @Test
+    void playerOwnedProjectileCountsForThorns() {
+        assertTrue(MobHurtTrigger.isPlayerAttack(false, true, true));
+    }
+
+    @Test
+    void mobOwnedProjectileDoesNotCountForThorns() {
+        assertFalse(MobHurtTrigger.isPlayerAttack(false, true, false));
+    }
+
+    @Test
+    void nullAttackerDoesNotCountForThorns() {
+        assertFalse(MobHurtTrigger.isPlayerAttack(false, false, false));
+    }
 }

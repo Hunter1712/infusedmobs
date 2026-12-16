@@ -86,17 +86,24 @@ public final class SafePlacement {
      * sibling copy. Never returns the origin itself: the caller owns the
      * fallback (Rupture uses the corpse's own position).
      * <p>
-     * The entity is moved while candidates are tested; callers set the final
-     * position from the returned value.
+     * On success the entity already stands at the returned spot — this
+     * module owns the final position (the probe moves the entity because
+     * the collision API reads its box). On empty the entity is left at the
+     * last probe; the caller's fallback sets its position explicitly.
      */
     public static Optional<Vec3> findNearby(ServerLevel level, Entity entity, Vec3 origin,
                                             boolean requireFooting, Set<Vec3> taken) {
-        return firstAcceptable(candidates(origin), placementTest(level, entity, requireFooting, taken));
+        return firstAcceptable(candidates(origin), placementTest(level, entity, requireFooting, taken))
+                .map(spot -> {
+                    entity.setPos(spot);
+                    return spot;
+                });
     }
 
     /**
      * Finds a free spot at the origin or near it. Summon uses this so an
      * already-safe target is kept exactly and only an unsafe one is nudged.
+     * On success the entity already stands at the returned spot.
      */
     public static Optional<Vec3> findHereOrNearby(ServerLevel level, Entity entity, Vec3 origin,
                                                   boolean requireFooting, Set<Vec3> taken) {
@@ -104,7 +111,11 @@ public final class SafePlacement {
         List<Vec3> positions = new ArrayList<>(nearby.size() + 1);
         positions.add(origin);
         positions.addAll(nearby);
-        return firstAcceptable(positions, placementTest(level, entity, requireFooting, taken));
+        return firstAcceptable(positions, placementTest(level, entity, requireFooting, taken))
+                .map(spot -> {
+                    entity.setPos(spot);
+                    return spot;
+                });
     }
 
     /**
@@ -155,19 +166,49 @@ public final class SafePlacement {
 
     /** Per-block hazard classification behind {@link #hazardous}. */
     private static boolean hazardous(BlockState state, Entity entity) {
-        Block block = state.getBlock();
+        return hazardous(hazardKind(state.getBlock()), entity.canFreeze(), entity.fireImmune());
+    }
+
+    /** Contact-hazard kind of a block — plain data, no entity required. */
+    enum ContactHazard {
+        /** Damages on contact, never waived (cactus, sweet berries, wither roses). */
+        ALWAYS,
+        /** Hazardous only for entities that can freeze (powder snow). */
+        POWDER_SNOW,
+        /** Hazardous unless fire-immune (fire, lava, magma, campfires). */
+        FIRE_FAMILY,
+        /** Ordinary block. */
+        NONE
+    }
+
+    /**
+     * Pure hazard decision behind {@link #hazardous(BlockState, Entity)}:
+     * kinds carry their waiver rule so tests pin the matrix on plain
+     * booleans, with no Level or entity bootstrap.
+     */
+    static boolean hazardous(ContactHazard kind, boolean canFreeze, boolean fireImmune) {
+        return switch (kind) {
+            case ALWAYS -> true;
+            case POWDER_SNOW -> canFreeze;
+            case FIRE_FAMILY -> !fireImmune;
+            case NONE -> false;
+        };
+    }
+
+    /** Block -> hazard kind. The one place block identity is classified. */
+    private static ContactHazard hazardKind(Block block) {
         if (block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
                 || block == Blocks.WITHER_ROSE) {
-            return true;
+            return ContactHazard.ALWAYS;
         }
         if (block == Blocks.POWDER_SNOW) {
-            return entity.canFreeze();
+            return ContactHazard.POWDER_SNOW;
         }
         if (block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.LAVA
                 || block == Blocks.MAGMA_BLOCK || block == Blocks.CAMPFIRE
                 || block == Blocks.SOUL_CAMPFIRE) {
-            return !entity.fireImmune();
+            return ContactHazard.FIRE_FAMILY;
         }
-        return false;
+        return ContactHazard.NONE;
     }
 }

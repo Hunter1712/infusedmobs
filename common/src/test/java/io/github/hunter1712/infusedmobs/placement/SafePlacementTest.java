@@ -95,4 +95,29 @@ class SafePlacementTest {
         assertTrue(SafePlacement.firstAcceptable(SafePlacement.candidates(ORIGIN), spot -> false)
                 .isEmpty());
     }
+
+    // ---- contact-hazard classification over plain data ----
+
+    @Test
+    void alwaysHazardousBlocksAreNeverWaived() {
+        assertTrue(SafePlacement.hazardous(SafePlacement.ContactHazard.ALWAYS, false, true));
+        assertTrue(SafePlacement.hazardous(SafePlacement.ContactHazard.ALWAYS, true, false));
+    }
+
+    @Test
+    void powderSnowHazardousOnlyWhenEntityCanFreeze() {
+        assertTrue(SafePlacement.hazardous(SafePlacement.ContactHazard.POWDER_SNOW, true, false));
+        assertFalse(SafePlacement.hazardous(SafePlacement.ContactHazard.POWDER_SNOW, false, false));
+    }
+
+    @Test
+    void fireFamilyHazardousUnlessFireImmune() {
+        assertTrue(SafePlacement.hazardous(SafePlacement.ContactHazard.FIRE_FAMILY, false, false));
+        assertFalse(SafePlacement.hazardous(SafePlacement.ContactHazard.FIRE_FAMILY, false, true));
+    }
+
+    @Test
+    void ordinaryBlocksAreNeverHazardous() {
+        assertFalse(SafePlacement.hazardous(SafePlacement.ContactHazard.NONE, true, false));
+    }
 }

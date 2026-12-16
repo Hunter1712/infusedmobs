@@ -74,12 +74,20 @@ public final class MobHurtTrigger {
      */
     private static Player findPlayerAttacker(DamageSource source) {
         Entity attacker = source.getEntity();
-        if (attacker instanceof Player player) return player;
-        if (attacker instanceof Projectile projectile) {
-            Entity owner = projectile.getOwner();
-            if (owner instanceof Player player) return player;
+        Entity owner = attacker instanceof Projectile projectile ? projectile.getOwner() : null;
+        if (!isPlayerAttack(attacker instanceof Player, attacker instanceof Projectile, owner instanceof Player)) {
+            return null;
         }
-        return null;
+        return attacker instanceof Player player ? player : (Player) owner;
+    }
+
+    /**
+     * Pure attack-classification truth table behind {@link #findPlayerAttacker}:
+     * a direct player is an attack, otherwise only a player-owned projectile
+     * is. Twin of {@link #isMobAttack}, on plain booleans for unit tests.
+     */
+    static boolean isPlayerAttack(boolean attackerIsPlayer, boolean attackerIsProjectile, boolean ownerIsPlayer) {
+        return attackerIsPlayer || (attackerIsProjectile && ownerIsPlayer);
     }
 
     /** Player damaged by an Infused Mob (melee or projectile) — fire its offensive HURT Abilities. */

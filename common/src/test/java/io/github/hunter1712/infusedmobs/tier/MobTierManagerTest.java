@@ -382,4 +382,67 @@ class MobTierManagerTest {
         assertNull(live.get(id));
         assertTrue(persistedCleared.isEmpty());
     }
+
+    // ---- attemptSpawn ordering: spawn -> place -> assign -> add ----
+
+    @Test
+    void attemptSpawnRunsStepsInOrderAndReportsSpawned() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+
+        MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
+                () -> { calls.add("spawn"); return "mob"; },
+                mob -> { calls.add("place"); return true; },
+                mob -> calls.add("assign"),
+                mob -> { calls.add("add"); return true; },
+                mob -> calls.add("cleanup"));
+
+        assertEquals(MobTierManager.SpawnOutcome.SPAWNED, outcome);
+        assertEquals(List.of("spawn", "place", "assign", "add"), calls);
+    }
+
+    @Test
+    void attemptSpawnReportsNoSpawnWithoutFurtherSteps() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+
+        MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
+                () -> { calls.add("spawn"); return null; },
+                mob -> { calls.add("place"); return true; },
+                mob -> calls.add("assign"),
+                mob -> { calls.add("add"); return true; },
+                mob -> calls.add("cleanup"));
+
+        assertEquals(MobTierManager.SpawnOutcome.NO_SPAWN, outcome);
+        assertEquals(List.of("spawn"), calls);
+    }
+
+    @Test
+    void attemptSpawnReportsPlaceFailureBeforeAssign() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+
+        MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
+                () -> { calls.add("spawn"); return "mob"; },
+                mob -> { calls.add("place"); return false; },
+                mob -> calls.add("assign"),
+                mob -> { calls.add("add"); return true; },
+                mob -> calls.add("cleanup"));
+
+        assertEquals(MobTierManager.SpawnOutcome.PLACE_FAILED, outcome);
+        assertEquals(List.of("spawn", "place"), calls,
+                "a mob that was never placed is never assigned, so no cleanup runs");
+    }
+
+    @Test
+    void attemptSpawnCleansUpAfterFailedAdd() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+
+        MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
+                () -> { calls.add("spawn"); return "mob"; },
+                mob -> { calls.add("place"); return true; },
+                mob -> calls.add("assign"),
+                mob -> { calls.add("add"); return false; },
+                mob -> calls.add("cleanup"));
+
+        assertEquals(MobTierManager.SpawnOutcome.ADD_FAILED, outcome);
+        assertEquals(List.of("spawn", "place", "assign", "add", "cleanup"), calls);
+    }
 }
