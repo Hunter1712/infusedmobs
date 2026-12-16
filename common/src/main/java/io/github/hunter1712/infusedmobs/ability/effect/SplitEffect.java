@@ -3,7 +3,6 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.placement.SafePlacement;
-import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
 import net.minecraft.server.level.ServerLevel;
@@ -39,8 +38,8 @@ public final class SplitEffect {
 
     /**
      * Spawns 2 split copies of the given mob at safe positions.
-     * Does nothing if called on the client side or in a dimension where
-     * infusion is gated off.
+     * Does nothing if called on the client side. The Gamerule Gate is
+     * owned by the death dispatch ({@code MobDeathTrigger}), not here.
      * <p>
      * The Infusion assignment runs through the given assigner so the
      * effect stays one-way injectable in tests; live code passes the
@@ -51,7 +50,6 @@ public final class SplitEffect {
      */
     public static void apply(LivingEntity mob, Consumer<Mob> assigner) {
         if (!(mob.level() instanceof ServerLevel level)) return;
-        if (InfusionGate.status(level) != InfusionGate.Status.ACTIVE) return;
 
         EntityType<?> type = mob.getType();
         Vec3 origin = mob.position();

@@ -28,19 +28,10 @@ class BequestEffectTest {
     }
 
     @Test
-    void inactiveGateConvertsNothing() {
-
-        List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, false);
-
-        assertTrue(conversions.isEmpty());
-    }
-
-    @Test
     void noTransferableAbilityConvertsNothing() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bequest"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -49,7 +40,7 @@ class BequestEffectTest {
     void unknownAbilityIdIsIgnored() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane", "missing"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane", "missing"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }
@@ -58,7 +49,7 @@ class BequestEffectTest {
     void allUnknownAbilityIdsConvertNothing() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("missing"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("missing"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -67,7 +58,7 @@ class BequestEffectTest {
     void soleBequestFollowedByAbilityIgnoresBequest() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }
@@ -76,7 +67,7 @@ class BequestEffectTest {
     void firstNonBequestAbilityIsUsed() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("chill", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("chill", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "chill")), conversions);
     }
@@ -88,7 +79,7 @@ class BequestEffectTest {
                 BequestEffect.planConversions(List.of("bane", "thorns"), List.of(
                         candidate(MobCategory.MONSTER.name(), false, false, false),
                         candidate(MobCategory.MONSTER.name(), false, false, false)),
-                        KNOWN_IDS, id -> true, true);
+                        KNOWN_IDS, id -> true);
 
         assertEquals(List.of(
                 new BequestEffect.Conversion(0, "bane"),
@@ -105,7 +96,7 @@ class BequestEffectTest {
                         candidate(MobCategory.MONSTER.name(), false, false, false),
                         candidate(MobCategory.MONSTER.name(), false, false, false),
                         candidate(MobCategory.MONSTER.name(), false, false, false)),
-                        KNOWN_IDS, id -> true, true);
+                        KNOWN_IDS, id -> true);
 
         assertEquals(List.of(
                 new BequestEffect.Conversion(0, "bane"),
@@ -117,7 +108,7 @@ class BequestEffectTest {
     void tieredAllyIsSkipped() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), true, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), true, false, false)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -126,7 +117,7 @@ class BequestEffectTest {
     void splitCopyIsSkipped() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, true, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, true, false)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -135,7 +126,7 @@ class BequestEffectTest {
     void nonMonsterIsSkipped() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.CREATURE.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.CREATURE.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -143,7 +134,7 @@ class BequestEffectTest {
     @Test
     void blacklistedCandidateIsSkipped() {
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, true)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, true)), KNOWN_IDS, id -> true);
 
         assertTrue(conversions.isEmpty());
     }
@@ -151,7 +142,7 @@ class BequestEffectTest {
     @Test
     void nonBlacklistedCandidateIsEligible() {
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }
@@ -163,7 +154,7 @@ class BequestEffectTest {
                 BequestEffect.planConversions(List.of("bane"), List.of(
                         candidate(MobCategory.MONSTER.name(), false, false, false),
                         candidate(MobCategory.MONSTER.name(), false, false, false)),
-                        KNOWN_IDS, id -> true, true);
+                        KNOWN_IDS, id -> true);
 
         assertEquals(List.of(
                 new BequestEffect.Conversion(0, "bane")), conversions);
@@ -175,7 +166,7 @@ class BequestEffectTest {
                 BequestEffect.planConversions(List.of("bane", "chill"), List.of(
                         candidate(MobCategory.MONSTER.name(), false, false, false),
                         candidate(MobCategory.MONSTER.name(), false, false, false)),
-                        KNOWN_IDS, id -> !id.equals("bane"), true);
+                        KNOWN_IDS, id -> !id.equals("bane"));
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "chill")), conversions);
     }
@@ -183,7 +174,7 @@ class BequestEffectTest {
     @Test
     void onlyUngrantableAbilitiesConvertNothing() {
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bane", "chill"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> false, true);
+                BequestEffect.planConversions(List.of("bane", "chill"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> false);
 
         assertTrue(conversions.isEmpty());
     }
@@ -192,7 +183,7 @@ class BequestEffectTest {
     void duplicateDeadIdsCollapseToFirstTransferable() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest", "bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true, true);
+                BequestEffect.planConversions(List.of("bequest", "bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }

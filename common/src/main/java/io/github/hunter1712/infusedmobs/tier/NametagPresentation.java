@@ -94,6 +94,20 @@ public final class NametagPresentation {
     }
 
     /**
+     * Drops the generated-tag record for a mob whose roll ended for good
+     * (death/despawn clear both stores). Chunk-unload removal keeps the
+     * record so a restored mob's tag is still recognised as ours.
+     */
+    static void forget(UUID id) {
+        LAST_GENERATED.remove(id);
+    }
+
+    /** Clears every generated-tag record. Test-only — live code forgets per mob. */
+    static void clearForTests() {
+        LAST_GENERATED.clear();
+    }
+
+    /**
      * Applies or removes nametags for all tracked mobs based on the current
      * visibility setting. Called when the toggle changes via command.
      * <p>

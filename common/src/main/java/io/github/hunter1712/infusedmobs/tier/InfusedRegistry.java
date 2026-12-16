@@ -56,11 +56,6 @@ final class InfusedRegistry {
         return tracked.remove(uuid) != null;
     }
 
-    /** Returns true if this UUID is tracked as a Rupture split copy (Cinder stats, no Tier). */
-    public boolean isSplitCopy(UUID id) {
-        return get(id) instanceof Rolled.Split;
-    }
-
     /**
      * Returns the UUIDs of tracked mobs that have at least one TICK ability.
      * <p>

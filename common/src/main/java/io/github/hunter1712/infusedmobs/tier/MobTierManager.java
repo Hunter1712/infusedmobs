@@ -191,6 +191,16 @@ public final class MobTierManager {
         return live != null ? live : persisted;
     }
 
+    /**
+     * The effective roll for a mob — live state wins, persisted fills in —
+     * or null when untracked. Callers answering "what is this mob?" ask
+     * once here and discriminate on the result, instead of composing the
+     * per-kind queries.
+     */
+    public static Rolled rollOf(Mob mob) {
+        return effectiveRoll(mob);
+    }
+
     /** Effective roll for a mob, consulting persisted state when not live-tracked. */
     private static Rolled effectiveRoll(Mob mob) {
         Rolled live = SHARED.get(mob.getUUID());
@@ -381,7 +391,11 @@ public final class MobTierManager {
         RemovalPlan plan = removalPlan(reason);
         if (!plan.clearLive()) return;
         live.remove(uuid);
-        if (plan.clearPersisted()) clearPersisted.accept(uuid);
+        if (plan.clearPersisted()) {
+            clearPersisted.accept(uuid);
+            // Terminal removal: the nametag record dies with the roll.
+            NametagPresentation.forget(uuid);
+        }
     }
 
     /** Applies the removal policy for a mob leaving a level. */
@@ -413,7 +427,7 @@ public final class MobTierManager {
      * mob that loaded while gated off still reads as already tiered.
      */
     public static MobTier getTier(Mob mob) {
-        return effectiveRoll(mob) instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+        return rollOf(mob) instanceof Rolled.Tiered tiered ? tiered.tier() : null;
     }
 
     /**
@@ -421,7 +435,7 @@ public final class MobTierManager {
      * Tier), live-tracked or only persisted.
      */
     public static boolean isSplitCopy(Mob mob) {
-        return effectiveRoll(mob) instanceof Rolled.Split;
+        return rollOf(mob) instanceof Rolled.Split;
     }
 
     /** Returns true if this mob has an ability with the given id. */
@@ -492,6 +506,7 @@ public final class MobTierManager {
     /** Clears all tracking. Test-only — live code untracks per mob. */
     public static void clearForTests() {
         clearLiveState();
+        NametagPresentation.clearForTests();
     }
 
     /** Tracked snapshot handed to the nametag presentation seam. */

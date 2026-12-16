@@ -32,6 +32,11 @@ public final class MobTickTrigger {
 
     private MobTickTrigger() {}
 
+    /** Resets the per-second schedule counter. Test-only — live code advances it in {@link #register}. */
+    public static void resetForTests() {
+        tickCounter = 0;
+    }
+
     public static void register() {
         Platform.hooks().registerTickTrigger(server -> {
             tickCounter = advance(tickCounter);

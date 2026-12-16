@@ -132,11 +132,11 @@ class InfusedRegistryTest {
         registry.put(splitId, new Rolled.Split(List.of()));
         registry.put(tieredId, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
 
-        assertTrue(registry.isSplitCopy(splitId),
+        assertTrue(registry.get(splitId) instanceof Rolled.Split,
                 "split copy must report as split copy for Cinder XP treatment");
-        assertFalse(registry.isSplitCopy(tieredId),
+        assertFalse(registry.get(tieredId) instanceof Rolled.Split,
                 "tiered roll must never report as split copy");
-        assertFalse(registry.isSplitCopy(missingId),
+        assertFalse(registry.get(missingId) instanceof Rolled.Split,
                 "untracked mob must never report as split copy");
     }
 }

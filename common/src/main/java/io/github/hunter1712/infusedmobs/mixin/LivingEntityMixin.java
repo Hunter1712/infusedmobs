@@ -4,6 +4,7 @@ import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.tier.InfusionStats;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+import io.github.hunter1712.infusedmobs.tier.Rolled;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -25,8 +26,9 @@ public class LivingEntityMixin {
     @Inject(method = "getExperienceReward", at = @At("RETURN"), cancellable = true)
     private void onGetExperienceReward(CallbackInfoReturnable<Integer> cir) {
         if ((Object) this instanceof Mob mob) {
-            MobTier tier = MobTierManager.getTier(mob);
-            boolean splitCopy = tier == null && MobTierManager.isSplitCopy(mob);
+            Rolled roll = MobTierManager.rollOf(mob);
+            MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+            boolean splitCopy = roll instanceof Rolled.Split;
             if (tier == null && !splitCopy) return;
             // Split-copy Cinder treatment lives in InfusionStats with the
             // assignment path, so pack-maker tier edits apply to XP too.

@@ -3,9 +3,9 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
-import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+import io.github.hunter1712.infusedmobs.tier.Rolled;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -27,7 +27,7 @@ import java.util.function.Predicate;
  * (Cinder's cap) and is persisted so it keeps its tier across reloads.
  * <p>
  * The pure conversion plan behind {@link #apply} is
- * {@link #planConversions(List, List, Set, ModConfig.Instance, boolean)}: plain
+ * {@link #planConversions(List, List, Set, Predicate)}: plain
  * data, no Minecraft bootstrap, unit-tested directly.
  */
 public final class BequestEffect {
@@ -45,14 +45,13 @@ public final class BequestEffect {
 
     /**
      * Converts nearby vanilla mobs into Cinder-tiered mobs. Does nothing
-     * off-server, when infusion is inactive in the dimension, or when the dead
-     * mob has no transferable ability.
+     * off-server or when the dead mob has no transferable ability. The
+     * Gamerule Gate is owned by the death dispatch, not here.
      *
      * @param mob the dying mob
      */
     public static void apply(Mob mob) {
         if (!(mob.level() instanceof ServerLevel level)) return;
-        if (InfusionGate.status(level) != InfusionGate.Status.ACTIVE) return;
 
         List<String> deadIds = MobTierManager.abilityIdsOf(mob);
 
@@ -67,17 +66,18 @@ public final class BequestEffect {
         ModConfig.Instance config = ModConfig.get();
         List<MobCandidate> candidates = new ArrayList<>();
         for (Mob ally : allies) {
+            Rolled roll = MobTierManager.rollOf(ally);
             candidates.add(new MobCandidate(
                     ally.getType().getCategory().name(),
-                    MobTierManager.getTier(ally) != null,
-                    MobTierManager.isSplitCopy(ally),
+                    roll instanceof Rolled.Tiered,
+                    roll instanceof Rolled.Split,
                     config.isMobBlacklisted(Platform.hooks().entityKey(ally.getType()))
             ));
         }
 
         Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
         for (Conversion conversion : planConversions(
-                deadIds, candidates, knownIds, AbilityRegistry.grantable(config), true)) {
+                deadIds, candidates, knownIds, AbilityRegistry.grantable(config))) {
             Mob ally = allies.get(conversion.allyIndex());
             var ability = AbilityRegistry.getById(conversion.abilityId());
             if (ability == null) continue;
@@ -98,14 +98,10 @@ public final class BequestEffect {
      * @param allies     nearby mobs, pre-sorted nearest first
      * @param knownIds   ids currently registered in the Ability pool
      * @param grantable  the shared Ability grant rule (carries the config decision)
-     * @param gateActive whether infusion is active in this dimension
      * @return one conversion per ally that receives an ability, in ally order
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,
-                                            Set<String> knownIds, Predicate<String> grantable,
-                                            boolean gateActive) {
-        if (!gateActive) return List.of();
-
+                                            Set<String> knownIds, Predicate<String> grantable) {
         List<String> transferable = deadIds.stream()
                 .filter(id -> !id.equals(AbilityRegistry.BEQUEST_ID))
                 .filter(knownIds::contains)
