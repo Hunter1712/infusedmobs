@@ -16,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Spawns 2 copies of the dying mob's entity type at 60% max health.
@@ -55,22 +57,53 @@ public final class SplitEffect {
         Vec3 origin = mob.position();
         boolean requireFooting = mob.onGround();
         Set<Vec3> taken = new HashSet<>();
-        for (int i = 0; i < COPY_COUNT; i++) {
-            Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
-            if (raw instanceof Mob copy) {
-                Vec3 spot = SafePlacement.findNearby(level, copy, origin, requireFooting, taken)
-                        .orElse(origin);
-                copy.setPos(spot);
-                // Finalise before the copy enters the world: Warden (and
-                // other brain-driven mobs) seed spawn-time state here.
-                Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT);
-                taken.add(spot);
+        spawnCopies(COPY_COUNT,
+                () -> {
+                    Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
+                    return raw instanceof Mob copy ? copy : null;
+                },
+                copy -> {
+                    Vec3 spot = SafePlacement.findNearby(level, copy, origin, requireFooting, taken)
+                            .orElse(origin);
+                    copy.setPos(spot);
+                    // Finalise before the copy enters the world: Warden (and
+                    // other brain-driven mobs) seed spawn-time state here.
+                    Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT);
+                    taken.add(spot);
+                },
                 // Registers the copy (split-copy entry) BEFORE it enters the
                 // world, so the spawn handler won't roll a tier for it.
-                assigner.accept(copy);
-                level.addFreshEntity(copy);
+                assigner,
+                copy -> level.addFreshEntity(copy),
+                // A copy that never entered the world must not stay tracked.
+                MobTierManager::removeMob);
+    }
+
+    /**
+     * Spawn loop behind {@link #apply(LivingEntity, Consumer)}: each copy is
+     * placed, then assigned, then added to the world — in that order — and a
+     * failed add routes the copy to {@code onAddFailure} instead of leaking
+     * its tracking. Generic over the copy holder so unit tests pin the
+     * ordering with fakes.
+     *
+     * @return the number of copies actually added
+     */
+    static <M> int spawnCopies(int count, Supplier<? extends M> spawner,
+                               Consumer<? super M> placer, Consumer<? super M> assigner,
+                               Predicate<? super M> adder, Consumer<? super M> onAddFailure) {
+        int spawned = 0;
+        for (int i = 0; i < count; i++) {
+            M copy = spawner.get();
+            if (copy == null) continue;
+            placer.accept(copy);
+            assigner.accept(copy);
+            if (adder.test(copy)) {
+                spawned++;
+            } else {
+                onAddFailure.accept(copy);
             }
         }
+        return spawned;
     }
 
     /**

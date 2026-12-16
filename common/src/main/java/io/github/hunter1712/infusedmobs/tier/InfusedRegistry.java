@@ -3,11 +3,11 @@ package io.github.hunter1712.infusedmobs.tier;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * UUID-keyed roll registry: live per-mob state behind the single
@@ -21,9 +21,16 @@ final class InfusedRegistry {
 
     private final Map<UUID, Rolled> tracked = new HashMap<>();
 
+    /**
+     * Tick-capable subset of {@link #tracked}, maintained on every put/remove
+     * so the per-second tick pass never rescans and re-resolves every roll.
+     */
+    private final Set<UUID> tickIds = new HashSet<>();
+
     /** Clears all tracking. */
     public void clear() {
         tracked.clear();
+        tickIds.clear();
     }
 
     /** Stored roll for this UUID, or null if never rolled. */
@@ -36,10 +43,16 @@ final class InfusedRegistry {
         Objects.requireNonNull(uuid, "uuid");
         Objects.requireNonNull(rolled, "rolled");
         tracked.put(uuid, rolled);
+        if (AbilityRegistry.hasTickAbilities(rolled.abilityIds())) {
+            tickIds.add(uuid);
+        } else {
+            tickIds.remove(uuid);
+        }
     }
 
     /** Removes tracking for this UUID. Returns true if anything was stored. */
     public boolean remove(UUID uuid) {
+        tickIds.remove(uuid);
         return tracked.remove(uuid) != null;
     }
 
@@ -51,15 +64,12 @@ final class InfusedRegistry {
     /**
      * Returns the UUIDs of tracked mobs that have at least one TICK ability.
      * <p>
-     * Returns a snapshot so concurrent removal during iteration (mob death
-     * mid-scan) cannot throw a {@code ConcurrentModificationException}.
-     * Tick knowledge lives behind the Ability seam — this module only asks.
+     * Returns a snapshot copy of the maintained tick set so concurrent
+     * removal during iteration (mob death mid-scan) cannot throw a
+     * {@code ConcurrentModificationException}.
      */
     public Set<UUID> tickMobUUIDs() {
-        return tracked.entrySet().stream()
-                .filter(e -> AbilityRegistry.hasTickAbilities(e.getValue().abilityIds()))
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toSet());
+        return new HashSet<>(tickIds);
     }
 
     /** Defensive copy of every tracked roll, for iteration. */

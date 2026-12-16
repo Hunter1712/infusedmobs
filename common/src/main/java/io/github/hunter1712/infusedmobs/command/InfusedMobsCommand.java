@@ -524,6 +524,7 @@ public final class InfusedMobsCommand {
                         ModConfig.get().forTier(tier).abilityCount(), ModConfig.get());
         MobTierManager.assignSpecificTier(mob, tier, finalAbilities);
         if (!level.addFreshEntity(mob)) {
+            MobTierManager.removeMob(mob);
             source.sendFailure(Component.literal("§cFailed to spawn entity."));
             return 0;
         }

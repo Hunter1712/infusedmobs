@@ -48,16 +48,27 @@ public final class NametagPresentation {
         return currentName != null && currentName.equals(generatedText);
     }
 
+    /**
+     * True when showing the mod tag may replace the current name: there is
+     * no name, or the current name is the mod-generated tag itself. A
+     * player-given name is never overwritten.
+     */
+    static boolean shouldOverwrite(String currentName, String generatedText) {
+        return currentName == null || shouldClear(currentName, generatedText);
+    }
+
     /** Writes (or clears) a mob's custom nametag per the visibility flag. */
     static void setNametag(Mob mob, String text, boolean show) {
+        Component current = mob.getCustomName();
+        String currentName = current == null ? null : current.getString();
         if (!show) {
-            Component current = mob.getCustomName();
-            if (shouldClear(current == null ? null : current.getString(), text)) {
+            if (shouldClear(currentName, text)) {
                 mob.setCustomName(null);
                 mob.setCustomNameVisible(false);
             }
             return;
         }
+        if (!shouldOverwrite(currentName, text)) return;
         mob.setCustomName(Component.literal(text));
         mob.setCustomNameVisible(true);
     }

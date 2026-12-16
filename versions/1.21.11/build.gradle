@@ -1,6 +1,5 @@
 plugins {
     id 'net.fabricmc.fabric-loom-remap'
-    id 'maven-publish'
 }
 
 version = "${project.mod_version}+${project.name}"
@@ -88,14 +87,4 @@ sourcesJar {
 
 remapSourcesJar {
     archiveBaseName.set("infusedmobs")
-}
-
-publishing {
-    publications {
-        create("mavenJava", MavenPublication) {
-            from components.java
-        }
-    }
-    repositories {
-    }
 }

@@ -95,6 +95,25 @@ class InfusedRegistryTest {
     }
 
     @Test
+    void tickScanTracksOverwritesAndRemoval() {
+        TestAbilities.register("bane", TriggerType.HURT);
+        TestAbilities.register("wraith", TriggerType.TICK);
+        var registry = new InfusedRegistry();
+        var id = UUID.randomUUID();
+        registry.put(id, new Rolled.Tiered(MobTier.SHADE, List.of("wraith")));
+        assertEquals(Set.of(id), registry.tickMobUUIDs());
+
+        registry.put(id, new Rolled.Tiered(MobTier.SHADE, List.of("bane")));
+        assertTrue(registry.tickMobUUIDs().isEmpty(),
+                "overwriting with a non-tick roll must drop tick capability");
+
+        registry.put(id, new Rolled.Tiered(MobTier.SHADE, List.of("wraith")));
+        registry.remove(id);
+        assertTrue(registry.tickMobUUIDs().isEmpty(),
+                "removal must drop tick capability");
+    }
+
+    @Test
     void clearEmptiesRegistry() {
         var registry = new InfusedRegistry();
         registry.put(UUID.randomUUID(), new Rolled.Split(List.of()));

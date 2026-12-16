@@ -224,7 +224,7 @@ class MobTierManagerTest {
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenBlacklisted() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE);
+                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE, true);
 
         assertTrue(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -233,7 +233,7 @@ class MobTierManagerTest {
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenGatedOff() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, false, InfusionGate.Status.RULE_DISABLED);
+                LIVE, PERSISTED_NONE, false, InfusionGate.Status.RULE_DISABLED, true);
 
         assertTrue(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -242,7 +242,7 @@ class MobTierManagerTest {
     @Test
     void matchingLiveAndPersistedRollsAreNotCarried() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, LIVE, false, InfusionGate.Status.ACTIVE);
+                LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -251,7 +251,7 @@ class MobTierManagerTest {
     @Test
     void blacklistedFreshMobSkipsWithoutCarrying() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, null, true, InfusionGate.Status.ACTIVE);
+                null, null, true, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -260,7 +260,7 @@ class MobTierManagerTest {
     @Test
     void disabledRuleSkipsBeforeAnyRestore() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, LIVE, false, InfusionGate.Status.RULE_DISABLED);
+                null, LIVE, false, InfusionGate.Status.RULE_DISABLED, true);
 
         assertFalse(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -269,7 +269,7 @@ class MobTierManagerTest {
     @Test
     void activeLevelRestoresPersistedRollWithoutApplyingStats() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, LIVE, false, InfusionGate.Status.ACTIVE);
+                null, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
@@ -278,9 +278,81 @@ class MobTierManagerTest {
     @Test
     void activeLevelWithNoStateRolls() {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, null, false, InfusionGate.Status.ACTIVE);
+                null, null, false, InfusionGate.Status.ACTIVE, true);
 
         assertEquals(MobTierManager.TrackAction.ROLL, decision.action());
+    }
+
+    @Test
+    void liveRollEnteringGatedLevelIsDroppedFromLiveState() {
+        MobTierManager.RollDecision gated = MobTierManager.decideRoll(
+                LIVE, PERSISTED_NONE, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
+        MobTierManager.RollDecision blacklisted = MobTierManager.decideRoll(
+                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE, true);
+
+        assertTrue(gated.dropLive(), "carried mob must stop firing in a gated level");
+        assertTrue(blacklisted.dropLive(), "carried mob must stop firing when its type is blacklisted");
+    }
+
+    @Test
+    void liveRollInActiveLevelStaysLive() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
+
+        assertFalse(decision.dropLive());
+    }
+
+    @Test
+    void passiveMobWithSavedRollStillRestores() {
+        MobTierManager.RollDecision tiered = MobTierManager.decideRoll(
+                null, LIVE, false, InfusionGate.Status.ACTIVE, false);
+        MobTierManager.RollDecision split = MobTierManager.decideRoll(
+                null, new Rolled.Split(List.of("bane")), false, InfusionGate.Status.ACTIVE, false);
+
+        assertEquals(MobTierManager.TrackAction.RESTORE, tiered.action(),
+                "summoned passive mob must restore its saved roll on reload");
+        assertEquals(MobTierManager.TrackAction.RESTORE, split.action());
+    }
+
+    @Test
+    void passiveMobNeverRollsFresh() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, null, false, InfusionGate.Status.ACTIVE, false);
+
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void passiveMobWithLiveRollStaysTracked() {
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                LIVE, LIVE, false, InfusionGate.Status.ACTIVE, false);
+
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertFalse(decision.dropLive());
+    }
+
+    // ========================================
+    // effectiveRoll — live wins, persisted fills in behind it
+    // ========================================
+
+    @Test
+    void effectiveRollPrefersLiveState() {
+        Rolled live = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+
+        assertEquals(live, MobTierManager.effectiveRoll(live, LIVE));
+    }
+
+    @Test
+    void effectiveRollFallsBackToPersistedWhenLiveIsMissing() {
+        Rolled split = new Rolled.Split(List.of("ward"));
+
+        assertEquals(split, MobTierManager.effectiveRoll(null, split));
+        assertEquals(LIVE, MobTierManager.effectiveRoll(null, LIVE));
+    }
+
+    @Test
+    void effectiveRollIsNullWhenNeitherStoreKnowsTheMob() {
+        assertNull(MobTierManager.effectiveRoll(null, null));
     }
 
     @Test

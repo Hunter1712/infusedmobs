@@ -60,6 +60,26 @@ public final class InstanceBuilder {
         return this;
     }
 
+    public InstanceBuilder hurtDuration(int duration) {
+        hurtEffectDuration = duration;
+        return this;
+    }
+
+    public InstanceBuilder tickDuration(int duration) {
+        tickEffectDuration = duration;
+        return this;
+    }
+
+    public InstanceBuilder infernoSeconds(int seconds) {
+        infernoFireSeconds = seconds;
+        return this;
+    }
+
+    public InstanceBuilder acidDamage(int damage) {
+        acidArmorDamage = damage;
+        return this;
+    }
+
     public InstanceBuilder hurtAmplifier(int amplifier) {
         hurtEffectAmplifier = amplifier;
         return this;

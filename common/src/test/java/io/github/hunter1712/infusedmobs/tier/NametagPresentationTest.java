@@ -41,6 +41,16 @@ class NametagPresentationTest {
     }
 
     @Test
+    void overwritesOnlyMissingOrModGeneratedName() {
+        String generated = "§aBane §fZombie";
+
+        assertTrue(NametagPresentation.shouldOverwrite(generated, generated));
+        assertTrue(NametagPresentation.shouldOverwrite(null, generated));
+        assertFalse(NametagPresentation.shouldOverwrite("Fluffy", generated),
+                "a player-given name must survive turning nametags on");
+    }
+
+    @Test
     void clearsOnlyTheModGeneratedTag() {
         String generated = "§aBane §fZombie";
 

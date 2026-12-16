@@ -71,6 +71,22 @@ class ModConfigIoTest {
     }
 
     @Test
+    void malformedConfigKeepsEarlierBackup(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        byte[] first = "{\"cinder\": ".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] second = "{\"shade\": ".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(config, first);
+        assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
+
+        Files.write(config, second);
+        assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
+
+        assertArrayEquals(first, Files.readAllBytes(config.resolveSibling("infusedmobs.json.bak")),
+                "the first backup must survive a second repair");
+        assertArrayEquals(second, Files.readAllBytes(config.resolveSibling("infusedmobs.json.bak.1")));
+    }
+
+    @Test
     void validConfigLoadsOkAndCanBeSaved(@TempDir Path dir) throws IOException {
         Path config = dir.resolve("infusedmobs.json");
         String json = ModConfig.toJson(ModConfig.Instance.defaults());

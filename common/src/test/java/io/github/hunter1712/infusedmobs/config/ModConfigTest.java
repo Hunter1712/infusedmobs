@@ -333,6 +333,29 @@ class ModConfigTest {
     }
 
     @Test
+    void backfillFromDefaultsRestoresMissingScalarFields() {
+        // A field absent from the JSON parses as 0; 0 is never a valid
+        // duration/damage/power, so backfill replaces it with the default
+        // instead of letting clamping turn it into the minimum bound.
+        var missing = InstanceBuilder.valid()
+                .hurtDuration(0).tickDuration(0).infernoSeconds(0).acidDamage(0).explosion(0.0f)
+                .version(1).build();
+        var currentMissing = InstanceBuilder.valid()
+                .hurtDuration(0).tickDuration(0).infernoSeconds(0).acidDamage(0).explosion(0.0f)
+                .version(6).build();
+
+        for (var candidate : List.of(missing, currentMissing)) {
+            var backfilled = candidate.backfillFromDefaults();
+            var defaults = ModConfig.Instance.defaults();
+            assertEquals(defaults.hurtEffectDuration(), backfilled.hurtEffectDuration());
+            assertEquals(defaults.tickEffectDuration(), backfilled.tickEffectDuration());
+            assertEquals(defaults.infernoFireSeconds(), backfilled.infernoFireSeconds());
+            assertEquals(defaults.acidArmorDamage(), backfilled.acidArmorDamage());
+            assertEquals(defaults.combustExplosionPower(), backfilled.combustExplosionPower());
+        }
+    }
+
+    @Test
     void backfillFromDefaultsFillsNullBlacklistOnCurrentVersion() {
         // Edge case: configVersion is current but worldBlacklist is null
         // (e.g. hand-edited JSON missing the field). Should be filled to empty.

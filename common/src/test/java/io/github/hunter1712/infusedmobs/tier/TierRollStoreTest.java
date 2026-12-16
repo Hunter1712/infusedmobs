@@ -115,13 +115,36 @@ class TierRollStoreTest {
     }
 
     @Test
-    void capEvictsWhenAllRollsAreReal() {
+    void capKeepsRealRollsBeyondCap() {
+        // Real rolls are never evicted: an evicted tiered mob would re-roll
+        // on reload and stack its health multiplier. The cap is soft.
         var store = new TierRollStore(2);
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        var third = UUID.randomUUID();
+        store.put(first, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
+        store.put(second, new Rolled.Tiered(MobTier.SHADE, List.of("hex")));
+
+        store.put(third, new Rolled.Tiered(MobTier.DOOM, List.of("ward")));
+
+        assertEquals(3, store.snapshot().size());
+        assertEquals(new Rolled.Tiered(MobTier.CINDER, List.of("bane")), store.get(first));
+        assertEquals(new Rolled.Tiered(MobTier.SHADE, List.of("hex")), store.get(second));
+        assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("ward")), store.get(third));
+    }
+
+    @Test
+    void overwrittenNothingNoLongerPrunesAsNothing() {
+        var store = new TierRollStore(2);
+        var upgraded = UUID.randomUUID();
+        store.put(upgraded, new Rolled.Nothing());
         store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
-        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.SHADE, List.of("hex")));
+        // Bequest-style overwrite: the entry stops counting as an empty roll.
+        store.put(upgraded, new Rolled.Tiered(MobTier.CINDER, List.of("hex")));
 
-        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.DOOM, List.of("ward")));
+        store.put(UUID.randomUUID(), new Rolled.Split(List.of("ward")));
 
-        assertEquals(2, store.snapshot().size());
+        assertEquals(new Rolled.Tiered(MobTier.CINDER, List.of("hex")), store.get(upgraded));
+        assertEquals(3, store.snapshot().size());
     }
 }

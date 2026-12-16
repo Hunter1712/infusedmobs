@@ -138,7 +138,9 @@ public final class ModConfig {
                 String json = Files.readString(configPath);
                 Instance parsed = parseOrNull(json);
                 if (parsed != null) {
-                    Instance fixed = parsed.clamped(abilityPoolSize, knownAbilityIds).backfillFromDefaults();
+                    // Backfill before clamping so missing fields (parsed as
+                    // 0) take their defaults instead of the clamp bound.
+                    Instance fixed = parsed.backfillFromDefaults().clamped(abilityPoolSize, knownAbilityIds);
                     instance = fixed;
                     readOnly = false;
                     if (!fixed.equals(parsed) && !save(configPath)) {
@@ -148,8 +150,12 @@ public final class ModConfig {
                 }
                 // Malformed JSON: keep the original file for the user to inspect,
                 // mark it as a backup, and fall back to in-memory defaults.
+                // Never clobber an earlier backup: ".bak", then ".bak.1", ...
                 Path backup = configPath.resolveSibling(configPath.getFileName() + ".bak");
-                Files.move(configPath, backup, StandardCopyOption.REPLACE_EXISTING);
+                for (int i = 1; Files.exists(backup); i++) {
+                    backup = configPath.resolveSibling(configPath.getFileName() + ".bak." + i);
+                }
+                Files.move(configPath, backup);
                 readOnly = false;
                 LOGGER.error("Config file {} is malformed — moved to {} and replaced with defaults.", configPath, backup);
                 repaired = true;
@@ -233,18 +239,36 @@ public final class ModConfig {
                     configPath);
             return false;
         }
+        Path temp = null;
         try {
             Files.createDirectories(configPath.getParent());
             String json = GSON.toJson(instance);
-            Path temp = Files.createTempFile(configPath.getParent(), configPath.getFileName().toString(), ".tmp");
+            temp = Files.createTempFile(configPath.getParent(), configPath.getFileName().toString(), ".tmp");
             Files.writeString(temp, json);
-            Files.move(temp, configPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            try {
+                Files.move(temp, configPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                // Filesystem cannot move atomically; a plain replace still
+                // keeps the write from depending on atomic-move support.
+                Files.move(temp, configPath, StandardCopyOption.REPLACE_EXISTING);
+            }
             return true;
         } catch (IOException e) {
             // Non-critical — in-memory config is still correct, but log at
             // error so silent disk failures cannot be missed.
             LOGGER.error("Could not write config file {} — in-memory values remain active.", configPath, e);
             return false;
+        } finally {
+            // A failed write must not leave orphan temp files behind. After
+            // a successful move the temp path no longer exists, so this is
+            // a no-op then.
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException cleanupFailure) {
+                    LOGGER.warn("Could not delete temp config file {}", temp, cleanupFailure);
+                }
+            }
         }
     }
 
@@ -672,9 +696,10 @@ public final class ModConfig {
                 filled = filled.disabledAbilities == null
                         ? filled.withDisabledAbilities(List.of())
                         : filled;
-                return filled.worldChanceMultipliers == null
+                filled = filled.worldChanceMultipliers == null
                         ? filled.withChanceMultipliers(Map.of())
                         : filled;
+                return filled.withScalarDefaults(defaults());
             }
             // Older config — fill in the new fields with defaults.
             List<String> backfilledWorlds = (worldBlacklist == null) ? List.of() : normaliseEntries(worldBlacklist);
@@ -693,6 +718,33 @@ public final class ModConfig {
                     backfilledAbilities,
                     backfilledMultipliers,
                     CURRENT_CONFIG_VERSION
+            ).withScalarDefaults(defaults());
+        }
+
+        /**
+         * Replaces zero-valued duration/damage/power scalars with the
+         * defaults. A field missing from the JSON parses as 0, and 0 is
+         * never a valid value for these fields, so 0 reliably means
+         * "missing" — unlike the clamp bounds it would otherwise become.
+         * Amplifiers are untouched: 0 is their valid default.
+         */
+        private Instance withScalarDefaults(Instance defaults) {
+            if (hurtEffectDuration != 0 && tickEffectDuration != 0
+                    && infernoFireSeconds != 0 && acidArmorDamage != 0
+                    && combustExplosionPower != 0.0f) {
+                return this;
+            }
+            return new Instance(
+                    cinder, shade, doom, voidTier,
+                    hurtEffectDuration != 0 ? hurtEffectDuration : defaults.hurtEffectDuration(),
+                    hurtEffectAmplifier,
+                    tickEffectDuration != 0 ? tickEffectDuration : defaults.tickEffectDuration(),
+                    tickEffectAmplifier,
+                    infernoFireSeconds != 0 ? infernoFireSeconds : defaults.infernoFireSeconds(),
+                    acidArmorDamage != 0 ? acidArmorDamage : defaults.acidArmorDamage(),
+                    combustExplosionPower != 0.0f ? combustExplosionPower : defaults.combustExplosionPower(),
+                    showNametags,
+                    worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion
             );
         }
 

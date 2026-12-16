@@ -2,6 +2,7 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -28,6 +29,9 @@ public final class CombustEffect {
      */
     public static void apply(Mob mob) {
         if (!(mob.level() instanceof ServerLevel level)) return;
+        // Same gate as SplitEffect and BequestEffect: no death effects at
+        // all in a blacklisted dimension or with the gamerule off.
+        if (InfusionGate.status(level) != InfusionGate.Status.ACTIVE) return;
         double radius = ModConfig.get().combustExplosionPower() * 2.0;
         var entities = level.getEntities(mob, mob.getBoundingBox().inflate(radius));
         var dmgSource = level.damageSources().explosion(null, null);

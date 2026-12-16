@@ -67,19 +67,27 @@ public final class MobTierManager {
      */
     public static void assignTier(Mob mob) {
         if (!(mob.level() instanceof ServerLevel serverLevel)) return;
-        if (mob.getType().getCategory() != MobCategory.MONSTER) return;
 
         UUID uuid = mob.getUUID();
         Rolled live = SHARED.get(uuid);
         Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
+        // The MONSTER category gates fresh rolls only: a summoned passive mob
+        // carries a saved roll, and restoring it must not depend on category.
         RollDecision decision = decideRoll(live, persisted,
-                isMobBlacklisted(mob), InfusionGate.status(serverLevel));
+                isMobBlacklisted(mob), InfusionGate.status(serverLevel),
+                mob.getType().getCategory() == MobCategory.MONSTER);
 
         // Dimension change: the live roll is authoritative, so carry it into
         // the destination level even when infusion is gated there. This also
         // replaces a stale roll from an earlier visit.
         if (decision.carryLive()) {
             Platform.hooks().storeRoll(serverLevel, uuid, live);
+        }
+        // Gated/blacklisted entry: drop the live entry (the carried roll
+        // above stays persisted) so triggers stop firing here — the same
+        // state a chunk reload into this level would produce.
+        if (decision.dropLive()) {
+            SHARED.remove(uuid);
         }
 
         TrackAction action = decision.action();
@@ -146,21 +154,50 @@ public final class MobTierManager {
         return TrackAction.RESTORE;
     }
 
-    /** Carry flag plus registration decision behind {@link #assignTier}. */
-    record RollDecision(boolean carryLive, TrackAction action) {}
+    /**
+     * Carry flag, live-drop flag, and registration decision behind
+     * {@link #assignTier}.
+     */
+    record RollDecision(boolean carryLive, boolean dropLive, TrackAction action) {}
 
     /**
      * Pure carry + gate ordering behind {@link #assignTier}. The live roll is
      * carried across a dimension change before the blacklist and gate decide
      * whether to register — so a gated destination still keeps its roll.
+     * Entry into a gated or blacklisted level also drops the live entry, so
+     * a carried-in mob stops firing there exactly as if it had chunk-loaded.
+     * The category flag gates fresh rolls only; restoring a saved roll (the
+     * summon-command case for passive mobs) is always allowed.
      */
     static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
-                                   InfusionGate.Status gate) {
+                                   InfusionGate.Status gate, boolean monsterCategory) {
         boolean carryLive = live != null && !live.equals(persisted);
         if (blacklisted || gate != InfusionGate.Status.ACTIVE) {
-            return new RollDecision(carryLive, TrackAction.SKIP);
+            return new RollDecision(carryLive, live != null, TrackAction.SKIP);
         }
-        return new RollDecision(carryLive, trackAction(live != null, persisted));
+        TrackAction action = trackAction(live != null, persisted);
+        if (!monsterCategory && action == TrackAction.ROLL) {
+            action = TrackAction.SKIP;
+        }
+        return new RollDecision(carryLive, false, action);
+    }
+
+    /**
+     * The roll a query should see: live state wins, the persisted roll fills
+     * in when the mob is not live-tracked (e.g. it loaded while gated off).
+     * Pure core behind {@link #getTier} and {@link #isSplitCopy}.
+     */
+    static Rolled effectiveRoll(Rolled live, Rolled persisted) {
+        return live != null ? live : persisted;
+    }
+
+    /** Effective roll for a mob, consulting persisted state when not live-tracked. */
+    private static Rolled effectiveRoll(Mob mob) {
+        Rolled live = SHARED.get(mob.getUUID());
+        if (live != null) return live;
+        return mob.level() instanceof ServerLevel level
+                ? Platform.hooks().loadRoll(level, mob.getUUID())
+                : null;
     }
 
     /**
@@ -370,14 +407,21 @@ public final class MobTierManager {
     // Queries
     // ========================================
 
-    /** Returns the tier assigned to this mob, or null (split copy / untracked). */
+    /**
+     * Returns the tier assigned to this mob, or null (split copy / untracked).
+     * Falls back to the persisted roll when the mob is not live-tracked, so a
+     * mob that loaded while gated off still reads as already tiered.
+     */
     public static MobTier getTier(Mob mob) {
-        return SHARED.get(mob.getUUID()) instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+        return effectiveRoll(mob) instanceof Rolled.Tiered tiered ? tiered.tier() : null;
     }
 
-    /** Returns true if this mob is tracked as a Rupture split copy (Cinder stats, no Tier). */
+    /**
+     * Returns true if this mob is a Rupture split copy (Cinder stats, no
+     * Tier), live-tracked or only persisted.
+     */
     public static boolean isSplitCopy(Mob mob) {
-        return SHARED.isSplitCopy(mob.getUUID());
+        return effectiveRoll(mob) instanceof Rolled.Split;
     }
 
     /** Returns true if this mob has an ability with the given id. */
