@@ -44,10 +44,21 @@ class NametagPresentationTest {
     void overwritesOnlyMissingOrModGeneratedName() {
         String generated = "§aBane §fZombie";
 
-        assertTrue(NametagPresentation.shouldOverwrite(generated, generated));
-        assertTrue(NametagPresentation.shouldOverwrite(null, generated));
-        assertFalse(NametagPresentation.shouldOverwrite("Fluffy", generated),
+        assertTrue(NametagPresentation.shouldOverwrite(generated, generated, null));
+        assertTrue(NametagPresentation.shouldOverwrite(null, generated, null));
+        assertFalse(NametagPresentation.shouldOverwrite("Fluffy", generated, null),
                 "a player-given name must survive turning nametags on");
+    }
+
+    @Test
+    void staleModTagIsRecognisedByLastGeneratedText() {
+        String stale = "§aBane §fZombie";
+        String current = "§eBane, Chill §fZombie";
+
+        assertTrue(NametagPresentation.shouldOverwrite(stale, current, stale),
+                "a tag this mod generated earlier must refresh to the new text");
+        assertFalse(NametagPresentation.shouldOverwrite("Fluffy", current, stale),
+                "a player-given name is not the last generated tag, stale or not");
     }
 
     @Test

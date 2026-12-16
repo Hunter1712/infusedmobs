@@ -31,9 +31,6 @@ sourceSets {
     main {
         java {
             srcDir "${rootProject.projectDir}/common/src/main/java"
-            // 26.3's shims are byte-identical to 26.2's, so they are compiled
-            // once from there instead of duplicated in this folder.
-            srcDir "${rootProject.projectDir}/versions/26.2/src/main/java"
             // version's own java is already src/main/java by default
         }
         resources {

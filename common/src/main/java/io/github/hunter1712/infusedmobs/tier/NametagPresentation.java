@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Mob;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +22,14 @@ import java.util.UUID;
  * levels and writes nametags.
  */
 public final class NametagPresentation {
+
+    /**
+     * Last tag text this mod wrote per mob UUID. A mob's roll can change
+     * (Bequest conversion) while its old tag is still on it; the stale tag
+     * is recognised through this record instead of equality with the new
+     * text. Pruned to live-tracked mobs on every {@link #refresh}.
+     */
+    private static final Map<UUID, String> LAST_GENERATED = new HashMap<>();
 
     private NametagPresentation() {}
 
@@ -49,28 +58,39 @@ public final class NametagPresentation {
     }
 
     /**
-     * True when showing the mod tag may replace the current name: there is
-     * no name, or the current name is the mod-generated tag itself. A
-     * player-given name is never overwritten.
+     * True when the mod tag may replace the current name: there is no name,
+     * the current name is the tag now being written, or it is the tag this
+     * mod wrote earlier ({@code lastGeneratedText}). A player-given name is
+     * never overwritten.
      */
-    static boolean shouldOverwrite(String currentName, String generatedText) {
-        return currentName == null || shouldClear(currentName, generatedText);
+    static boolean shouldOverwrite(String currentName, String generatedText, String lastGeneratedText) {
+        return currentName == null
+                || shouldClear(currentName, generatedText)
+                || currentName.equals(lastGeneratedText);
     }
 
     /** Writes (or clears) a mob's custom nametag per the visibility flag. */
     static void setNametag(Mob mob, String text, boolean show) {
         Component current = mob.getCustomName();
         String currentName = current == null ? null : current.getString();
+        UUID id = mob.getUUID();
+        boolean ours = currentName != null
+                && shouldOverwrite(currentName, text, LAST_GENERATED.get(id));
         if (!show) {
-            if (shouldClear(currentName, text)) {
+            if (ours) {
                 mob.setCustomName(null);
                 mob.setCustomNameVisible(false);
             }
+            if (currentName != null) LAST_GENERATED.remove(id);
             return;
         }
-        if (!shouldOverwrite(currentName, text)) return;
+        if (currentName != null && !ours) {
+            LAST_GENERATED.remove(id);
+            return;
+        }
         mob.setCustomName(Component.literal(text));
         mob.setCustomNameVisible(true);
+        LAST_GENERATED.put(id, text);
     }
 
     /**
@@ -82,7 +102,9 @@ public final class NametagPresentation {
      * mob and applies (or clears) its nametag.
      */
     public static void refresh(MinecraftServer server, boolean show) {
-        for (Map.Entry<UUID, Rolled> entry : MobTierManager.trackedSnapshot().entrySet()) {
+        Map<UUID, Rolled> tracked = MobTierManager.trackedSnapshot();
+        LAST_GENERATED.keySet().retainAll(tracked.keySet());
+        for (Map.Entry<UUID, Rolled> entry : tracked.entrySet()) {
             Mob mob = MobTierManager.findMob(server, entry.getKey());
             if (mob == null) continue;
             Rolled rolled = entry.getValue();

@@ -115,6 +115,23 @@ class TierRollStoreTest {
     }
 
     @Test
+    void capPrunesOnlyEnoughEmptyRollsToReachCap() {
+        var store = new TierRollStore(2);
+        store.put(UUID.randomUUID(), new Rolled.Nothing());
+        store.put(UUID.randomUUID(), new Rolled.Nothing());
+        var tieredId = UUID.randomUUID();
+        var tiered = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+
+        store.put(tieredId, tiered);
+
+        assertEquals(2, store.snapshot().size());
+        assertEquals(tiered, store.get(tieredId));
+        assertEquals(1, store.snapshot().values().stream()
+                        .filter(value -> value instanceof Rolled.Nothing).count(),
+                "only the excess empty roll is pruned; the rest keep their no-re-roll memory");
+    }
+
+    @Test
     void capKeepsRealRollsBeyondCap() {
         // Real rolls are never evicted: an evicted tiered mob would re-roll
         // on reload and stack its health multiplier. The cap is soft.

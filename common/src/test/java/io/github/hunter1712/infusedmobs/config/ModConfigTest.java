@@ -356,6 +356,21 @@ class ModConfigTest {
     }
 
     @Test
+    void backfillFromDefaultsRestoresMissingTierFields() {
+        // Partial TierConfig (hand-trimmed JSON): zero fields are missing
+        // fields, so they take that tier's defaults, not the clamp bounds.
+        var partialShade = new ModConfig.TierConfig(0.3, 0, 0.0, 0.0);
+        var candidate = InstanceBuilder.valid().shade(partialShade).version(1).build();
+
+        var backfilled = candidate.backfillFromDefaults();
+
+        assertEquals(0.3, backfilled.shade().spawnChance(), "present fields are preserved");
+        assertEquals(2, backfilled.shade().abilityCount(), "Shade default ability count");
+        assertEquals(2.0, backfilled.shade().healthMultiplier(), "Shade default health multiplier");
+        assertEquals(2.0, backfilled.shade().xpMultiplier(), "Shade default XP multiplier");
+    }
+
+    @Test
     void backfillFromDefaultsFillsNullBlacklistOnCurrentVersion() {
         // Edge case: configVersion is current but worldBlacklist is null
         // (e.g. hand-edited JSON missing the field). Should be filled to empty.

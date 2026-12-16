@@ -678,8 +678,9 @@ public final class ModConfig {
         /**
          * Backfills fields missing from an older config file (pre-2.7.0,
          * pre-mob-blacklist, pre-2.11.0) with their default values, preserving
-         * all existing tier/effect settings. Called on the clamped instance
-         * during {@link ModConfig#load(List)}.
+         * all existing tier/effect settings. Called before clamping during
+         * {@link ModConfig#load(List)}, so missing fields take defaults
+         * rather than clamp bounds.
          * <p>
          * Older files may also carry a {@code showAnnouncements} field — Gson
          * ignores unknown fields, so the removed field is simply dropped.
@@ -699,7 +700,7 @@ public final class ModConfig {
                 filled = filled.worldChanceMultipliers == null
                         ? filled.withChanceMultipliers(Map.of())
                         : filled;
-                return filled.withScalarDefaults(defaults());
+                return filled.withMissingFieldDefaults(defaults());
             }
             // Older config — fill in the new fields with defaults.
             List<String> backfilledWorlds = (worldBlacklist == null) ? List.of() : normaliseEntries(worldBlacklist);
@@ -718,24 +719,31 @@ public final class ModConfig {
                     backfilledAbilities,
                     backfilledMultipliers,
                     CURRENT_CONFIG_VERSION
-            ).withScalarDefaults(defaults());
+            ).withMissingFieldDefaults(defaults());
         }
 
         /**
-         * Replaces zero-valued duration/damage/power scalars with the
-         * defaults. A field missing from the JSON parses as 0, and 0 is
-         * never a valid value for these fields, so 0 reliably means
-         * "missing" — unlike the clamp bounds it would otherwise become.
-         * Amplifiers are untouched: 0 is their valid default.
+         * Replaces zero-valued fields with defaults — top-level
+         * duration/damage/power scalars and per-tier fields alike. A field
+         * missing from the JSON parses as 0, and 0 is never a valid value
+         * for these fields, so 0 reliably means "missing" — unlike the
+         * clamp bounds it would otherwise become. Amplifiers are
+         * untouched: 0 is their valid default.
          */
-        private Instance withScalarDefaults(Instance defaults) {
+        private Instance withMissingFieldDefaults(Instance defaults) {
+            TierConfig cinderFilled = withTierDefaults(cinder, MobTier.CINDER);
+            TierConfig shadeFilled = withTierDefaults(shade, MobTier.SHADE);
+            TierConfig doomFilled = withTierDefaults(doom, MobTier.DOOM);
+            TierConfig voidFilled = withTierDefaults(voidTier, MobTier.VOID);
             if (hurtEffectDuration != 0 && tickEffectDuration != 0
                     && infernoFireSeconds != 0 && acidArmorDamage != 0
-                    && combustExplosionPower != 0.0f) {
+                    && combustExplosionPower != 0.0f
+                    && cinderFilled == cinder && shadeFilled == shade
+                    && doomFilled == doom && voidFilled == voidTier) {
                 return this;
             }
             return new Instance(
-                    cinder, shade, doom, voidTier,
+                    cinderFilled, shadeFilled, doomFilled, voidFilled,
                     hurtEffectDuration != 0 ? hurtEffectDuration : defaults.hurtEffectDuration(),
                     hurtEffectAmplifier,
                     tickEffectDuration != 0 ? tickEffectDuration : defaults.tickEffectDuration(),
@@ -746,6 +754,21 @@ public final class ModConfig {
                     showNametags,
                     worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion
             );
+        }
+
+        /** TierConfig twin of {@link #withMissingFieldDefaults}: zero fields take the tier's defaults. */
+        private static TierConfig withTierDefaults(TierConfig tier, MobTier fallback) {
+            if (tier == null) return null;
+            if (tier.spawnChance() != 0 && tier.abilityCount() != 0
+                    && tier.healthMultiplier() != 0 && tier.xpMultiplier() != 0) {
+                return tier;
+            }
+            TierConfig defaults = tierDefaults(fallback);
+            return new TierConfig(
+                    tier.spawnChance() != 0 ? tier.spawnChance() : defaults.spawnChance(),
+                    tier.abilityCount() != 0 ? tier.abilityCount() : defaults.abilityCount(),
+                    tier.healthMultiplier() != 0 ? tier.healthMultiplier() : defaults.healthMultiplier(),
+                    tier.xpMultiplier() != 0 ? tier.xpMultiplier() : defaults.xpMultiplier());
         }
 
         /** Shared combiner behind the list mutators. */

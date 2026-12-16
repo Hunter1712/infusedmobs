@@ -194,10 +194,10 @@ public final class MobTierManager {
     /** Effective roll for a mob, consulting persisted state when not live-tracked. */
     private static Rolled effectiveRoll(Mob mob) {
         Rolled live = SHARED.get(mob.getUUID());
-        if (live != null) return live;
-        return mob.level() instanceof ServerLevel level
+        Rolled persisted = live == null && mob.level() instanceof ServerLevel level
                 ? Platform.hooks().loadRoll(level, mob.getUUID())
                 : null;
+        return effectiveRoll(live, persisted);
     }
 
     /**

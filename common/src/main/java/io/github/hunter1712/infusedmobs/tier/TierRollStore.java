@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.tier;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,14 +68,20 @@ public final class TierRollStore {
     }
 
     /**
-     * Drops every empty roll when over the cap. Skipped entirely when no
-     * empty rolls exist, so a store full of real rolls never rescans its
+     * Drops just enough empty rolls to reach the cap (each dropped empty
+     * roll may re-roll once when its mob next loads). Skipped entirely when
+     * no empty rolls exist, so a store full of real rolls never rescans its
      * whole map on each put; real rolls simply grow past the soft cap.
      */
     private void prune() {
         if (rolls.size() <= maxEntries || nothingCount == 0) return;
-        rolls.entrySet().removeIf(entry -> entry.getValue() instanceof Rolled.Nothing);
-        nothingCount = 0;
+        Iterator<Map.Entry<UUID, Rolled>> iterator = rolls.entrySet().iterator();
+        while (rolls.size() > maxEntries && iterator.hasNext()) {
+            if (iterator.next().getValue() instanceof Rolled.Nothing) {
+                iterator.remove();
+                nothingCount--;
+            }
+        }
     }
 
     /**

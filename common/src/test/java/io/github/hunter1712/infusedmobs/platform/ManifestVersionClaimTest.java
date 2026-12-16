@@ -85,9 +85,9 @@ class ManifestVersionClaimTest {
             if (!ci.contains("project: " + generation) || !ci.contains(":" + generation + ":build")) {
                 drift.add(generation + ": missing from the CI build matrix");
             }
-        }
-        if (!ci.contains("actions/upload-artifact")) {
-            drift.add("CI: build matrix artifacts are never uploaded");
+            if (!ci.contains(VERSIONED_ROOT + "/" + generation + "/build/libs/infusedmobs-*.jar")) {
+                drift.add(generation + ": missing from the aggregate jar glob (CI)");
+            }
         }
         return drift;
     }

@@ -5,6 +5,10 @@ import com.mojang.serialization.JsonOps;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -189,6 +193,58 @@ class TierSavedDataTest {
         TierSavedData decoded = TierSavedData.CODEC.decode(JsonOps.INSTANCE, json).getOrThrow().getFirst();
         assertTrue(decoded.getRolled(java.util.UUID.randomUUID()) == null,
                 "missing rolls must decode to empty store");
+    }
+
+    // ========================================
+    // Legacy (1.21.x NBT) save import for cross-generation world upgrades
+    // ========================================
+
+    private static CompoundTag legacyEntry(String kind, String tier, List<String> abilityIds) {
+        CompoundTag entry = new CompoundTag();
+        if (kind != null) entry.putString("kind", kind);
+        if (tier != null) entry.putString("tier", tier);
+        ListTag list = new ListTag();
+        abilityIds.forEach(id -> list.add(StringTag.valueOf(id)));
+        entry.put("abilityIds", list);
+        return entry;
+    }
+
+    @Test
+    void legacyTagImportsTieredSplitAndNothingRolls() {
+        var tieredId = java.util.UUID.randomUUID();
+        var splitId = java.util.UUID.randomUUID();
+        var emptyId = java.util.UUID.randomUUID();
+        CompoundTag rolls = new CompoundTag();
+        rolls.put(tieredId.toString(), legacyEntry("tiered", "DOOM", List.of("bane", "rupture")));
+        rolls.put(splitId.toString(), legacyEntry("split", null, List.of("siphon")));
+        rolls.put(emptyId.toString(), legacyEntry("nothing", null, List.of()));
+        CompoundTag root = new CompoundTag();
+        root.put("rolls", rolls);
+
+        var store = new TierRollStore();
+        int imported = TierSavedData.importLegacyTag(root, store);
+
+        assertEquals(3, imported);
+        assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")), store.get(tieredId));
+        assertEquals(new Rolled.Split(List.of("siphon")), store.get(splitId));
+        assertTrue(store.get(emptyId) instanceof Rolled.Nothing);
+    }
+
+    @Test
+    void legacyTagSkipsMalformedKeysAndDegradesUnknownTiers() {
+        var validId = java.util.UUID.randomUUID();
+        CompoundTag rolls = new CompoundTag();
+        rolls.put("not-a-uuid", legacyEntry("tiered", "DOOM", List.of("bane")));
+        rolls.put(validId.toString(), legacyEntry("tiered", "ULTRA", List.of("bane")));
+        CompoundTag root = new CompoundTag();
+        root.put("rolls", rolls);
+
+        var store = new TierRollStore();
+        int imported = TierSavedData.importLegacyTag(root, store);
+
+        assertEquals(1, imported, "only the well-formed UUID key imports");
+        assertTrue(store.get(validId) instanceof Rolled.Nothing,
+                "unknown tier degrades to Nothing, matching Rolled.decode");
     }
 
     @Test
