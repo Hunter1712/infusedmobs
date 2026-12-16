@@ -498,21 +498,23 @@ public final class MobTierManager {
 
     /** Returns abilities assigned to this mob matching the given trigger type. */
     public static List<Ability> getAbilitiesByTrigger(Mob mob, TriggerType trigger) {
-        return AbilityRegistry.forTrigger(liveAbilities(mob.getUUID()), trigger);
+        return liveAbilities(mob.getUUID()).stream()
+                .filter(ability -> ability.trigger() == trigger)
+                .toList();
     }
 
     /**
-     * Draws a Tier's natural-roll abilities through the Ability pool:
-     * Cinder draws with Bequest excluded (a single-Ability support would
-     * fizzle — there is nothing to migrate), Shade, Doom and Void draw the
-     * full enabled pool. Abilities on the Ability Blacklist are never drawn.
-     * Tier knowledge lives on this side of the Ability pool → Infusion seam,
-     * never inside the pool itself.
+     * Draws a Tier's natural-roll abilities through the Ability pool.
+     * This side of the seam maps Tier to recipient kind (Cinder is a
+     * single-Ability support with nothing to migrate); which Abilities
+     * each recipient may receive is the pool's declared matrix, and
+     * Abilities on the Ability Blacklist are never drawn.
      */
     public static List<Ability> drawTierAbilities(MobTier tier, int count, ModConfig.Instance config) {
-        return tier == MobTier.CINDER
-                ? AbilityRegistry.getRandomAbilities(count, config, AbilityRegistry.BEQUEST_ID)
-                : AbilityRegistry.getRandomAbilities(count, config);
+        return AbilityRegistry.draw(
+                tier == MobTier.CINDER ? AbilityRegistry.Recipient.NATURAL_CINDER
+                        : AbilityRegistry.Recipient.NATURAL_HIGHER,
+                count, config);
     }
 
     /**

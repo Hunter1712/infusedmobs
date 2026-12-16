@@ -34,6 +34,7 @@ public final class AbilityRegistry {
 
     private final List<Ability> all = new ArrayList<>();
     private final Map<String, Ability> byId = new HashMap<>();
+    private final Map<String, Set<Recipient>> excludedRecipients = new HashMap<>();
 
     private static final AbilityRegistry SHARED = new AbilityRegistry();
 
@@ -49,6 +50,22 @@ public final class AbilityRegistry {
 
     /** The Bequest Ability id, excluded from Cinder and split-copy draws so support always has threat to migrate. */
     public static final String BEQUEST_ID = "bequest";
+
+    /**
+     * Who receives a grant. Callers choose the recipient kind; the pool
+     * owns which Abilities may go to that kind, declared once at
+     * registration — no caller re-filters by Ability id.
+     */
+    public enum Recipient {
+        /** Natural roll for a Cinder Infused Mob (single Ability). */
+        NATURAL_CINDER,
+        /** Natural roll for a Shade/Doom/Void Infused Mob. */
+        NATURAL_HIGHER,
+        /** Rupture split copy (Cinder stats, never splits, no Bequest). */
+        SPLIT_COPY,
+        /** Vanilla mob converted by Bequest (exactly one Ability). */
+        CONVERSION
+    }
 
     /** Fraction of incoming damage reflected by the Thorns Ability. */
     private static final float THORNS_REFLECT_FRACTION = 0.15f;
@@ -92,11 +109,16 @@ public final class AbilityRegistry {
 
         // ---- DEATH abilities ----
 
-        register(RUPTURE_ID, "Rupture", TriggerType.DEATH, (mob, target, damage) -> SplitEffect.apply(mob));
+        register(RUPTURE_ID, "Rupture", TriggerType.DEATH, (mob, target, damage) -> SplitEffect.apply(mob),
+                Set.of(Recipient.SPLIT_COPY));
 
         register("combust", "Combust", TriggerType.DEATH, (mob, target, damage) -> CombustEffect.apply(mob));
 
-        register(BEQUEST_ID, "Bequest", TriggerType.DEATH, (mob, target, damage) -> BequestEffect.apply(mob));
+        // Bequest: support with nothing to migrate as a lone Cinder Ability,
+        // dead weight on a split copy, and consumed — never inherited — by
+        // a Bequest conversion.
+        register(BEQUEST_ID, "Bequest", TriggerType.DEATH, (mob, target, damage) -> BequestEffect.apply(mob),
+                Set.of(Recipient.NATURAL_CINDER, Recipient.SPLIT_COPY, Recipient.CONVERSION));
     }
 
     /**
@@ -160,6 +182,15 @@ public final class AbilityRegistry {
     }
 
     /**
+     * Registers an Ability with recipient exclusions declared once: the
+     * pool never grants it to those recipients, whichever caller asks.
+     */
+    static void register(String id, String name, TriggerType trigger,
+                         AbilityEffect effect, Set<Recipient> excludedFrom) {
+        SHARED.add(id, name, trigger, effect, excludedFrom);
+    }
+
+    /**
      * Test hook — clears the shared pool. Not for production use.
      * Public so shared test extensions can isolate state without reflection.
      */
@@ -184,7 +215,7 @@ public final class AbilityRegistry {
      *
      * @return a shuffled, unmodifiable list (may be shorter than {@code count})
      */
-    public static List<Ability> getRandomAbilities(int count, String... excludedIds) {
+    static List<Ability> getRandomAbilities(int count, String... excludedIds) {
         return getRandomAbilities(count, ThreadLocalRandom.current(), ModConfig.get(), excludedIds);
     }
 
@@ -194,7 +225,7 @@ public final class AbilityRegistry {
      * exclusion rule without flakiness. Live code uses the unseeded
      * overload. Pure: no config, no Ability Blacklist.
      */
-    public static List<Ability> getRandomAbilities(int count, Random random, String... excludedIds) {
+    static List<Ability> getRandomAbilities(int count, Random random, String... excludedIds) {
         return SHARED.random(count, random, excludedIds);
     }
 
@@ -208,8 +239,8 @@ public final class AbilityRegistry {
     }
 
     /** Seeded Ability-Blacklist draw behind {@link #getRandomAbilities(int, ModConfig.Instance, String...)}. */
-    public static List<Ability> getRandomAbilities(int count, Random random, ModConfig.Instance config,
-                                                   String... excludedIds) {
+    static List<Ability> getRandomAbilities(int count, Random random, ModConfig.Instance config,
+                                            String... excludedIds) {
         return SHARED.random(count, random, grantable(config), excludedIds);
     }
 
@@ -224,17 +255,40 @@ public final class AbilityRegistry {
     }
 
     /**
-     * Draws the single random Ability for a Rupture split copy: one draw
-     * with {@link #RUPTURE_ID} and {@link #BEQUEST_ID} excluded, so a copy
-     * can never split further while every other Ability (including Combust)
-     * stays available. Bequest is excluded because copies can neither give
-     * nor receive migration — drawing it would be dead weight.
-     * Ability-Blacklist entries are excluded as well.
+     * Draws Abilities for one recipient kind: the pool's declared
+     * exclusions for that recipient plus the Ability Blacklist rule in
+     * {@code config}. Callers name the recipient; eligibility lives here.
+     */
+    public static List<Ability> draw(Recipient recipient, int count, ModConfig.Instance config) {
+        return SHARED.randomFor(recipient, count, ThreadLocalRandom.current(), grantable(config));
+    }
+
+    /** Seeded draw behind {@link #draw(Recipient, int, ModConfig.Instance)} for deterministic tests. */
+    public static List<Ability> draw(Recipient recipient, int count, Random random, ModConfig.Instance config) {
+        return SHARED.randomFor(recipient, count, random, grantable(config));
+    }
+
+    /**
+     * The one eligibility rule for one recipient kind: Ability Blacklist
+     * plus the exclusions declared at registration. Bequest conversions
+     * ask this instead of filtering Ability ids themselves.
+     */
+    public static Predicate<String> eligibleFor(Recipient recipient, ModConfig.Instance config) {
+        return SHARED.eligibility(recipient, grantable(config));
+    }
+
+    /**
+     * Draws the single random Ability for a Rupture split copy through
+     * {@link Recipient#SPLIT_COPY}: Rupture and Bequest declare themselves
+     * excluded for copies at registration, so a copy can never split
+     * further and never draws dead-weight support, while every other
+     * Ability (including Combust) stays available. Ability-Blacklist
+     * entries are excluded as well.
      *
      * @return one-element or empty unmodifiable list
      */
     public static List<Ability> getSplitCopyAbilities(ModConfig.Instance config) {
-        return getRandomAbilities(1, config, RUPTURE_ID, BEQUEST_ID);
+        return draw(Recipient.SPLIT_COPY, 1, config);
     }
 
     /**
@@ -256,7 +310,7 @@ public final class AbilityRegistry {
      * Returns the abilities in {@code abilities} matching the given trigger,
      * in order. Pure list filter behind trigger queries — no registry state.
      */
-    public static List<Ability> forTrigger(List<Ability> abilities, TriggerType trigger) {
+    static List<Ability> forTrigger(List<Ability> abilities, TriggerType trigger) {
         List<Ability> result = new ArrayList<>(abilities.size());
         for (Ability ability : abilities) {
             if (ability.trigger() == trigger) result.add(ability);
@@ -271,7 +325,7 @@ public final class AbilityRegistry {
      *
      * @return an unmodifiable list, like {@link #getRandomAbilities}
      */
-    public static List<Ability> offensiveHurtAbilities(List<Ability> abilities) {
+    static List<Ability> offensiveHurtAbilities(List<Ability> abilities) {
         List<Ability> result = new ArrayList<>(abilities.size());
         for (Ability ability : forTrigger(abilities, TriggerType.HURT)) {
             if (!isThorns(ability)) result.add(ability);
@@ -351,17 +405,50 @@ public final class AbilityRegistry {
     // ========================================
 
     public void add(String id, String name, TriggerType trigger, AbilityEffect effect) {
+        add(id, name, trigger, effect, Set.of());
+    }
+
+    /** Adds an Ability with recipient exclusions declared once (null means none). */
+    public void add(String id, String name, TriggerType trigger, AbilityEffect effect,
+                    Set<Recipient> excludedFrom) {
         if (byId.containsKey(id)) {
             throw new IllegalArgumentException("Duplicate ability id: '" + id + "'");
         }
         Ability ability = new Ability(id, name, trigger, effect);
         all.add(ability);
         byId.put(id, ability);
+        if (excludedFrom != null && !excludedFrom.isEmpty()) {
+            excludedRecipients.put(id, Set.copyOf(excludedFrom));
+        }
     }
 
     public void clear() {
         all.clear();
         byId.clear();
+        excludedRecipients.clear();
+    }
+
+    /**
+     * The eligibility rule for one recipient: grantable under the given
+     * rule and not declared excluded for this recipient at registration.
+     */
+    public Predicate<String> eligibility(Recipient recipient, Predicate<String> grantable) {
+        return id -> grantable.test(id)
+                && !excludedRecipients.getOrDefault(id, Set.of()).contains(recipient);
+    }
+
+    /**
+     * Draw core for one recipient: the pool minus that recipient's
+     * declared exclusions, grantable-filtered, shuffled with the given
+     * source, unmodifiable prefix — like {@link #random}.
+     */
+    public List<Ability> randomFor(Recipient recipient, int count, Random random,
+                                   Predicate<String> grantable) {
+        String[] excluded = excludedRecipients.entrySet().stream()
+                .filter(entry -> entry.getValue().contains(recipient))
+                .map(Map.Entry::getKey)
+                .toArray(String[]::new);
+        return random(count, random, grantable, excluded);
     }
 
     public List<Ability> random(int count, String... excludedIds) {

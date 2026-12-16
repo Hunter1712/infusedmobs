@@ -29,6 +29,16 @@ class BequestDrawTest {
         TestAbilities.register(id, trigger);
     }
 
+    /** Mirrors the production recipient exclusions declared in registerAll(). */
+    private static void registerBequestAndRupture() {
+        TestAbilities.register("bequest", TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,
+                        AbilityRegistry.Recipient.SPLIT_COPY,
+                        AbilityRegistry.Recipient.CONVERSION));
+        TestAbilities.register("rupture", TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
+    }
+
     private static ModConfig.Instance config() {
         return InstanceBuilder.valid().build();
     }
@@ -57,9 +67,8 @@ class BequestDrawTest {
     @Test
     void cinderDrawNeverContainsBequest() {
         register("bane", TriggerType.HURT);
-        register("bequest", TriggerType.DEATH);
+        registerBequestAndRupture();
         register("ward", TriggerType.TICK);
-        register("rupture", TriggerType.DEATH);
 
         for (int i = 0; i < 20; i++) {
             List<Ability> result = MobTierManager.drawTierAbilities(MobTier.CINDER, 2, config());
@@ -71,7 +80,7 @@ class BequestDrawTest {
     @Test
     void shadeDrawCanContainBequest() {
         register("bane", TriggerType.HURT);
-        register("bequest", TriggerType.DEATH);
+        registerBequestAndRupture();
 
         boolean sawBequest = false;
         for (int i = 0; i < 50; i++) {
@@ -87,8 +96,7 @@ class BequestDrawTest {
     @Test
     void splitCopyDrawNeverContainsBequest() {
         register("bane", TriggerType.HURT);
-        register("bequest", TriggerType.DEATH);
-        register("rupture", TriggerType.DEATH);
+        registerBequestAndRupture();
 
         for (int i = 0; i < 20; i++) {
             List<Ability> result = AbilityRegistry.getSplitCopyAbilities(config());

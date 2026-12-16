@@ -30,8 +30,10 @@ class BequestEffectTest {
     @Test
     void noTransferableAbilityConvertsNothing() {
 
+        // The supplied rule excludes Bequest for conversions — in production
+        // AbilityRegistry.eligibleFor(CONVERSION, config) owns that fact.
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
+                BequestEffect.planConversions(List.of("bequest"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> !id.equals("bequest"));
 
         assertTrue(conversions.isEmpty());
     }
@@ -58,7 +60,7 @@ class BequestEffectTest {
     void soleBequestFollowedByAbilityIgnoresBequest() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
+                BequestEffect.planConversions(List.of("bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> !id.equals("bequest"));
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }
@@ -183,7 +185,7 @@ class BequestEffectTest {
     void duplicateDeadIdsCollapseToFirstTransferable() {
 
         List<BequestEffect.Conversion> conversions =
-                BequestEffect.planConversions(List.of("bequest", "bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> true);
+                BequestEffect.planConversions(List.of("bequest", "bequest", "bane"), List.of(candidate(MobCategory.MONSTER.name(), false, false, false)), KNOWN_IDS, id -> !id.equals("bequest"));
 
         assertEquals(List.of(new BequestEffect.Conversion(0, "bane")), conversions);
     }

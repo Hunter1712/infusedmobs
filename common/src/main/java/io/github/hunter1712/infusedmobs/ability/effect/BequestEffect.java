@@ -77,7 +77,8 @@ public final class BequestEffect {
 
         Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
         for (Conversion conversion : planConversions(
-                deadIds, candidates, knownIds, AbilityRegistry.grantable(config))) {
+                deadIds, candidates, knownIds,
+                AbilityRegistry.eligibleFor(AbilityRegistry.Recipient.CONVERSION, config))) {
             Mob ally = allies.get(conversion.allyIndex());
             var ability = AbilityRegistry.getById(conversion.abilityId());
             if (ability == null) continue;
@@ -87,8 +88,9 @@ public final class BequestEffect {
 
     /**
      * Pure conversion plan behind {@link #apply}: selects the dead mob's
-     * transferable (non-Bequest, still registered, grantable under the shared
-     * Ability rule) abilities, then hands them out one at a time to each eligible ally —
+     * transferable (still registered and eligible under the supplied rule —
+     * production passes the pool's CONVERSION eligibility, which excludes
+     * Bequest) abilities, then hands them out one at a time to each eligible ally —
      * not already tiered, not a split copy, a hostile monster, not
      * blacklisted — nearest first. Each ally receives at most one ability
      * (Cinder's cap); once the dead mob's abilities are exhausted the
@@ -102,8 +104,9 @@ public final class BequestEffect {
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,
                                             Set<String> knownIds, Predicate<String> grantable) {
+        // Eligibility (incl. "Bequest never migrates") is the supplied rule —
+        // the pool owns it per recipient kind, this plan only applies it.
         List<String> transferable = deadIds.stream()
-                .filter(id -> !id.equals(AbilityRegistry.BEQUEST_ID))
                 .filter(knownIds::contains)
                 .filter(grantable)
                 .distinct()

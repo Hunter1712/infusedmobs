@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,9 +25,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DisabledAbilityDrawTest {
 
     private static void registerAll() {
-        for (String id : List.of("bane", "chill", "ward", "rupture", "bequest")) {
+        for (String id : List.of("bane", "chill", "ward")) {
             TestAbilities.register(id, TriggerType.HURT);
         }
+        // Mirror the production declarations registerAll() makes in the pool.
+        TestAbilities.register("rupture", TriggerType.HURT,
+                Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
+        TestAbilities.register("bequest", TriggerType.HURT,
+                Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,
+                        AbilityRegistry.Recipient.SPLIT_COPY,
+                        AbilityRegistry.Recipient.CONVERSION));
     }
 
     private static ModConfig.Instance config(String... disabled) {

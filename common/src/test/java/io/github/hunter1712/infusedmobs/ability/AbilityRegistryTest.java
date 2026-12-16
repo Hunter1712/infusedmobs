@@ -248,7 +248,9 @@ class AbilityRegistryTest {
     void splitCopyDrawNeverContainsRupture() {
         register("bane", TriggerType.HURT);
         register("combust", TriggerType.DEATH);
-        register("rupture", TriggerType.DEATH);
+        // Rupture declares itself excluded for split copies at registration.
+        TestAbilities.register("rupture", TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
 
         for (int i = 0; i < 20; i++) {
             List<Ability> result = AbilityRegistry.getSplitCopyAbilities(ModConfig.Instance.defaults());
