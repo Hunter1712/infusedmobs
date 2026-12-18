@@ -33,8 +33,7 @@ class AbilityRegistryTest {
 
     @Test
     void getRandomAbilitiesReturnsEmptyWhenAllCountsZero() {
-        register("bane", TriggerType.HURT);
-        List<Ability> result = AbilityRegistry.getRandomAbilities(0);
+        List<Ability> result = registryWith("bane").random(0);
         assertTrue(result.isEmpty());
     }
 
@@ -42,14 +41,14 @@ class AbilityRegistryTest {
     void getRandomAbilitiesReturnsEmptyWhenRegistryIsEmpty() {
         // With an empty registry, requesting any count > 0 should return
         // an empty list, but never throw.
-        List<Ability> result = AbilityRegistry.getRandomAbilities(5);
+        List<Ability> result = new AbilityRegistry().random(5);
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
 
     @Test
     void getRandomAbilitiesReturnsUnmodifiableList() {
-        List<Ability> result = AbilityRegistry.getRandomAbilities(0);
+        List<Ability> result = registryWith("bane").random(0);
         assertThrows(UnsupportedOperationException.class, () -> result.add(null));
     }
 
@@ -59,12 +58,7 @@ class AbilityRegistryTest {
 
     @Test
     void drawReturnsRequestedCountWithoutDuplicates() {
-        register("bane", TriggerType.HURT);
-        register("chill", TriggerType.HURT);
-        register("ward", TriggerType.TICK);
-        register("rupture", TriggerType.DEATH);
-
-        List<Ability> result = AbilityRegistry.getRandomAbilities(3);
+        List<Ability> result = registryWith("bane", "chill", "ward", "rupture").random(3);
         assertEquals(3, result.size());
         assertEquals(3, result.stream().map(Ability::id).distinct().count());
         // Every drawn ability comes from the registered pool
@@ -74,10 +68,7 @@ class AbilityRegistryTest {
 
     @Test
     void drawCappedByPoolSize() {
-        register("bane", TriggerType.HURT);
-        register("ward", TriggerType.TICK);
-
-        List<Ability> result = AbilityRegistry.getRandomAbilities(10);
+        List<Ability> result = registryWith("bane", "ward").random(10);
         assertEquals(2, result.size());
     }
 
@@ -87,13 +78,11 @@ class AbilityRegistryTest {
 
     @Test
     void excludedIdNeverAppears() {
-        register("bane", TriggerType.HURT);
-        register("combust", TriggerType.DEATH);
-        register("rupture", TriggerType.DEATH);
+        AbilityRegistry registry = registryWith("bane", "combust", "rupture");
 
         // Repeated draws must never contain the excluded id
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = AbilityRegistry.getRandomAbilities(5, "rupture");
+            List<Ability> result = registry.random(5, "rupture");
             assertTrue(result.stream().noneMatch(a -> a.id().equals("rupture")),
                     "draw #" + i + " contained the excluded ability");
         }
@@ -101,15 +90,13 @@ class AbilityRegistryTest {
 
     @Test
     void onlyExcludedIdIsRemoved_otherDeathAbilitiesStillDrawable() {
-        register("bane", TriggerType.HURT);
-        register("combust", TriggerType.DEATH);
-        register("rupture", TriggerType.DEATH);
+        AbilityRegistry registry = registryWith("bane", "combust", "rupture");
 
         // The user requirement: split copies may roll ANY ability except
         // Rupture itself — Combust (also DEATH-trigger) must stay available.
         boolean sawCombust = false;
         for (int i = 0; i < 50; i++) {
-            List<Ability> result = AbilityRegistry.getRandomAbilities(2, "rupture");
+            List<Ability> result = registry.random(2, "rupture");
             if (result.stream().anyMatch(a -> a.id().equals("combust"))) {
                 sawCombust = true;
                 break;
@@ -120,18 +107,13 @@ class AbilityRegistryTest {
 
     @Test
     void unknownExcludedIdIsNoop() {
-        register("bane", TriggerType.HURT);
-        register("ward", TriggerType.TICK);
-
-        List<Ability> result = AbilityRegistry.getRandomAbilities(2, "does-not-exist");
+        List<Ability> result = registryWith("bane", "ward").random(2, "does-not-exist");
         assertEquals(2, result.size());
     }
 
     @Test
     void excludingEverythingReturnsEmpty() {
-        register("rupture", TriggerType.DEATH);
-
-        List<Ability> result = AbilityRegistry.getRandomAbilities(1, "rupture");
+        List<Ability> result = registryWith("rupture").random(1, "rupture");
         assertTrue(result.isEmpty());
     }
 

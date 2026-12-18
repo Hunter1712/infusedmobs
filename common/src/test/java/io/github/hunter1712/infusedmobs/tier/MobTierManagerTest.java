@@ -204,14 +204,25 @@ class MobTierManagerTest {
     }
 
     @Test
-    void deathAndDimensionChangeLeaveCleanupToTheirPaths() {
-        for (Entity.RemovalReason reason : List.of(
-                Entity.RemovalReason.KILLED, Entity.RemovalReason.CHANGED_DIMENSION)) {
-            MobTierManager.RemovalPlan plan = MobTierManager.removalPlan(reason);
+    void killedClearsBothLikeDespawn() {
+        // /kill removes with KILLED without ever firing death, so cleanup
+        // cannot wait for the death path or the roll leaks forever.
+        MobTierManager.RemovalPlan plan =
+                MobTierManager.removalPlan(Entity.RemovalReason.KILLED);
 
-            assertFalse(plan.clearLive(), reason + " must not clear live state");
-            assertFalse(plan.clearPersisted(), reason + " must not clear persisted state");
-        }
+        assertTrue(plan.clearLive());
+        assertTrue(plan.clearPersisted());
+    }
+
+    @Test
+    void dimensionChangeClearsPersistedOnly() {
+        // The live roll carries into the destination level; the origin
+        // level's saved copy must go or it leaks per visited dimension.
+        MobTierManager.RemovalPlan plan =
+                MobTierManager.removalPlan(Entity.RemovalReason.CHANGED_DIMENSION);
+
+        assertFalse(plan.clearLive());
+        assertTrue(plan.clearPersisted());
     }
 
     // ========================================
@@ -258,12 +269,27 @@ class MobTierManagerTest {
     }
 
     @Test
-    void disabledRuleSkipsBeforeAnyRestore() {
+    void gatedLevelRestoresPersistedRollQuietly() {
+        // A mob that chunk-loads while gated must still register its roll
+        // (silently — triggers check the gate at fire time), or carrying it
+        // onward to an active level would re-roll it and stack its health.
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
                 null, LIVE, false, InfusionGate.Status.RULE_DISABLED, true);
 
         assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertEquals(MobTierManager.TrackAction.RESTORE_QUIET, decision.action());
+        assertTrue(decision.action().register());
+        assertFalse(decision.action().applyStats());
+    }
+
+    @Test
+    void gatedLevelWithNoRealRollSkips() {
+        for (Rolled persisted : java.util.Arrays.asList(PERSISTED_NONE, null)) {
+            MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                    null, persisted, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
+
+            assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        }
     }
 
     @Test
@@ -284,14 +310,28 @@ class MobTierManagerTest {
     }
 
     @Test
-    void liveRollEnteringGatedLevelIsDroppedFromLiveState() {
+    void liveRollEnteringGatedLevelStaysLive() {
+        // Dropping live state here made a later hop to an active level
+        // re-roll the mob. The gate is enforced at fire time instead.
         MobTierManager.RollDecision gated = MobTierManager.decideRoll(
                 LIVE, PERSISTED_NONE, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
         MobTierManager.RollDecision blacklisted = MobTierManager.decideRoll(
                 LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE, true);
 
-        assertTrue(gated.dropLive(), "carried mob must stop firing in a gated level");
-        assertTrue(blacklisted.dropLive(), "carried mob must stop firing when its type is blacklisted");
+        assertEquals(MobTierManager.TrackAction.SKIP, gated.action());
+        assertEquals(MobTierManager.TrackAction.SKIP, blacklisted.action(),
+                "a live roll (e.g. from summon) must survive the blacklist check on load");
+    }
+
+    @Test
+    void blacklistedPersistedRollStillRestores() {
+        // The Mob Blacklist gates fresh natural rolls only — a roll that
+        // already exists (summon bypass, or blacklisted after rolling)
+        // restores like the MONSTER category gate lets passive rolls restore.
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, LIVE, true, InfusionGate.Status.ACTIVE, true);
+
+        assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
     }
 
     @Test
@@ -299,7 +339,7 @@ class MobTierManagerTest {
         MobTierManager.RollDecision decision = MobTierManager.decideRoll(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
-        assertFalse(decision.dropLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
     }
 
     @Test
@@ -328,7 +368,6 @@ class MobTierManagerTest {
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, false);
 
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
-        assertFalse(decision.dropLive());
     }
 
     // ========================================
@@ -383,7 +422,50 @@ class MobTierManagerTest {
         assertTrue(persistedCleared.isEmpty());
     }
 
+    @Test
+    void dimensionChangeKeepsLiveButClearsPersistedThroughOneSeam() {
+        InfusedRegistry live = new InfusedRegistry();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        Rolled rolled = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+        live.put(id, rolled);
+        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+
+        MobTierManager.applyRemoval(
+                Entity.RemovalReason.CHANGED_DIMENSION, id, live, persistedCleared::add);
+
+        assertEquals(rolled, live.get(id));
+        assertEquals(List.of(id), persistedCleared);
+    }
+
+    @Test
+    void killedClearsBothStoresThroughOneSeam() {
+        InfusedRegistry live = new InfusedRegistry();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
+        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+
+        MobTierManager.applyRemoval(
+                Entity.RemovalReason.KILLED, id, live, persistedCleared::add);
+
+        assertNull(live.get(id));
+        assertEquals(List.of(id), persistedCleared);
+    }
+
     // ---- attemptSpawn ordering: spawn -> place -> assign -> add ----
+
+    @Test
+    void preservedFractionKeepsCurrentHealthShare() {
+        // Bequest conversion must not heal: a mob at 10% health converts at
+        // 10% of its boosted max, like a fresh summon converting at 100%.
+        assertEquals(0.1, MobTierManager.preservedFraction(2f, 20f), 1e-9);
+        assertEquals(1.0, MobTierManager.preservedFraction(20f, 20f), 1e-9);
+        assertEquals(1.0, MobTierManager.preservedFraction(30f, 20f), 1e-9,
+                "overheal clamps to full");
+        assertEquals(0.0, MobTierManager.preservedFraction(0f, 20f), 1e-9);
+        assertEquals(1.0, MobTierManager.preservedFraction(5f, 0f), 1e-9,
+                "unknown max falls back to full, the fresh-spawn case");
+        assertEquals(1.0, MobTierManager.preservedFraction(Float.NaN, 20f), 1e-9);
+    }
 
     @Test
     void attemptSpawnRunsStepsInOrderAndReportsSpawned() {

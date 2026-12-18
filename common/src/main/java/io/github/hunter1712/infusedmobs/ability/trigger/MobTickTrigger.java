@@ -4,9 +4,11 @@ import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
 import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 
 import java.util.List;
@@ -67,7 +69,12 @@ public final class MobTickTrigger {
         tickOnce(
                 MobTierManager.tickCapableMobUUIDs(),
                 uuid -> MobTierManager.findMob(server, uuid),
-                mob -> MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK),
+                // Fire-time gate (as in MobDeathTrigger): an empty answer for
+                // a gated level makes tickOnce skip the mob entirely.
+                mob -> mob.level() instanceof ServerLevel level
+                        && InfusionGate.status(level) == InfusionGate.Status.ACTIVE
+                        ? MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK)
+                        : List.of(),
                 (abilities, mob) -> AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f));
     }
 

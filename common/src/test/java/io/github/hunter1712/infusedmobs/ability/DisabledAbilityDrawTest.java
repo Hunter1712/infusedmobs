@@ -42,7 +42,8 @@ class DisabledAbilityDrawTest {
         ModConfig.Instance config = config("bane");
 
         for (long seed = 0; seed < 50; seed++) {
-            List<Ability> drawn = AbilityRegistry.getRandomAbilities(4, new Random(seed), config);
+            List<Ability> drawn = AbilityRegistry.draw(
+                    AbilityRegistry.Recipient.NATURAL_HIGHER, 4, new Random(seed), config);
             assertTrue(drawn.stream().noneMatch(a -> a.id().equals("bane")),
                     "seed " + seed + " drew a disabled ability");
         }
@@ -82,7 +83,8 @@ class DisabledAbilityDrawTest {
 
         java.util.function.Predicate<String> grantable = AbilityRegistry.grantable(config);
         for (long seed = 0; seed < 20; seed++) {
-            List<Ability> drawn = AbilityRegistry.getRandomAbilities(5, new Random(seed), config);
+            List<Ability> drawn = AbilityRegistry.draw(
+                    AbilityRegistry.Recipient.NATURAL_HIGHER, 5, new Random(seed), config);
             assertTrue(drawn.stream().allMatch(a -> grantable.test(a.id())),
                     "seed " + seed + " drew an id the shared grant rule rejects");
         }
@@ -93,7 +95,8 @@ class DisabledAbilityDrawTest {
         registerAll();
         ModConfig.Instance config = config("does-not-exist");
 
-        assertEquals(4, AbilityRegistry.getRandomAbilities(4, new Random(1), config).size());
+        assertEquals(4, AbilityRegistry.draw(
+                AbilityRegistry.Recipient.NATURAL_HIGHER, 4, new Random(1), config).size());
     }
 
     @Test

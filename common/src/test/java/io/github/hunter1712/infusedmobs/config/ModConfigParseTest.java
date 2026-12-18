@@ -3,6 +3,7 @@ package io.github.hunter1712.infusedmobs.config;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -35,5 +36,37 @@ class ModConfigParseTest {
     @Test
     void nullLiteralParsesToNull() {
         assertNull(ModConfig.parseOrNull("null"));
+    }
+
+    @Test
+    void stringInDoubleFieldFallsBackToZeroInsteadOfThrowing() {
+        // A hand-edited config with text in a numeric field must not crash
+        // startup: the field reads as 0 (missing) so backfill substitutes
+        // the default, and untouched fields keep their values.
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"cinder\":{\"spawnChance\":\"high\"},\"hurtEffectDuration\":42}");
+
+        assertNotNull(parsed);
+        assertEquals(0.0, parsed.cinder().spawnChance());
+        assertEquals(42, parsed.hurtEffectDuration());
+    }
+
+    @Test
+    void stringInIntFieldFallsBackToZeroInsteadOfThrowing() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"hurtEffectDuration\":\"sixty\",\"acidArmorDamage\":7}");
+
+        assertNotNull(parsed);
+        assertEquals(0, parsed.hurtEffectDuration());
+        assertEquals(7, parsed.acidArmorDamage());
+    }
+
+    @Test
+    void stringInFloatFieldFallsBackToZeroInsteadOfThrowing() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"combustExplosionPower\":\"boom\"}");
+
+        assertNotNull(parsed);
+        assertEquals(0.0f, parsed.combustExplosionPower());
     }
 }

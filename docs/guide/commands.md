@@ -41,7 +41,7 @@ Manages the **Mob Blacklist** — entity types excluded from *natural* infusion.
 
 - `<entity>` is an entity type id such as `minecraft:spider`; tab-completion offers infusable hostile types. Namespace wildcards (`spiders:*`) are config-file only — the command accepts exact ids.
 - **`/infusedmobs summon` bypasses this list** — it is explicit operator intent, so you can still summon a blacklisted type as an Infused Mob.
-- Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed.
+- Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed. Like the Ability Blacklist, this applies to future natural rolls: mobs that already rolled keep their tier and abilities until they die.
 
 ## `/infusedmobs ability disable|enable <id>` and `ability list`
 

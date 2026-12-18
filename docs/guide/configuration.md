@@ -71,12 +71,12 @@ Each of `cinder`, `shade`, `doom` and `void` takes the same four fields.
 
 | Field | Type | Default | Valid range | Applies to |
 |-------|------|---------|-------------|------------|
-| `hurtEffectDuration` | integer (ticks) | `60` | `≥ 1` | Bane, Chill, Decay, Hex |
+| `hurtEffectDuration` | integer (ticks) | `60` | `1 … 72000` | Bane, Chill, Decay, Hex |
 | `hurtEffectAmplifier` | integer | `0` | `0 … 5` | Bane, Chill, Decay, Hex |
-| `tickEffectDuration` | integer (ticks) | `60` | `≥ 1` | Ward, Frenzy, Wraith, Blight |
+| `tickEffectDuration` | integer (ticks) | `60` | `1 … 72000` | Ward, Frenzy, Wraith, Blight |
 | `tickEffectAmplifier` | integer | `0` | `0 … 5` | Ward, Frenzy, Wraith, Blight |
-| `infernoFireSeconds` | integer (seconds) | `5` | `≥ 1` | Hellfire |
-| `acidArmorDamage` | integer | `4` | `≥ 1` | Vitriol |
+| `infernoFireSeconds` | integer (seconds) | `5` | `1 … 3600` | Hellfire |
+| `acidArmorDamage` | integer | `4` | `1 … 10000` | Vitriol |
 | `combustExplosionPower` | number | `4.0` | `0.5 … 10.0` | Combust |
 | `showNametags` | boolean | `false` | `true`/`false` | Tier nametag visibility |
 | `worldBlacklist` | list of strings | `[]` | `namespace:path`, `namespace:*`, `*` | Gating (below) |
@@ -186,7 +186,8 @@ On load (at startup and on `/infusedmobs reload`) the config is **repaired rathe
    - `spawnChance` above `1` clamps to `1.0`; zero, negative or `NaN` falls back to that tier's default chance (the open lower bound has no nearest value).
    - `abilityCount` clamps into `1 … 15`.
    - multipliers below `1.0` clamp to `1.0`; above `1000` (including infinity) clamp to `1000`.
-   - `combustExplosionPower` clamps into `0.5 … 10`.
+   - `combustExplosionPower` clamps into `0.5 … 10`; effect durations clamp to `1 … 72000` ticks, `infernoFireSeconds` to `1 … 3600`, and `acidArmorDamage` to `1 … 10000`, so one extra zero cannot make an effect permanent.
+   - A number written with the wrong type (for example `"spawnChance": "high"`) reads as missing and takes that field's default; the rest of the file is kept.
    - malformed blacklist ids are dropped (anything not shaped `namespace:path`, `namespace:*` or `*`).
    - `disabledAbilities` ids not registered in the live Ability pool are dropped with a warning; valid ids are kept.
    - `worldChanceMultipliers` drops malformed dimension ids and non-numeric values, clamps each value into `0.0 … 10.0`, and treats `NaN` as the neutral `1.0`.
@@ -202,6 +203,6 @@ If anything was repaired, the corrected file is **written back to disk**. A vali
 
 - `/infusedmobs reload` re-reads the file and refreshes nametags — no restart needed.
 - Ability effect values are read **at fire time**, so duration/amplifier changes apply to the next hit or tick.
-- Blacklist changes apply on the next spawn decision.
+- World Blacklist and gamerule changes stop abilities (hurt, tick, and death) from firing right away, including for already-loaded mobs. Mob Blacklist changes apply to future natural rolls; already-rolled mobs keep their tier until they die.
 - Ability Blacklist changes apply to future draws; already-rolled mobs keep their ability.
 - Tier spawn chances apply to future rolls; already-assigned mobs keep their persisted roll.

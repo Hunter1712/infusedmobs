@@ -140,6 +140,13 @@ public final class TierSavedData extends SavedData {
         return data;
     }
 
+    /**
+     * Byte quota for the legacy import read: far above any real roll file
+     * (~100 bytes per roll uncompressed), low enough that a crafted file
+     * cannot expand without bound in memory.
+     */
+    private static final long LEGACY_IMPORT_QUOTA = 64L * 1024 * 1024;
+
     /** Whether the one-time legacy import has already run for this instance. */
     private boolean legacyMigrated;
 
@@ -159,7 +166,7 @@ public final class TierSavedData extends SavedData {
         Path legacy = legacyPath(level);
         if (legacy == null || !Files.isRegularFile(legacy)) return;
         try {
-            CompoundTag tag = NbtIo.readCompressed(legacy, NbtAccounter.unlimitedHeap());
+            CompoundTag tag = NbtIo.readCompressed(legacy, NbtAccounter.create(LEGACY_IMPORT_QUOTA));
             if (importLegacyTag(tag, store) > 0) {
                 setDirty();
                 InfusedMobsMod.LOGGER.info("Migrated infused rolls from legacy save file {}", legacy);

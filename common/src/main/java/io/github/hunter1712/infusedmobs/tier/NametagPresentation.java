@@ -102,8 +102,8 @@ public final class NametagPresentation {
         LAST_GENERATED.remove(id);
     }
 
-    /** Clears every generated-tag record. Test-only — live code forgets per mob. */
-    static void clearForTests() {
+    /** Clears every generated-tag record (server stop and test isolation). */
+    static void clearRecords() {
         LAST_GENERATED.clear();
     }
 

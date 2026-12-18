@@ -202,48 +202,6 @@ public final class AbilityRegistry {
     // ========================================
 
     /**
-     * Returns {@code count} random abilities drawn from the unified
-     * ability pool (all trigger types mixed together).
-     * <p>
-     * IDs in {@code excludedIds} are removed from the pool before drawing —
-     * e.g. Rupture split copies draw with {@link #RUPTURE_ID} (and
-     * {@link #BEQUEST_ID}) excluded so a copy can never split further; any other ability (including Combust)
-     * is still available. There is no retry loop; the draw is filtered at
-     * the pool level. Abilities on the live config's Ability Blacklist are
-     * removed the same way.
-     *
-     * @return a shuffled, unmodifiable list (may be shorter than {@code count})
-     */
-    static List<Ability> getRandomAbilities(int count, String... excludedIds) {
-        return getRandomAbilities(count, ThreadLocalRandom.current(), ModConfig.get(), excludedIds);
-    }
-
-    /**
-     * Seeded draw behind {@link #getRandomAbilities(int, String...)}: the
-     * same seed draws the same set, so distribution tests pin the
-     * exclusion rule without flakiness. Live code uses the unseeded
-     * overload. Pure: no config, no Ability Blacklist.
-     */
-    static List<Ability> getRandomAbilities(int count, Random random, String... excludedIds) {
-        return SHARED.random(count, random, excludedIds);
-    }
-
-    /**
-     * Live draw that also excludes every Ability disabled in {@code config}.
-     * The caller supplies the instance so the exclusion matrix is testable
-     * with an explicit config; the seeded overload below stays pure.
-     */
-    static List<Ability> getRandomAbilities(int count, ModConfig.Instance config, String... excludedIds) {
-        return getRandomAbilities(count, ThreadLocalRandom.current(), config, excludedIds);
-    }
-
-    /** Seeded Ability-Blacklist draw behind {@link #getRandomAbilities(int, ModConfig.Instance, String...)}. */
-    static List<Ability> getRandomAbilities(int count, Random random, ModConfig.Instance config,
-                                            String... excludedIds) {
-        return SHARED.random(count, random, grantable(config), excludedIds);
-    }
-
-    /**
      * The one grant rule: a disabled Ability is never granted to a new mob —
      * by natural roll, split copy or Bequest conversion. All three paths ask
      * this question instead of deciding the disabled case themselves.
@@ -322,7 +280,7 @@ public final class AbilityRegistry {
      * minus reactive Thorns. Behind the Ability seam so HURT triggers never
      * branch on the Thorns id themselves.
      *
-     * @return an unmodifiable list, like {@link #getRandomAbilities}
+     * @return an unmodifiable list
      */
     static List<Ability> offensiveHurtAbilities(List<Ability> abilities) {
         List<Ability> result = new ArrayList<>(abilities.size());

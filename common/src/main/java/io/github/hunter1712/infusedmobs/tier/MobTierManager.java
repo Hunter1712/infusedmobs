@@ -74,8 +74,8 @@ public final class MobTierManager {
         UUID uuid = mob.getUUID();
         Rolled live = SHARED.get(uuid);
         Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
-        // The MONSTER category gates fresh rolls only: a summoned passive mob
-        // carries a saved roll, and restoring it must not depend on category.
+        // Category and Mob Blacklist gate fresh rolls only: a summoned mob
+        // carries a saved roll, and restoring it must depend on neither.
         RollDecision decision = decideRoll(live, persisted,
                 isMobBlacklisted(mob), InfusionGate.status(serverLevel),
                 mob.getType().getCategory() == MobCategory.MONSTER);
@@ -86,21 +86,21 @@ public final class MobTierManager {
         if (decision.carryLive()) {
             Platform.hooks().storeRoll(serverLevel, uuid, live);
         }
-        // Gated/blacklisted entry: drop the live entry (the carried roll
-        // above stays persisted) so triggers stop firing here — the same
-        // state a chunk reload into this level would produce.
-        if (decision.dropLive()) {
-            SHARED.remove(uuid);
-        }
 
         TrackAction action = decision.action();
         if (!action.register()) return;  // Already live-tracked — prevents stacking
 
         ModConfig.Instance config = ModConfig.get();
         if (!action.applyStats()) {
-            // Restore: the entity save already carries the boosted attribute
-            // bases, so re-applying stats would compound them.
-            register(mob, persisted, config);
+            if (action == TrackAction.RESTORE_QUIET) {
+                // Gated load: track the roll so it survives the next hop,
+                // but write no nametag — triggers check the gate per fire.
+                SHARED.put(uuid, persisted);
+            } else {
+                // Restore: the entity save already carries the boosted
+                // attribute bases, so re-applying stats would compound them.
+                register(mob, persisted, config);
+            }
             return;
         }
 
@@ -121,11 +121,14 @@ public final class MobTierManager {
     /**
      * What a Tier assignment does: register the roll and/or apply stats.
      * Restore registers but never applies stats — the entity save already
-     * carries the boosted attribute bases.
+     * carries the boosted attribute bases. RESTORE_QUIET is the gated-load
+     * restore: tracked live (so the roll can carry onward) but with no
+     * nametag, because abilities must not fire while gated.
      */
     enum TrackAction {
         SKIP(false, false),
         RESTORE(true, false),
+        RESTORE_QUIET(true, false),
         ROLL(true, true);
 
         private final boolean register;
@@ -157,38 +160,39 @@ public final class MobTierManager {
         return TrackAction.RESTORE;
     }
 
-    /**
-     * Carry flag, live-drop flag, and registration decision behind
-     * {@link #assignTier}.
-     */
-    record RollDecision(boolean carryLive, boolean dropLive, TrackAction action) {}
+    /** Carry flag and registration decision behind {@link #assignTier}. */
+    record RollDecision(boolean carryLive, TrackAction action) {}
 
     /**
      * Pure carry + gate ordering behind {@link #assignTier}. The live roll is
-     * carried across a dimension change before the blacklist and gate decide
-     * whether to register — so a gated destination still keeps its roll.
-     * Entry into a gated or blacklisted level also drops the live entry, so
-     * a carried-in mob stops firing there exactly as if it had chunk-loaded.
-     * The category flag gates fresh rolls only; restoring a saved roll (the
-     * summon-command case for passive mobs) is always allowed.
+     * carried across a dimension change before the gate decides — so a gated
+     * destination still keeps its copy, and the live entry is never dropped:
+     * triggers check the gate per fire instead. A persisted real roll loading
+     * into a gated level registers quietly, so its next hop onward carries
+     * rather than re-rolls. The category and Mob Blacklist flags gate fresh
+     * rolls only; restoring a saved roll (the summon-command case) always
+     * works, and a live roll is never disturbed by either flag.
      */
     static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
                                    InfusionGate.Status gate, boolean monsterCategory) {
         boolean carryLive = live != null && !live.equals(persisted);
-        if (blacklisted || gate != InfusionGate.Status.ACTIVE) {
-            return new RollDecision(carryLive, live != null, TrackAction.SKIP);
+        if (gate != InfusionGate.Status.ACTIVE) {
+            boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);
+            TrackAction gated = live == null && realPersisted
+                    ? TrackAction.RESTORE_QUIET : TrackAction.SKIP;
+            return new RollDecision(carryLive, gated);
         }
         TrackAction action = trackAction(live != null, persisted);
-        if (!monsterCategory && action == TrackAction.ROLL) {
+        if (action == TrackAction.ROLL && (!monsterCategory || blacklisted)) {
             action = TrackAction.SKIP;
         }
-        return new RollDecision(carryLive, false, action);
+        return new RollDecision(carryLive, action);
     }
 
     /**
      * The roll a query should see: live state wins, the persisted roll fills
      * in when the mob is not live-tracked (e.g. it loaded while gated off).
-     * Pure core behind {@link #getTier} and {@link #isSplitCopy}.
+     * Pure core behind {@link #rollOf}.
      */
     static Rolled effectiveRoll(Rolled live, Rolled persisted) {
         return live != null ? live : persisted;
@@ -224,8 +228,11 @@ public final class MobTierManager {
      * before reaching this method, so no second decision lives here.
      */
     public static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
+        // Preserve the current health share: a fresh summon is at full, a
+        // Bequest convert is an already-damaged mob and must not be healed.
+        double healthFraction = preservedFraction(mob.getHealth(), mob.getMaxHealth());
         Rolled rolled = track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
-                ModConfig.get().forTier(tier).healthMultiplier(), 1.0, ModConfig.get());
+                ModConfig.get().forTier(tier).healthMultiplier(), healthFraction, ModConfig.get());
 
         if (mob.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, mob.getUUID(), rolled);
@@ -286,6 +293,16 @@ public final class MobTierManager {
         NametagPresentation.setNametag(mob, NametagPresentation.text(rolled,
                 NametagPresentation.abilityNames(abilities), NametagPresentation.entityTypeName(mob)),
                 config.showNametags());
+    }
+
+    /**
+     * Current health as a share of max, clamped to [0, 1]. An unknown max
+     * (or NaN health) falls back to full — the fresh-spawn case.
+     */
+    static double preservedFraction(float health, float maxHealth) {
+        if (!(maxHealth > 0) || Float.isNaN(health)) return 1.0;
+        double fraction = (double) health / maxHealth;
+        return fraction < 0.0 ? 0.0 : Math.min(fraction, 1.0);
     }
 
     private static List<String> idsOf(List<Ability> abilities) {
@@ -412,16 +429,17 @@ public final class MobTierManager {
 
     /**
      * Pure removal policy behind {@link #applyRemoval}. Chunk/player unloads
-     * clear live state only; despawn clears both; death and dimension changes
-     * are left to their existing paths (DEATH abilities need the roll, and a
-     * dimension change carries live state into the destination level).
+     * clear live state only; despawn and kill clear both (/kill removes with
+     * KILLED without firing death, so it cannot wait for that path); a
+     * dimension change clears the origin level's saved copy only — the live
+     * roll carries into the destination level and is stored there on load.
      */
     static RemovalPlan removalPlan(Entity.RemovalReason reason) {
         if (reason == null) return new RemovalPlan(true, false);
         return switch (reason) {
             case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> new RemovalPlan(true, false);
-            case DISCARDED -> new RemovalPlan(true, true);
-            case KILLED, CHANGED_DIMENSION -> new RemovalPlan(false, false);
+            case DISCARDED, KILLED -> new RemovalPlan(true, true);
+            case CHANGED_DIMENSION -> new RemovalPlan(false, true);
         };
     }
 
@@ -433,12 +451,16 @@ public final class MobTierManager {
     static void applyRemoval(Entity.RemovalReason reason, UUID uuid,
                              InfusedRegistry live, Consumer<UUID> clearPersisted) {
         RemovalPlan plan = removalPlan(reason);
-        if (!plan.clearLive()) return;
-        live.remove(uuid);
+        if (plan.clearLive()) {
+            live.remove(uuid);
+        }
         if (plan.clearPersisted()) {
             clearPersisted.accept(uuid);
-            // Terminal removal: the nametag record dies with the roll.
-            NametagPresentation.forget(uuid);
+            if (plan.clearLive()) {
+                // Terminal removal: the nametag record dies with the roll.
+                // A dimension change keeps live state, so its record stays.
+                NametagPresentation.forget(uuid);
+            }
         }
     }
 
@@ -459,36 +481,12 @@ public final class MobTierManager {
     /** Clears all live tracking on server stop; persisted rolls stay. */
     public static void clearLiveState() {
         SHARED.clear();
+        NametagPresentation.clearRecords();
     }
 
     // ========================================
     // Queries
     // ========================================
-
-    /**
-     * Returns the tier assigned to this mob, or null (split copy / untracked).
-     * Falls back to the persisted roll when the mob is not live-tracked, so a
-     * mob that loaded while gated off still reads as already tiered.
-     */
-    public static MobTier getTier(Mob mob) {
-        return rollOf(mob) instanceof Rolled.Tiered tiered ? tiered.tier() : null;
-    }
-
-    /**
-     * Returns true if this mob is a Rupture split copy (Cinder stats, no
-     * Tier), live-tracked or only persisted.
-     */
-    public static boolean isSplitCopy(Mob mob) {
-        return rollOf(mob) instanceof Rolled.Split;
-    }
-
-    /** Returns true if this mob has an ability with the given id. */
-    public static boolean hasAbility(Mob mob, String id) {
-        for (Ability ability : liveAbilities(mob.getUUID())) {
-            if (ability.id().equals(id)) return true;
-        }
-        return false;
-    }
 
     /** Resolves the tracked roll's ability ids to live objects (empty when untracked). */
     private static List<Ability> liveAbilities(UUID uuid) {
@@ -552,7 +550,6 @@ public final class MobTierManager {
     /** Clears all tracking. Test-only — live code untracks per mob. */
     public static void clearForTests() {
         clearLiveState();
-        NametagPresentation.clearForTests();
     }
 
     /** Tracked snapshot handed to the nametag presentation seam. */

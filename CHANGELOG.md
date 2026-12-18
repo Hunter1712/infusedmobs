@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Config wrong-type crash** — text in a numeric field (e.g. `"spawnChance": "high"`) no longer crashes server start; the field takes its default and the rest of the file survives.
+- **Gate enforcement at fire time** — turning `infusedmobs:enabled` off or blacklisting a dimension now stops hurt and tick abilities for already-loaded mobs, matching death abilities. A mob carried through a gated dimension into an active one keeps its exact roll instead of re-rolling (which stacked its health multiplier).
+- **Summon bypass restored** — `/infusedmobs summon` of a Mob-Blacklisted type keeps its tier and abilities, including after chunk reloads; the Mob Blacklist now gates fresh natural rolls only.
+- **`/kill` cleanup** — mobs removed with `/kill` no longer leak their live and saved roll state.
+- **Bequest conversion** — converted mobs keep their current health share instead of being healed to full.
+- **Saved-roll hygiene** — a mob changing dimension no longer leaves its roll behind in the origin dimension's save; the 26.x legacy save import reads with a bounded memory quota; nametag records clear on server stop.
+- **Config ceilings** — effect durations, fire seconds, and armor damage now clamp to sane maximums instead of growing without bound.
+
 ## [2.11.4] - 2026-12-15
 
 ### Added

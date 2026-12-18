@@ -45,11 +45,25 @@ jobs:
         run: chmod +x ./gradlew
       - name: build ${{ matrix.project }} (Java ${{ matrix.java }})
         run: ./gradlew ${{ matrix.task }} --info
+      # Compile-only checks miss mixin/adapter runtime breaks; start each
+      # version's dedicated server headless and require it to reach Done.
+      # The server then idles until the timeout stops it — the Done line in
+      # a fresh log is the pass condition.
+      - name: smoke-start server (${{ matrix.project }})
+        if: matrix.project != 'common'
+        run: |
+          mkdir -p versions/${{ matrix.project }}/run/logs
+          printf 'eula=true\n' > versions/${{ matrix.project }}/run/eula.txt
+          rm -f versions/${{ matrix.project }}/run/logs/latest.log
+          timeout 180 ./gradlew :${{ matrix.project }}:runServer --console=plain > smoke.log 2>&1 || true
+          grep -q 'Done (' versions/${{ matrix.project }}/run/logs/latest.log
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.project }}-Artifacts
-          path: ${{ matrix.project }}/build/libs/
+          path: |
+            ${{ matrix.project }}/build/libs/
+            versions/${{ matrix.project }}/build/libs/
 
   docs-lint:
     runs-on: ubuntu-24.04

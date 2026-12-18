@@ -15,8 +15,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Spawns 2 copies of the dying mob's entity type at 60% max health.
@@ -55,51 +53,31 @@ public final class SplitEffect {
         Vec3 origin = mob.position();
         boolean requireFooting = mob.onGround();
         Set<Vec3> taken = new HashSet<>();
-        spawnCopies(COPY_COUNT,
-                () -> {
-                    Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
-                    return raw instanceof Mob copy ? copy : null;
-                },
-                copy -> {
-                    // Placement owns the final spot, corpse-position fallback included.
-                    Vec3 spot = SafePlacement.findNearbyOrOrigin(level, copy, origin, requireFooting, taken);
-                    taken.add(spot);
-                },
-                // Finalise before the copy enters the world: Warden (and
-                // other brain-driven mobs) seed spawn-time state here.
-                copy -> Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT),
-                // Registers the copy (split-copy entry) BEFORE it enters the
-                // world, so the spawn handler won't roll a tier for it.
-                assigner,
-                copy -> level.addFreshEntity(copy),
-                // A copy that never entered the world must not stay tracked.
-                MobTierManager::removeMob);
-    }
-
-    /**
-     * Spawn loop behind {@link #apply(LivingEntity, Consumer)}: each copy
-     * runs the shared spawn-and-register sequence
-     * ({@link MobTierManager#attemptSpawn}) with an always-placing placer —
-     * Rupture copies fall back to the corpse's position instead of failing.
-     *
-     * @return the number of copies actually added
-     */
-    static <M> int spawnCopies(int count, Supplier<? extends M> spawner,
-                               Consumer<? super M> placer, Consumer<? super M> finalizer,
-                               Consumer<? super M> assigner,
-                               Predicate<? super M> adder, Consumer<? super M> onAddFailure) {
-        int spawned = 0;
-        for (int i = 0; i < count; i++) {
-            if (MobTierManager.attemptSpawn(spawner,
+        // Each copy runs the shared spawn-and-register sequence with an
+        // always-placing placer: Rupture copies fall back to the corpse's
+        // position instead of failing placement.
+        for (int i = 0; i < COPY_COUNT; i++) {
+            MobTierManager.attemptSpawn(
+                    () -> {
+                        Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
+                        return raw instanceof Mob copy ? copy : null;
+                    },
                     copy -> {
-                        placer.accept(copy);
+                        // Placement owns the final spot, corpse-position fallback included.
+                        Vec3 spot = SafePlacement.findNearbyOrOrigin(level, copy, origin, requireFooting, taken);
+                        taken.add(spot);
                         return true;
                     },
-                    finalizer, assigner, adder, onAddFailure) == MobTierManager.SpawnOutcome.SPAWNED) {
-                spawned++;
-            }
+                    // Finalise before the copy enters the world: Warden (and
+                    // other brain-driven mobs) seed spawn-time state here.
+                    copy -> Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT),
+                    // Registers the copy (split-copy entry) BEFORE it enters the
+                    // world, so the spawn handler won't roll a tier for it.
+                    assigner,
+                    copy -> level.addFreshEntity(copy),
+                    // A copy that never entered the world must not stay tracked.
+                    MobTierManager::removeMob);
         }
-        return spawned;
     }
 
     /**

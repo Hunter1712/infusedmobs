@@ -84,6 +84,31 @@ public final class ModConfig {
     private static final Type CHANCE_MULTIPLIER_MAP = new TypeToken<Map<String, Double>>() {}.getType();
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
+            // Wrong-typed numbers (e.g. "spawnChance": "high" from a hand edit)
+            // read as 0 = missing, so backfill substitutes the default and the
+            // rest of the file survives. Gson otherwise lets NumberFormatException
+            // escape fromJson, which would crash startup.
+            .registerTypeAdapter(double.class, (JsonDeserializer<Double>) (json, type, ctx) -> {
+                try {
+                    return json.getAsDouble();
+                } catch (RuntimeException malformed) {
+                    return 0.0;
+                }
+            })
+            .registerTypeAdapter(float.class, (JsonDeserializer<Float>) (json, type, ctx) -> {
+                try {
+                    return json.getAsFloat();
+                } catch (RuntimeException malformed) {
+                    return 0.0f;
+                }
+            })
+            .registerTypeAdapter(int.class, (JsonDeserializer<Integer>) (json, type, ctx) -> {
+                try {
+                    return json.getAsInt();
+                } catch (RuntimeException malformed) {
+                    return 0;
+                }
+            })
             // Non-numeric multiplier values become null, then clamped() drops
             // them with a warning — one bad number must not discard the file.
             .registerTypeAdapter(CHANCE_MULTIPLIER_MAP, (JsonDeserializer<Map<String, Double>>) (json, type, ctx) -> {
@@ -187,7 +212,10 @@ public final class ModConfig {
         if (json == null) return null;
         try {
             return GSON.fromJson(json, Instance.class);
-        } catch (JsonSyntaxException malformed) {
+        } catch (RuntimeException malformed) {
+            // RuntimeException covers parsers that escape Gson's own wrapping
+            // (e.g. NumberFormatException from a numeric field) — a corrupt
+            // file must take the repair path, never crash the caller.
             return null;
         }
     }
@@ -424,6 +452,15 @@ public final class ModConfig {
         /** Per-dimension chance multiplier ceiling — 10× the default rate is already extreme. */
         private static final double MAX_CHANCE_MULTIPLIER = 10.0;
 
+        /**
+         * Duration/damage ceilings — far above sane tuning (an hour of ticks,
+         * an hour of fire, more durability than any armor has), low enough
+         * that one extra zero cannot make an effect effectively permanent.
+         */
+        private static final int MAX_EFFECT_DURATION = 72_000;
+        private static final int MAX_FIRE_SECONDS = 3_600;
+        private static final int MAX_ARMOR_DAMAGE = 10_000;
+
         /** Combust explosion power range — 0.5 is a pop, 10 dwarfs TNT (4.0). */
         private static final float MIN_EXPLOSION_POWER = 0.5f;
         private static final float MAX_EXPLOSION_POWER = 10.0f;
@@ -476,12 +513,12 @@ public final class ModConfig {
             }
             return toBuilder()
                     .cinder(cinderFixed).shade(shadeFixed).doom(doomFixed).voidTier(voidFixed)
-                    .hurtEffectDuration(clampMin("hurtEffectDuration", hurtEffectDuration, 1, warnings))
+                    .hurtEffectDuration(clampRange("hurtEffectDuration", hurtEffectDuration, 1, MAX_EFFECT_DURATION, warnings))
                     .hurtEffectAmplifier(clampRange("hurtEffectAmplifier", hurtEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
-                    .tickEffectDuration(clampMin("tickEffectDuration", tickEffectDuration, 1, warnings))
+                    .tickEffectDuration(clampRange("tickEffectDuration", tickEffectDuration, 1, MAX_EFFECT_DURATION, warnings))
                     .tickEffectAmplifier(clampRange("tickEffectAmplifier", tickEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
-                    .infernoFireSeconds(clampMin("infernoFireSeconds", infernoFireSeconds, 1, warnings))
-                    .acidArmorDamage(clampMin("acidArmorDamage", acidArmorDamage, 1, warnings))
+                    .infernoFireSeconds(clampRange("infernoFireSeconds", infernoFireSeconds, 1, MAX_FIRE_SECONDS, warnings))
+                    .acidArmorDamage(clampRange("acidArmorDamage", acidArmorDamage, 1, MAX_ARMOR_DAMAGE, warnings))
                     .combustExplosionPower(clampExplosion(combustExplosionPower, warnings))
                     .worldBlacklist(clampedBlacklist("worldBlacklist", worldBlacklist, warnings))
                     .mobBlacklist(clampedBlacklist("mobBlacklist", mobBlacklist, warnings))
@@ -526,15 +563,6 @@ public final class ModConfig {
                 warnings.add("Config field '" + field + "' out of range (" + value
                         + ") — clamped to " + MAX_MULTIPLIER + ".");
                 return MAX_MULTIPLIER;
-            }
-            return value;
-        }
-
-        private static int clampMin(String field, int value, int min, List<String> warnings) {
-            if (value < min) {
-                warnings.add("Config field '" + field + "' out of range (" + value
-                        + ") — clamped to " + min + ".");
-                return min;
             }
             return value;
         }

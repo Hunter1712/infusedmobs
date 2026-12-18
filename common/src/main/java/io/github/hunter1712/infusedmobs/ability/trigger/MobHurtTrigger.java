@@ -3,8 +3,10 @@ package io.github.hunter1712.infusedmobs.ability.trigger;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
 import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -52,12 +54,23 @@ public final class MobHurtTrigger {
     ) {
         if (blocked) return;            // Shield block negates abilities
         if (source.is(DamageTypes.THORNS)) return;  // Reflection damage — never re-trigger abilities
+        // Fire-time gate: toggling the gamerule or world blacklist must stop
+        // already-loaded mobs, not just future spawns. (After the blocked
+        // return so the null-entity blocked path stays untouched.)
+        if (!gateActive(entity)) return;
 
         if (entity instanceof Mob mob) {
             onMobDamagedByPlayer(mob, source, damageTaken);
         } else if (entity instanceof Player player) {
             onPlayerDamagedByMob(player, source, damageTaken);
         }
+    }
+
+    /** True when infusion is active in the entity's level (null/client = inactive). */
+    private static boolean gateActive(LivingEntity entity) {
+        return entity != null
+                && entity.level() instanceof ServerLevel level
+                && InfusionGate.status(level) == InfusionGate.Status.ACTIVE;
     }
 
     /** Player hit an Infused Mob — fire its Thorns Ability exactly once if present. */

@@ -108,6 +108,24 @@ class ModConfigClampTest {
     }
 
     @Test
+    void durationsAndDamageClampToCeilings() {
+        // One extra zero must not turn a 3-second effect into an hour-long
+        // one: durations cap at 72,000 ticks (1h), fire at 3,600s, armor
+        // damage at 10,000 — far above sane tuning, below "permanent".
+        var instance = InstanceBuilder.valid()
+                .hurtDuration(Integer.MAX_VALUE).tickDuration(999_999)
+                .infernoSeconds(999_999).acidDamage(Integer.MAX_VALUE)
+                .build();
+
+        ModConfig.Instance fixed = clamped(instance);
+        assertEquals(72_000, fixed.hurtEffectDuration());
+        assertEquals(72_000, fixed.tickEffectDuration());
+        assertEquals(3_600, fixed.infernoFireSeconds());
+        assertEquals(10_000, fixed.acidArmorDamage());
+        assertEquals(4, clampWarnings(instance).size());
+    }
+
+    @Test
     void missingTierRestoresDefaults() {
         var instance = InstanceBuilder.valid().cinder(null).build();
 
