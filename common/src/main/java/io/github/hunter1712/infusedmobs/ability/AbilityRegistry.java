@@ -234,6 +234,15 @@ public final class AbilityRegistry {
     }
 
     /**
+     * Adds the eligibility count seam beside {@link #draw}: how many
+     * Abilities one recipient can receive after its declared exclusions and
+     * the Ability Blacklist.
+     */
+    public static int eligibleCount(Recipient recipient, ModConfig.Instance config) {
+        return SHARED.eligibleCount(recipient, grantable(config));
+    }
+
+    /**
      * Draws the single random Ability for a Rupture split copy through
      * {@link Recipient#SPLIT_COPY}: Rupture and Bequest declare themselves
      * excluded for copies at registration, so a copy can never split
@@ -388,6 +397,16 @@ public final class AbilityRegistry {
      */
     public Predicate<String> eligibility(Recipient recipient, Predicate<String> grantable) {
         return id -> grantable.test(id) && !excludedFrom(id, recipient);
+    }
+
+    /** Number of pooled Abilities a recipient could draw under the given grant rule. */
+    public int eligibleCount(Recipient recipient, Predicate<String> grantable) {
+        Predicate<String> eligible = eligibility(recipient, grantable);
+        int count = 0;
+        for (Ability ability : all) {
+            if (eligible.test(ability.id())) count++;
+        }
+        return count;
     }
 
     private boolean excludedFrom(String id, Recipient recipient) {

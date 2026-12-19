@@ -118,7 +118,9 @@ public final class MobTierManager {
         }
 
         double chanceMultiplier = config.chanceMultiplier(Platform.hooks().dimensionId(serverLevel));
-        MobTier tier = decideTier(mob.getRandom().nextDouble(), chanceMultiplier, config);
+        MobTier tier = decideTier(mob.getRandom().nextDouble(), chanceMultiplier, config,
+                naturalTierEligibility(config,
+                        recipient -> AbilityRegistry.eligibleCount(recipient, config)));
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
             List<Ability> abilities = drawTierAbilities(tier, tierConfig.abilityCount(), config);
@@ -280,26 +282,53 @@ public final class MobTierManager {
     }
 
     /**
+     * Pure natural-Tier eligibility rule: a Tier is rollable only when the
+     * recipient pool (after recipient exclusions and the Ability Blacklist)
+     * can supply its configured Ability count, so every rolled Tier is
+     * filled in full and always has at least one Ability. Cinder draws from
+     * {@code NATURAL_CINDER}; the higher Tiers draw from
+     * {@code NATURAL_HIGHER}.
+     */
+    static java.util.function.Predicate<MobTier> naturalTierEligibility(
+            ModConfig.Instance config,
+            java.util.function.ToIntFunction<AbilityRegistry.Recipient> eligibleCount) {
+        return tier -> {
+            AbilityRegistry.Recipient recipient = tier == MobTier.CINDER
+                    ? AbilityRegistry.Recipient.NATURAL_CINDER
+                    : AbilityRegistry.Recipient.NATURAL_HIGHER;
+            return eligibleCount.applyAsInt(recipient) >= config.forTier(tier).abilityCount();
+        };
+    }
+
+    /**
      * Pure Tier-roll decision behind {@link #assignTier}: one uniform roll in
      * {@code [0,1)} is compared against disjoint intervals sized by each
-     * Tier's configured spawn chance, so the effective share of each Tier
-     * equals its configured chance and the remainder rolls nothing.
-     * Rarest first (Void, Doom, Shade, then Cinder) so over-budget configs
-     * truncate the common Tier first, never the rare one.
+     * eligible Tier's configured spawn chance, so the effective share of each
+     * eligible Tier equals its configured chance and the remainder rolls
+     * nothing. Ineligible Tiers get a zero interval and are excluded from the
+     * total, so scaling and renormalisation operate only over the remaining
+     * Tiers. Rarest first (Void, Doom, Shade, then Cinder).
      * <p>
      * The caller's dimension chance multiplier scales every interval
      * together, so the Tier ratios stay intact. When the scaled total would
-     * pass 100% the intervals are renormalised to total exactly 100%; a
-     * multiplier of {@code 1.0} leaves today's distribution untouched.
+     * pass 100% the intervals are proportionally renormalised to total
+     * exactly 100%; a multiplier of {@code 1.0} leaves the distribution
+     * untouched.
      *
      * @param chanceMultiplier the dimension's configured multiplier
+     * @param eligible         which Tiers have enough eligible Abilities
      * @return the rolled Tier, or null for nothing
      */
-    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config) {
-        double voidChance = config.forTier(MobTier.VOID).spawnChance();
-        double doom = config.forTier(MobTier.DOOM).spawnChance();
-        double shade = config.forTier(MobTier.SHADE).spawnChance();
-        double cinder = config.forTier(MobTier.CINDER).spawnChance();
+    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config,
+                              java.util.function.Predicate<MobTier> eligible) {
+        double voidChance = eligible.test(MobTier.VOID)
+                ? config.forTier(MobTier.VOID).spawnChance() : 0.0;
+        double doom = eligible.test(MobTier.DOOM)
+                ? config.forTier(MobTier.DOOM).spawnChance() : 0.0;
+        double shade = eligible.test(MobTier.SHADE)
+                ? config.forTier(MobTier.SHADE).spawnChance() : 0.0;
+        double cinder = eligible.test(MobTier.CINDER)
+                ? config.forTier(MobTier.CINDER).spawnChance() : 0.0;
         double total = voidChance + doom + shade + cinder;
         double scale = chanceMultiplier;
         if (total > 0.0 && total * scale > 1.0) scale = 1.0 / total;
@@ -312,6 +341,11 @@ public final class MobTierManager {
         if (roll < voidChance + doom + shade) return MobTier.SHADE;
         if (roll < voidChance + doom + shade + cinder) return MobTier.CINDER;
         return null;
+    }
+
+    /** Overload treating every Tier as eligible (existing pure callers/tests). */
+    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config) {
+        return decideTier(roll, chanceMultiplier, config, tier -> true);
     }
 
     /**
