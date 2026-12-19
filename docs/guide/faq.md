@@ -55,7 +55,6 @@ That happens when it's **malformed JSON**, **missing fields**, or has **out-of-r
 Any of:
 - `/gamerule infusedmobs:enabled false` (per world save)
 - add the dimension to `worldBlacklist`
-- set every `spawnChance` value (including `void`) to `0` (though the gamerule/blacklist is cleaner)
 
 **How do I keep only certain mobs vanilla?**
 Add them to `mobBlacklist`, via config or `/infusedmobs mob add <entity>`. Namespace wildcards (`spiders:*`) work too but are config-file only. Note this affects **natural** rolls only; `/infusedmobs summon` still works. See [configuration.md](configuration.md#mob-blacklist).
