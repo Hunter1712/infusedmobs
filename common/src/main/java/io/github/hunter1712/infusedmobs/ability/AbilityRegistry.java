@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +50,9 @@ public final class AbilityRegistry {
 
     /** The Bequest Ability id, excluded from Cinder and split-copy draws so support always has threat to migrate. */
     public static final String BEQUEST_ID = "bequest";
+
+    /** The Combust Ability id, first in the fixed DEATH order. */
+    public static final String COMBUST_ID = "combust";
 
     /**
      * Who receives a grant. Callers choose the recipient kind; the pool
@@ -110,7 +114,7 @@ public final class AbilityRegistry {
         register(RUPTURE_ID, "Rupture", TriggerType.DEATH, (mob, target, damage) -> SplitEffect.apply(mob),
                 Set.of(Recipient.SPLIT_COPY));
 
-        register("combust", "Combust", TriggerType.DEATH, (mob, target, damage) -> CombustEffect.apply(mob));
+        register(COMBUST_ID, "Combust", TriggerType.DEATH, (mob, target, damage) -> CombustEffect.apply(mob));
 
         // Bequest: support with nothing to migrate as a lone Cinder Ability,
         // dead weight on a split copy, and consumed — never inherited — by
@@ -284,6 +288,28 @@ public final class AbilityRegistry {
     }
 
     /**
+     * DEATH Abilities in their fixed firing order: Combust, then Rupture,
+     * then Bequest, then any other DEATH Ability in stored order. Copies and
+     * converts therefore spawn after the parent's blast and take no damage
+     * from it.
+     */
+    static List<Ability> deathOrder(List<Ability> abilities) {
+        List<Ability> result = forTrigger(abilities, TriggerType.DEATH);
+        result.sort(Comparator.comparingInt(ability -> deathPriority(ability.id())));
+        return result;
+    }
+
+    /** Position in the fixed DEATH order; unknown DEATH Abilities keep stored order after the known three. */
+    private static int deathPriority(String id) {
+        return switch (id) {
+            case COMBUST_ID -> 0;
+            case RUPTURE_ID -> 1;
+            case BEQUEST_ID -> 2;
+            default -> 3;
+        };
+    }
+
+    /**
      * Returns the offensive HURT abilities in {@code abilities}: HURT trigger
      * minus reactive Thorns. Behind the Ability seam so HURT triggers never
      * branch on the Thorns id themselves.
@@ -339,7 +365,7 @@ public final class AbilityRegistry {
                 }
             }
             case DEATH -> {
-                for (Ability ability : forTrigger(abilities, TriggerType.DEATH)) {
+                for (Ability ability : deathOrder(abilities)) {
                     ability.effect().apply(mob, target, 0f);
                 }
             }

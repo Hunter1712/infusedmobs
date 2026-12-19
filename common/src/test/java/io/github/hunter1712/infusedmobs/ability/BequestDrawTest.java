@@ -102,7 +102,7 @@ class BequestDrawTest {
     }
 
     @Test
-    void fireDeathKeepsRolledOrderWithBequest() {
+    void fireDeathSetsFixedOrderWithBequest() {
         List<String> applied = new ArrayList<>();
         Ability rupture = new Ability("rupture", "rupture", TriggerType.DEATH,
                 (mob, target, damage) -> applied.add("rupture"));
@@ -114,6 +114,6 @@ class BequestDrawTest {
         AbilityRegistry.fireForTrigger(
                 List.of(rupture, combust, bequest), TriggerType.DEATH, null, null, 0f);
 
-        assertEquals(List.of("rupture", "combust", "bequest"), applied);
+        assertEquals(List.of("combust", "rupture", "bequest"), applied);
     }
 }
