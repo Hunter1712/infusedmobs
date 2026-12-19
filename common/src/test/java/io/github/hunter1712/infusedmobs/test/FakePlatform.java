@@ -22,6 +22,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -66,6 +69,8 @@ public final class FakePlatform implements PlatformHooks {
     public PlatformHooks.DeathHandler deathHandler;
 
     private final TierRollStore rolls = new TierRollStore();
+    private final Set<Mob> plainStamps =
+            Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** Records token applications without touching Minecraft state. */
     public final class FakeToken implements EffectToken {
@@ -221,5 +226,20 @@ public final class FakePlatform implements PlatformHooks {
     @Override
     public void clearRoll(ServerLevel level, UUID uuid) {
         rolls.remove(uuid);
+    }
+
+    @Override
+    public boolean hasPlainStamp(Mob mob) {
+        return plainStamps.contains(mob);
+    }
+
+    @Override
+    public void markPlain(Mob mob) {
+        plainStamps.add(mob);
+    }
+
+    @Override
+    public void clearPlainStamp(Mob mob) {
+        plainStamps.remove(mob);
     }
 }

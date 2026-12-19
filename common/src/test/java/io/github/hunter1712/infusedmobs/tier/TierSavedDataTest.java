@@ -102,9 +102,10 @@ class TierSavedDataTest {
         store.setRolled(java.util.UUID.randomUUID(), rolled);
         // A second UUID to prove per-UUID storage
         java.util.UUID other = java.util.UUID.randomUUID();
-        store.setRolled(other, new Rolled.Nothing());
+        var split = new Rolled.Split(List.of("ward"));
+        store.setRolled(other, split);
 
-        assertTrue(store.getRolled(other) instanceof Rolled.Nothing);
+        assertEquals(split, store.getRolled(other));
     }
 
     // ========================================

@@ -344,12 +344,34 @@ class VersionShimParityTest {
             assertEquals(split, fake.loadRoll(null, splitId),
                     "split persistence diverged through the seam");
             assertEquals(nothing, fake.loadRoll(null, nothingId),
-                    "nothing persistence diverged through the seam");
+                    "legacy nothing persistence diverged through the seam");
 
             fake.clearRoll(null, tieredId);
             assertNull(fake.loadRoll(null, tieredId),
                     "persistence cleanup diverged through the seam");
         }
+    }
+
+    @Test
+    void plainStampThroughSeam() {
+        FakePlatform first = new FakePlatform();
+        FakePlatform second = new FakePlatform();
+        Platform.setProvider(first);
+
+        assertTrue(!Platform.hooks().hasPlainStamp(null),
+                "fresh mob must have no plain stamp");
+        Platform.hooks().markPlain(null);
+        assertTrue(Platform.hooks().hasPlainStamp(null),
+                "stamp write/read must round-trip through the seam");
+        Platform.hooks().clearPlainStamp(null);
+        assertTrue(!Platform.hooks().hasPlainStamp(null),
+                "stamp clear must overwrite a prior plain verdict");
+        assertTrue(!second.hasPlainStamp(null),
+                "stamp state must stay isolated per platform instance");
+
+        Platform.setProvider(second);
+        assertTrue(!Platform.hooks().hasPlainStamp(null),
+                "stamp must not leak across platform providers");
     }
 
     // ========================================

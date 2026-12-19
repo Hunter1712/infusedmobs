@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
+import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -8,6 +9,8 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.ResourceArgument;
@@ -51,6 +54,14 @@ import java.util.function.Predicate;
  * by the ADR-0007 copy policy).
  */
 public final class VersionPlatform implements PlatformHooks {
+
+    /** Lazy so constructing the adapter doesn't initialise attachment mixin state. */
+    private static final class PlainStampAttachment {
+        static final AttachmentType<Boolean> TYPE = AttachmentRegistry.createPersistent(
+                Identifier.fromNamespaceAndPath("infusedmobs", "plain_stamp"),
+                PlainStamp.CODEC);
+    }
+
     @Override
     public String dimensionId(ServerLevel level) {
         return level.dimension().identifier().toString();
@@ -162,6 +173,21 @@ public final class VersionPlatform implements PlatformHooks {
     @Override
     public void ignite(LivingEntity target, int seconds) {
         target.igniteForSeconds(seconds);
+    }
+
+    @Override
+    public boolean hasPlainStamp(Mob mob) {
+        return PlainStamp.isPlain(mob.getAttachedOrElse(PlainStampAttachment.TYPE, Boolean.FALSE));
+    }
+
+    @Override
+    public void markPlain(Mob mob) {
+        mob.setAttached(PlainStampAttachment.TYPE, PlainStamp.MARKER);
+    }
+
+    @Override
+    public void clearPlainStamp(Mob mob) {
+        mob.removeAttached(PlainStampAttachment.TYPE);
     }
 
     /**

@@ -242,7 +242,7 @@ public interface PlatformHooks {
         return TierSavedData.get(level).getRolled(uuid);
     }
 
-    /** Records the roll result for this UUID. Shared default, see {@link #loadRoll}. */
+    /** Records the powered roll for this UUID. Shared default, see {@link #loadRoll}. */
     default void storeRoll(ServerLevel level, UUID uuid, Rolled rolled) {
         TierSavedData.get(level).setRolled(uuid, rolled);
     }
@@ -251,4 +251,15 @@ public interface PlatformHooks {
     default void clearRoll(ServerLevel level, UUID uuid) {
         TierSavedData.get(level).remove(uuid);
     }
+
+    // ---- Plain verdict stamp (entity saved data) ----
+
+    /** True when the mob carries the invisible plain stamp in its entity data. */
+    boolean hasPlainStamp(Mob mob);
+
+    /** Writes the invisible plain stamp into the mob's entity saved data. */
+    void markPlain(Mob mob);
+
+    /** Clears the plain stamp when a powered assignment converts the mob. */
+    void clearPlainStamp(Mob mob);
 }

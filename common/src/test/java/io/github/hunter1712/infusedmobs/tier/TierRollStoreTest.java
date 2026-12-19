@@ -40,7 +40,7 @@ class TierRollStoreTest {
     void removeExistingReturnsTrueAndForgets() {
         var store = new TierRollStore();
         var id = UUID.randomUUID();
-        store.put(id, new Rolled.Nothing());
+        store.put(id, new Rolled.Split(List.of("ward")));
 
         assertTrue(store.remove(id));
         assertNull(store.get(id));
@@ -99,69 +99,16 @@ class TierRollStoreTest {
     }
 
     @Test
-    void capPrunesNothingBeforeRealRolls() {
-        var store = new TierRollStore(2);
-        var nothingId = UUID.randomUUID();
-        var tieredId = UUID.randomUUID();
-        var tiered = new Rolled.Tiered(MobTier.SHADE, List.of("hex"));
-        store.put(nothingId, new Rolled.Nothing());
-        store.put(tieredId, tiered);
+    void storeHasNoCapAndNeverPrunesEntries() {
+        var store = new TierRollStore();
+        var legacyPlainId = UUID.randomUUID();
+        store.put(legacyPlainId, new Rolled.Nothing());
+        for (int i = 0; i < 50_000; i++) {
+            store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.CINDER, List.of()));
+        }
 
-        store.put(UUID.randomUUID(), new Rolled.Split(List.of("ward")));
-
-        assertNull(store.get(nothingId));
-        assertEquals(tiered, store.get(tieredId));
-        assertEquals(2, store.snapshot().size());
-    }
-
-    @Test
-    void capPrunesOnlyEnoughEmptyRollsToReachCap() {
-        var store = new TierRollStore(2);
-        store.put(UUID.randomUUID(), new Rolled.Nothing());
-        store.put(UUID.randomUUID(), new Rolled.Nothing());
-        var tieredId = UUID.randomUUID();
-        var tiered = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
-
-        store.put(tieredId, tiered);
-
-        assertEquals(2, store.snapshot().size());
-        assertEquals(tiered, store.get(tieredId));
-        assertEquals(1, store.snapshot().values().stream()
-                        .filter(value -> value instanceof Rolled.Nothing).count(),
-                "only the excess empty roll is pruned; the rest keep their no-re-roll memory");
-    }
-
-    @Test
-    void capKeepsRealRollsBeyondCap() {
-        // Real rolls are never evicted: an evicted tiered mob would re-roll
-        // on reload and stack its health multiplier. The cap is soft.
-        var store = new TierRollStore(2);
-        var first = UUID.randomUUID();
-        var second = UUID.randomUUID();
-        var third = UUID.randomUUID();
-        store.put(first, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
-        store.put(second, new Rolled.Tiered(MobTier.SHADE, List.of("hex")));
-
-        store.put(third, new Rolled.Tiered(MobTier.DOOM, List.of("ward")));
-
-        assertEquals(3, store.snapshot().size());
-        assertEquals(new Rolled.Tiered(MobTier.CINDER, List.of("bane")), store.get(first));
-        assertEquals(new Rolled.Tiered(MobTier.SHADE, List.of("hex")), store.get(second));
-        assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("ward")), store.get(third));
-    }
-
-    @Test
-    void overwrittenNothingNoLongerPrunesAsNothing() {
-        var store = new TierRollStore(2);
-        var upgraded = UUID.randomUUID();
-        store.put(upgraded, new Rolled.Nothing());
-        store.put(UUID.randomUUID(), new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
-        // Bequest-style overwrite: the entry stops counting as an empty roll.
-        store.put(upgraded, new Rolled.Tiered(MobTier.CINDER, List.of("hex")));
-
-        store.put(UUID.randomUUID(), new Rolled.Split(List.of("ward")));
-
-        assertEquals(new Rolled.Tiered(MobTier.CINDER, List.of("hex")), store.get(upgraded));
-        assertEquals(3, store.snapshot().size());
+        assertEquals(50_001, store.snapshot().size());
+        assertEquals(new Rolled.Nothing(), store.get(legacyPlainId),
+                "legacy plain entries survive until their mob is first loaded");
     }
 }

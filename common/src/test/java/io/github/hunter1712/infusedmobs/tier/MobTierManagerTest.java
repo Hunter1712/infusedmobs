@@ -154,35 +154,8 @@ class MobTierManagerTest {
     }
 
     // ========================================
-    // trackAction / removalPlan — restore and cleanup policy
+    // removalPlan — cleanup policy
     // ========================================
-
-    @Test
-    void persistedRollRestoresWithoutApplyingStats() {
-        MobTierManager.TrackAction action = MobTierManager.trackAction(false,
-                new Rolled.Tiered(MobTier.SHADE, List.of("bane")));
-
-        assertTrue(action.register(), "persisted roll must be registered");
-        assertFalse(action.applyStats(), "restore must not multiply health again");
-    }
-
-    @Test
-    void persistedNothingSkipsAssignment() {
-        assertEquals(MobTierManager.TrackAction.SKIP,
-                MobTierManager.trackAction(false, new Rolled.Nothing()));
-    }
-
-    @Test
-    void liveStateSkipsAssignment() {
-        assertEquals(MobTierManager.TrackAction.SKIP, MobTierManager.trackAction(true, null));
-        assertEquals(MobTierManager.TrackAction.SKIP,
-                MobTierManager.trackAction(true, new Rolled.Nothing()));
-    }
-
-    @Test
-    void noStateRollsAndAppliesStats() {
-        assertEquals(MobTierManager.TrackAction.ROLL, MobTierManager.trackAction(false, null));
-    }
 
     @Test
     void chunkUnloadClearsLiveOnly() {
@@ -225,16 +198,23 @@ class MobTierManagerTest {
     }
 
     // ========================================
-    // decideRoll — carry + gate ordering behind assignTier
+    // decideRoll — first evaluation, carry + gate ordering behind assignTier
     // ========================================
 
     private static final Rolled.Tiered LIVE = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
-    private static final Rolled.Nothing PERSISTED_NONE = new Rolled.Nothing();
+    private static final Rolled.Nothing LEGACY_PLAIN = new Rolled.Nothing();
+
+    private static MobTierManager.RollDecision decide(Rolled live, Rolled persisted,
+                                                      boolean blacklisted,
+                                                      InfusionGate.Status gate,
+                                                      boolean monster) {
+        return MobTierManager.decideRoll(live, persisted, blacklisted, gate, monster, false);
+    }
 
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenBlacklisted() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE, true);
+        MobTierManager.RollDecision decision = decide(
+                LIVE, null, true, InfusionGate.Status.ACTIVE, true);
 
         assertTrue(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -242,8 +222,8 @@ class MobTierManagerTest {
 
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenGatedOff() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, false, InfusionGate.Status.RULE_DISABLED, true);
+        MobTierManager.RollDecision decision = decide(
+                LIVE, null, false, InfusionGate.Status.RULE_DISABLED, true);
 
         assertTrue(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -251,7 +231,7 @@ class MobTierManagerTest {
 
     @Test
     void matchingLiveAndPersistedRollsAreNotCarried() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+        MobTierManager.RollDecision decision = decide(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
@@ -259,12 +239,24 @@ class MobTierManagerTest {
     }
 
     @Test
-    void blacklistedFreshMobSkipsWithoutCarrying() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+    void blacklistedFreshMonsterStampsPlainWithoutCarrying() {
+        MobTierManager.RollDecision decision = decide(
                 null, null, true, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action());
+    }
+
+    @Test
+    void gatedFreshMonsterStampsPlain() {
+        for (InfusionGate.Status gate : List.of(
+                InfusionGate.Status.WORLD_BLACKLISTED, InfusionGate.Status.RULE_DISABLED)) {
+            MobTierManager.RollDecision decision = decide(null, null, false, gate, true);
+
+            assertFalse(decision.carryLive());
+            assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action(),
+                    "first sighting while gated must be plain forever: " + gate);
+        }
     }
 
     @Test
@@ -272,7 +264,7 @@ class MobTierManagerTest {
         // A mob that chunk-loads while gated must still register its roll
         // (silently — triggers check the gate at fire time), or carrying it
         // onward to an active level would re-roll it and stack its health.
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+        MobTierManager.RollDecision decision = decide(
                 null, LIVE, false, InfusionGate.Status.RULE_DISABLED, true);
 
         assertFalse(decision.carryLive());
@@ -282,27 +274,19 @@ class MobTierManagerTest {
     }
 
     @Test
-    void gatedLevelWithNoRealRollSkips() {
-        for (Rolled persisted : java.util.Arrays.asList(PERSISTED_NONE, null)) {
-            MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                    null, persisted, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
-
-            assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
-        }
-    }
-
-    @Test
     void activeLevelRestoresPersistedRollWithoutApplyingStats() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+        MobTierManager.RollDecision decision = decide(
                 null, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
         assertFalse(decision.carryLive());
         assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
+        assertTrue(decision.action().register());
+        assertFalse(decision.action().applyStats());
     }
 
     @Test
-    void activeLevelWithNoStateRolls() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+    void activeLevelWithNoStateRollsFreshMonster() {
+        MobTierManager.RollDecision decision = decide(
                 null, null, false, InfusionGate.Status.ACTIVE, true);
 
         assertEquals(MobTierManager.TrackAction.ROLL, decision.action());
@@ -312,10 +296,10 @@ class MobTierManagerTest {
     void liveRollEnteringGatedLevelStaysLive() {
         // Dropping live state here made a later hop to an active level
         // re-roll the mob. The gate is enforced at fire time instead.
-        MobTierManager.RollDecision gated = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
-        MobTierManager.RollDecision blacklisted = MobTierManager.decideRoll(
-                LIVE, PERSISTED_NONE, true, InfusionGate.Status.ACTIVE, true);
+        MobTierManager.RollDecision gated = decide(
+                LIVE, null, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
+        MobTierManager.RollDecision blacklisted = decide(
+                LIVE, null, true, InfusionGate.Status.ACTIVE, true);
 
         assertEquals(MobTierManager.TrackAction.SKIP, gated.action());
         assertEquals(MobTierManager.TrackAction.SKIP, blacklisted.action(),
@@ -327,7 +311,7 @@ class MobTierManagerTest {
         // The Mob Blacklist gates fresh natural rolls only — a roll that
         // already exists (summon bypass, or blacklisted after rolling)
         // restores like the MONSTER category gate lets passive rolls restore.
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+        MobTierManager.RollDecision decision = decide(
                 null, LIVE, true, InfusionGate.Status.ACTIVE, true);
 
         assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
@@ -335,7 +319,7 @@ class MobTierManagerTest {
 
     @Test
     void liveRollInActiveLevelStaysLive() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+        MobTierManager.RollDecision decision = decide(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
@@ -343,9 +327,9 @@ class MobTierManagerTest {
 
     @Test
     void passiveMobWithSavedRollStillRestores() {
-        MobTierManager.RollDecision tiered = MobTierManager.decideRoll(
+        MobTierManager.RollDecision tiered = decide(
                 null, LIVE, false, InfusionGate.Status.ACTIVE, false);
-        MobTierManager.RollDecision split = MobTierManager.decideRoll(
+        MobTierManager.RollDecision split = decide(
                 null, new Rolled.Split(List.of("bane")), false, InfusionGate.Status.ACTIVE, false);
 
         assertEquals(MobTierManager.TrackAction.RESTORE, tiered.action(),
@@ -354,19 +338,77 @@ class MobTierManagerTest {
     }
 
     @Test
-    void passiveMobNeverRollsFresh() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, null, false, InfusionGate.Status.ACTIVE, false);
+    void passiveMobNeverRollsOrStampsFresh() {
+        assertEquals(MobTierManager.TrackAction.SKIP,
+                decide(null, null, false, InfusionGate.Status.ACTIVE, false).action());
+        assertEquals(MobTierManager.TrackAction.SKIP,
+                decide(null, null, true, InfusionGate.Status.ACTIVE, false).action(),
+                "blacklisted fresh passive mob must not be stamped");
+        for (InfusionGate.Status gate : List.of(
+                InfusionGate.Status.WORLD_BLACKLISTED, InfusionGate.Status.RULE_DISABLED)) {
+            assertEquals(MobTierManager.TrackAction.SKIP,
+                    decide(null, null, false, gate, false).action(),
+                    "gated fresh passive mob must not be stamped: " + gate);
+        }
+    }
+
+    @Test
+    void passiveMobWithLiveRollStaysTracked() {
+        MobTierManager.RollDecision decision = decide(
+                LIVE, LIVE, false, InfusionGate.Status.ACTIVE, false);
 
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
     }
 
     @Test
-    void passiveMobWithLiveRollStaysTracked() {
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                LIVE, LIVE, false, InfusionGate.Status.ACTIVE, false);
+    void plainStampShortCircuitsEvaluationBeforeAnyRoll() {
+        // Even in an active unblocked level where a fresh monster would
+        // ROLL, an existing plain stamp skips with no carry or re-roll.
+        MobTierManager.RollDecision active = MobTierManager.decideRoll(
+                null, null, false, InfusionGate.Status.ACTIVE, true, true);
+
+        assertFalse(active.carryLive());
+        assertEquals(MobTierManager.TrackAction.SKIP, active.action());
+
+        MobTierManager.RollDecision gated = MobTierManager.decideRoll(
+                null, null, false, InfusionGate.Status.WORLD_BLACKLISTED, true, true);
+        assertEquals(MobTierManager.TrackAction.SKIP, gated.action());
+    }
+
+    @Test
+    void legacyPersistedPlainMigratesToStampInsteadOfRerolling() {
+        // Older saves stored plain outcomes centrally as Rolled.Nothing.
+        // On first load under the stamp design the mob gets stamped and the
+        // central entry is cleared; it must never be rolled again.
+        for (InfusionGate.Status gate : List.of(
+                InfusionGate.Status.ACTIVE,
+                InfusionGate.Status.WORLD_BLACKLISTED,
+                InfusionGate.Status.RULE_DISABLED)) {
+            MobTierManager.RollDecision decision = decide(null, LEGACY_PLAIN, false, gate, true);
+
+            assertFalse(decision.carryLive());
+            assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action(),
+                    "legacy plain entry must migrate to a stamp: " + gate);
+        }
+    }
+
+    @Test
+    void legacyPersistedPlainNeverStampsNonMonster() {
+        MobTierManager.RollDecision decision = decide(
+                null, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, false);
 
         assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+    }
+
+    @Test
+    void liveRollOverridesLegacyPlainEntry() {
+        MobTierManager.RollDecision decision = decide(
+                LIVE, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, true);
+
+        assertTrue(decision.carryLive(),
+                "powered live roll must carry over a stale legacy plain entry");
+        assertEquals(MobTierManager.TrackAction.SKIP, decision.action(),
+                "legacy plain must never displace a powered live roll");
     }
 
     // ========================================
@@ -411,7 +453,7 @@ class MobTierManagerTest {
     void unloadClearsLiveButNotPersistedThroughOneSeam() {
         InfusedRegistry live = new InfusedRegistry();
         java.util.UUID id = java.util.UUID.randomUUID();
-        live.put(id, new Rolled.Nothing());
+        live.put(id, new Rolled.Split(List.of("ward")));
         java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
 
         MobTierManager.applyRemoval(

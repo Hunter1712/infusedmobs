@@ -138,6 +138,12 @@ class RolledTest {
     }
 
     @Test
+    void legacyNothingKindDecodesAsPersistedPlainOutcome() {
+        assertTrue(Rolled.decode("nothing", null, List.of()) instanceof Rolled.Nothing,
+                "older saves stored plain outcomes as kind \"nothing\"");
+    }
+
+    @Test
     void nothingExposesNoTierAccessor() {
         Rolled nothing = new Rolled.Nothing();
         assertEquals("nothing", nothing.kind());

@@ -28,7 +28,8 @@ import java.util.function.Supplier;
  * Each hostile mob can be assigned a Tier on spawn, which grants it
  * a random subset of Abilities and stat multipliers. The full roll
  * (Tier, abilities, or split-copy status) is persisted via
- * {@link TierSavedData} and restored exactly on world/chunk reloads.
+ * {@link TierSavedData} and restored exactly on world/chunk reloads; plain
+ * first evaluations carry an invisible stamp in entity data instead.
  * <p>
  * Rolls are a single uniform decision (Void, Doom, Shade, then Cinder
  * intervals), so the effective shares equal the configured spawn chances —
@@ -51,15 +52,18 @@ public final class MobTierManager {
     // ========================================
 
     /**
-     * Rolls for a tier and assigns it to the mob. On a fresh roll random
-     * abilities are selected, health is multiplied, and the mob is fully
-     * healed to its new max. A persisted roll is only re-registered (Tier,
-     * abilities, nametag) — its stats come from the saved entity, so they are
-     * never multiplied twice.
+     * Evaluates a mob on load and restores or assigns its tier. A fresh
+     * roll selects random abilities, multiplies health, and fully heals the
+     * mob to its new max. A persisted powered roll is only re-registered
+     * (Tier, abilities, nametag) — its stats come from the saved entity, so
+     * they are never multiplied twice.
      * <p>
-     * The result (tier + ability ids, or "nothing") is persisted via
-     * {@link TierSavedData}: the same mob (same UUID) restores the exact
-     * same result on world or chunk reload — never re-rolled.
+     * First evaluation of a {@code MONSTER} mob is permanent: a Tiered roll
+     * is persisted via {@link TierSavedData}, and every other outcome
+     * (failed roll, Mob Blacklist, World Blacklist or gamerule off) writes
+     * the plain stamp into the mob's own entity data. A stamped mob skips
+     * all later evaluation; a legacy persisted plain entry migrates to the
+     * stamp and is cleared once.
      * <p>
      * Rupture split copies hold a persisted {@link Rolled.Split}
      * entry, so they are skipped here and never become Infused Mobs.
@@ -72,13 +76,14 @@ public final class MobTierManager {
         if (!(mob.level() instanceof ServerLevel serverLevel)) return;
 
         UUID uuid = mob.getUUID();
+        boolean stamped = Platform.hooks().hasPlainStamp(mob);
         Rolled live = SHARED.get(uuid);
-        Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
+        Rolled persisted = stamped ? null : Platform.hooks().loadRoll(serverLevel, uuid);
         // Category and Mob Blacklist gate fresh rolls only: a summoned mob
         // carries a saved roll, and restoring it must depend on neither.
         RollDecision decision = decideRoll(live, persisted,
                 isMobBlacklisted(mob), InfusionGate.status(serverLevel),
-                mob.getType().getCategory() == MobCategory.MONSTER);
+                mob.getType().getCategory() == MobCategory.MONSTER, stamped);
 
         // Dimension change: the live roll is authoritative, so carry it into
         // the destination level even when infusion is gated there. This also
@@ -88,6 +93,14 @@ public final class MobTierManager {
         }
 
         TrackAction action = decision.action();
+        if (action == TrackAction.STAMP_PLAIN) {
+            Platform.hooks().markPlain(mob);
+            if (persisted instanceof Rolled.Nothing) {
+                // Legacy central plain outcome: migrate it onto the mob once.
+                Platform.hooks().clearRoll(serverLevel, uuid);
+            }
+            return;
+        }
         if (!action.register()) return;  // Already live-tracked — prevents stacking
 
         ModConfig.Instance config = ModConfig.get();
@@ -114,8 +127,8 @@ public final class MobTierManager {
             return;
         }
 
-        // Rolled nothing — persist so we never roll again for this UUID
-        Platform.hooks().storeRoll(serverLevel, uuid, new Rolled.Nothing());
+        // Failed roll: plain forever, stored on the mob rather than the store.
+        Platform.hooks().markPlain(mob);
     }
 
     /**
@@ -129,7 +142,8 @@ public final class MobTierManager {
         SKIP(false, false, false),
         RESTORE(true, false, false),
         RESTORE_QUIET(true, false, true),
-        ROLL(true, true, false);
+        ROLL(true, true, false),
+        STAMP_PLAIN(false, false, false);
 
         private final boolean register;
         private final boolean applyStats;
@@ -155,45 +169,57 @@ public final class MobTierManager {
         }
     }
 
-    /**
-     * Pure tracking decision behind {@link #assignTier}: live state skips, an
-     * empty persisted roll skips, a real persisted roll restores without
-     * re-applying stats, and no state rolls.
-     */
-    static TrackAction trackAction(boolean liveTracked, Rolled persisted) {
-        if (liveTracked) return TrackAction.SKIP;
-        if (persisted == null) return TrackAction.ROLL;
-        if (persisted instanceof Rolled.Nothing) return TrackAction.SKIP;
-        return TrackAction.RESTORE;
-    }
-
     /** Carry flag and registration decision behind {@link #assignTier}. */
     record RollDecision(boolean carryLive, TrackAction action) {}
 
     /**
-     * Pure carry + gate ordering behind {@link #assignTier}. The live roll is
-     * carried across a dimension change before the gate decides — so a gated
-     * destination still keeps its copy, and the live entry is never dropped:
-     * triggers check the gate per fire instead. A persisted real roll loading
-     * into a gated level registers quietly, so its next hop onward carries
-     * rather than re-rolls. The category and Mob Blacklist flags gate fresh
-     * rolls only; restoring a saved roll (the summon-command case) always
-     * works, and a live roll is never disturbed by either flag.
+     * Pure carry + gate ordering behind {@link #assignTier}. A plain stamp
+     * short-circuits every later evaluation before any roll. The live roll
+     * is carried across a dimension change before the gate decides — so a
+     * gated destination still keeps its copy, and the live entry is never
+     * dropped: triggers check the gate per fire instead. A persisted powered
+     * roll loading into a gated level registers quietly, so its next hop
+     * onward carries rather than re-rolls.
+     * <p>
+     * Fresh MONSTER mobs roll only in an active, non-blacklisted level;
+     * every other first evaluation (failed roll handled after {@code ROLL},
+     * Mob Blacklist, World Blacklist, gamerule off) stamps plain forever.
+     * A legacy persisted plain outcome migrates to that stamp once. Non-
+     * MONSTER mobs are never evaluated or stamped; persisted powered rolls
+     * still restore and live rolls still carry.
      */
     static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
-                                   InfusionGate.Status gate, boolean monsterCategory) {
+                                   InfusionGate.Status gate, boolean monsterCategory,
+                                   boolean stamped) {
+        if (stamped) return new RollDecision(false, TrackAction.SKIP);
+
         boolean carryLive = live != null && !live.equals(persisted);
+        boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);
+
+        if (live == null && persisted instanceof Rolled.Nothing) {
+            return new RollDecision(false,
+                    monsterCategory ? TrackAction.STAMP_PLAIN : TrackAction.SKIP);
+        }
+
         if (gate != InfusionGate.Status.ACTIVE) {
-            boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);
-            TrackAction gated = live == null && realPersisted
-                    ? TrackAction.RESTORE_QUIET : TrackAction.SKIP;
+            TrackAction gated;
+            if (live != null) {
+                gated = TrackAction.SKIP;
+            } else if (realPersisted) {
+                gated = TrackAction.RESTORE_QUIET;
+            } else if (monsterCategory) {
+                gated = TrackAction.STAMP_PLAIN;
+            } else {
+                gated = TrackAction.SKIP;
+            }
             return new RollDecision(carryLive, gated);
         }
-        TrackAction action = trackAction(live != null, persisted);
-        if (action == TrackAction.ROLL && (!monsterCategory || blacklisted)) {
-            action = TrackAction.SKIP;
-        }
-        return new RollDecision(carryLive, action);
+
+        if (live != null) return new RollDecision(carryLive, TrackAction.SKIP);
+        if (realPersisted) return new RollDecision(false, TrackAction.RESTORE);
+        if (!monsterCategory) return new RollDecision(false, TrackAction.SKIP);
+        if (blacklisted) return new RollDecision(false, TrackAction.STAMP_PLAIN);
+        return new RollDecision(false, TrackAction.ROLL);
     }
 
     /**
@@ -241,6 +267,8 @@ public final class MobTierManager {
         Rolled rolled = track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
                 ModConfig.get().forTier(tier).healthMultiplier(), healthFraction, ModConfig.get());
 
+        // Explicit conversion (Bequest) overrides a prior plain verdict.
+        Platform.hooks().clearPlainStamp(mob);
         if (mob.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, mob.getUUID(), rolled);
         }

@@ -26,20 +26,18 @@ class RestartRestoreTest {
     }
 
     @Test
-    void restartPreservesExactRollForEveryVariant() {
+    void restartPreservesExactRollForEveryPoweredVariant() {
         var before = new TierRollStore();
         var tieredId = UUID.randomUUID();
         var splitId = UUID.randomUUID();
-        var nothingId = UUID.randomUUID();
         before.put(tieredId, new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")));
         before.put(splitId, new Rolled.Split(List.of("siphon")));
-        before.put(nothingId, new Rolled.Nothing());
 
         var after = restart(before);
 
         assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")), after.get(tieredId));
         assertEquals(new Rolled.Split(List.of("siphon")), after.get(splitId));
-        assertEquals(new Rolled.Nothing(), after.get(nothingId));
+        assertEquals(2, after.snapshot().size());
     }
 
     @Test
