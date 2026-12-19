@@ -329,6 +329,7 @@ public final class MobTierManager {
     /** Registers a roll and its nametag without touching stats. */
     private static void register(Mob mob, Rolled rolled, ModConfig.Instance config) {
         SHARED.put(mob.getUUID(), rolled);
+        if (!NametagPresentation.shouldPresent(InfusionGate.isActive(mob), rolled)) return;
         List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
         NametagPresentation.setNametag(mob, NametagPresentation.text(rolled,
                 NametagPresentation.abilityNames(abilities), NametagPresentation.entityTypeName(mob)),

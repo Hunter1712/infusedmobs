@@ -52,6 +52,15 @@ public final class NametagPresentation {
         return abilities.stream().map(Ability::name).toList();
     }
 
+    /**
+     * True when a powered roll may be presented: gate active and roll is
+     * Tiered or Split. While gated nothing is written and existing
+     * mod-written names are left in place (never stripped).
+     */
+    static boolean shouldPresent(boolean gateActive, Rolled rolled) {
+        return gateActive && !(rolled instanceof Rolled.Nothing);
+    }
+
     /** True when the current name is the mod-generated tag, not a player name. */
     static boolean shouldClear(String currentName, String generatedText) {
         return currentName != null && currentName.equals(generatedText);
@@ -122,8 +131,8 @@ public final class NametagPresentation {
             Mob mob = MobTierManager.findMob(server, entry.getKey());
             if (mob == null) continue;
             Rolled rolled = entry.getValue();
-            if (!(rolled instanceof Rolled.Tiered) && !(rolled instanceof Rolled.Split)) {
-                continue;  // Rolled nothing — leave the mob vanilla.
+            if (!shouldPresent(InfusionGate.isActive(mob), rolled)) {
+                continue;  // Gated or nothing — write nothing, strip nothing.
             }
             List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
             String text = text(rolled, abilityNames(abilities), entityTypeName(mob));

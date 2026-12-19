@@ -41,6 +41,24 @@ class NametagPresentationTest {
     }
 
     @Test
+    void gatedMobsAreNeverPresented() {
+        assertFalse(NametagPresentation.shouldPresent(false,
+                new Rolled.Tiered(MobTier.DOOM, List.of("bane"))));
+        assertFalse(NametagPresentation.shouldPresent(false,
+                new Rolled.Split(List.of("ward"))));
+    }
+
+    @Test
+    void onlyPoweredRollsArePresentedWhenActive() {
+        assertTrue(NametagPresentation.shouldPresent(true,
+                new Rolled.Tiered(MobTier.DOOM, List.of("bane"))));
+        assertTrue(NametagPresentation.shouldPresent(true,
+                new Rolled.Split(List.of("ward"))));
+        assertFalse(NametagPresentation.shouldPresent(true, new Rolled.Nothing()));
+        assertFalse(NametagPresentation.shouldPresent(false, new Rolled.Nothing()));
+    }
+
+    @Test
     void overwritesOnlyMissingOrModGeneratedName() {
         String generated = "§aBane §fZombie";
 

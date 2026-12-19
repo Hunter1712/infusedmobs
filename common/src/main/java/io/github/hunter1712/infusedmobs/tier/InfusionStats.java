@@ -18,9 +18,11 @@ public final class InfusionStats {
     /**
      * XP multiplier for a mob: the Tier's configured multiplier, or the
      * Cinder multiplier when the mob is a Tier-less split copy carrying
-     * full Cinder stats.
+     * full Cinder stats. While gated, powered mobs pay vanilla XP.
      */
-    public static double xpMultiplier(MobTier tier, boolean splitCopy, ModConfig.Instance config) {
+    public static double xpMultiplier(MobTier tier, boolean splitCopy, boolean gateActive,
+                                      ModConfig.Instance config) {
+        if (!gateActive) return 1.0;
         if (tier != null) return config.forTier(tier).xpMultiplier();
         if (splitCopy) return config.forTier(MobTier.CINDER).xpMultiplier();
         return 1.0;
