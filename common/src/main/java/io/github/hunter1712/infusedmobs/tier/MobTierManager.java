@@ -78,7 +78,7 @@ public final class MobTierManager {
         UUID uuid = mob.getUUID();
         boolean stamped = Platform.hooks().hasPlainStamp(mob);
         Rolled live = SHARED.get(uuid);
-        Rolled persisted = stamped ? null : Platform.hooks().loadRoll(serverLevel, uuid);
+        Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
         // Category and Mob Blacklist gate fresh rolls only: a summoned mob
         // carries a saved roll, and restoring it must depend on neither.
         RollDecision decision = decideRoll(live, persisted,
@@ -191,7 +191,12 @@ public final class MobTierManager {
     static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
                                    InfusionGate.Status gate, boolean monsterCategory,
                                    boolean stamped) {
-        if (stamped) return new RollDecision(false, TrackAction.SKIP);
+        if (stamped) {
+            // Already judged plain: never roll again; drop a legacy plain
+            // entry if a save interrupted its cleanup after writing the stamp.
+            return new RollDecision(false, persisted instanceof Rolled.Nothing
+                    ? TrackAction.STAMP_PLAIN : TrackAction.SKIP);
+        }
 
         boolean carryLive = live != null && !live.equals(persisted);
         boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);

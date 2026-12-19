@@ -29,6 +29,7 @@ public class InfusedMobsMod implements ModInitializer {
         LOGGER.info("InfusedMobs initializing...");
 
         Platform.setProvider(new VersionPlatform());
+        Platform.hooks().registerAttachments();
         // Registration precedes config load: per-Tier ability counts clamp
         // against the live Ability pool size and the Ability Blacklist is
         // validated against its ids, so the pool must exist first and its ids

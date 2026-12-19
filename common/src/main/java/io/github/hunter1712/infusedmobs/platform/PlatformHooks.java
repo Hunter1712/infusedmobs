@@ -254,6 +254,12 @@ public interface PlatformHooks {
 
     // ---- Plain verdict stamp (entity saved data) ----
 
+    /**
+     * Called once during mod init so adapters can register persistent entity
+     * data types before any entity data is read.
+     */
+    default void registerAttachments() {}
+
     /** True when the mob carries the invisible plain stamp in its entity data. */
     boolean hasPlainStamp(Mob mob);
 

@@ -376,6 +376,17 @@ class MobTierManagerTest {
     }
 
     @Test
+    void stampedMobWithStaleLegacyPlainEntryStaysPlainAndCleansUp() {
+        // A crash between writing the stamp and dropping the legacy central
+        // entry must not leave that entry behind, and must never re-roll.
+        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
+                null, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, true, true);
+
+        assertFalse(decision.carryLive());
+        assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action());
+    }
+
+    @Test
     void legacyPersistedPlainMigratesToStampInsteadOfRerolling() {
         // Older saves stored plain outcomes centrally as Rolled.Nothing.
         // On first load under the stamp design the mob gets stamped and the

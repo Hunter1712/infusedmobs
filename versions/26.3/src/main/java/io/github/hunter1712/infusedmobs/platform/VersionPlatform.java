@@ -49,11 +49,19 @@ import java.util.function.Predicate;
  */
 public final class VersionPlatform implements PlatformHooks {
 
-    /** Lazy so constructing the adapter doesn't initialise attachment mixin state. */
+    /**
+     * Nested so constructing the adapter doesn't load Fabric attachment mixins;
+     * {@code registerAttachments()} initializes it at mod init, before entity
+     * data is read.
+     */
     private static final class PlainStampAttachment {
         static final AttachmentType<Boolean> TYPE = AttachmentRegistry.createPersistent(
                 Identifier.fromNamespaceAndPath("infusedmobs", "plain_stamp"),
                 PlainStamp.CODEC);
+
+        static void register() {
+            // Class initialization registers TYPE with Fabric.
+        }
     }
 
     @Override
@@ -160,6 +168,11 @@ public final class VersionPlatform implements PlatformHooks {
     @Override
     public void ignite(LivingEntity target, int seconds) {
         target.igniteForSeconds(seconds);
+    }
+
+    @Override
+    public void registerAttachments() {
+        PlainStampAttachment.register();
     }
 
     @Override
