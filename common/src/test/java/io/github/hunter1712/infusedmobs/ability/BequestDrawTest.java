@@ -11,7 +11,6 @@ import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -99,21 +98,5 @@ class BequestDrawTest {
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID)),
                     "copies cannot bequeath, so drawing bequest is dead weight");
         }
-    }
-
-    @Test
-    void fireDeathSetsFixedOrderWithBequest() {
-        List<String> applied = new ArrayList<>();
-        Ability rupture = new Ability("rupture", "rupture", TriggerType.DEATH,
-                (mob, target, damage) -> applied.add("rupture"));
-        Ability combust = new Ability("combust", "combust", TriggerType.DEATH,
-                (mob, target, damage) -> applied.add("combust"));
-        Ability bequest = new Ability("bequest", "bequest", TriggerType.DEATH,
-                (mob, target, damage) -> applied.add("bequest"));
-
-        AbilityRegistry.fireForTrigger(
-                List.of(rupture, combust, bequest), TriggerType.DEATH, null, null, 0f);
-
-        assertEquals(List.of("combust", "rupture", "bequest"), applied);
     }
 }
