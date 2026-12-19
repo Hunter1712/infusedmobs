@@ -7,7 +7,8 @@ import java.util.Map;
  * One-liner builder for config records in tests.
  * Starts from valid filler values so each test names only what it varies.
  * Delegates to the production copy-builder seeded from those fillers —
- * the field assembly lives in exactly one place (ModConfig).
+ * the field assembly lives in exactly one place (ModConfig). Per-Ability
+ * sections are tracked field-by-field here (test-only assembly).
  */
 public final class InstanceBuilder {
 
@@ -23,11 +24,27 @@ public final class InstanceBuilder {
             .build();
 
     private final ModConfig.Instance.Builder builder;
-    private ModConfig.AbilityConfigs.Builder abilitiesBuilder;
+    private ModConfig.StatusAbilityConfig bane;
+    private ModConfig.StatusAbilityConfig chill;
+    private ModConfig.StatusAbilityConfig decay;
+    private ModConfig.StatusAbilityConfig hex;
+    private ModConfig.HellfireConfig hellfire;
+    private ModConfig.VitriolConfig vitriol;
+    private ModConfig.SiphonConfig siphon;
+    private ModConfig.ThornsConfig thorns;
+    private ModConfig.StatusAbilityConfig ward;
+    private ModConfig.StatusAbilityConfig frenzy;
+    private ModConfig.StatusAbilityConfig wraith;
+    private ModConfig.StatusAbilityConfig blight;
+    private ModConfig.RuptureConfig rupture;
+    private ModConfig.CombustConfig combust;
+    private ModConfig.BequestConfig bequest;
+    private boolean abilitiesTouched;
 
     private InstanceBuilder() {
         builder = FILLER.toBuilder();
-        abilitiesBuilder = FILLER.abilities().toBuilder();
+        abilities(FILLER.abilities());
+        abilitiesTouched = false;
     }
 
     public static InstanceBuilder valid() {
@@ -59,53 +76,81 @@ public final class InstanceBuilder {
     }
 
     public InstanceBuilder abilities(ModConfig.AbilityConfigs abilities) {
-        abilitiesBuilder = abilities == null ? null : abilities.toBuilder();
-        builder.abilities(abilities);
+        if (abilities == null) {
+            builder.abilities(null);
+            abilitiesTouched = false;
+            return this;
+        }
+        bane = abilities.bane();
+        chill = abilities.chill();
+        decay = abilities.decay();
+        hex = abilities.hex();
+        hellfire = abilities.hellfire();
+        vitriol = abilities.vitriol();
+        siphon = abilities.siphon();
+        thorns = abilities.thorns();
+        ward = abilities.ward();
+        frenzy = abilities.frenzy();
+        wraith = abilities.wraith();
+        blight = abilities.blight();
+        rupture = abilities.rupture();
+        combust = abilities.combust();
+        bequest = abilities.bequest();
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder bane(ModConfig.StatusAbilityConfig section) {
-        abilitiesBuilder.bane(section);
+        bane = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder ward(ModConfig.StatusAbilityConfig section) {
-        abilitiesBuilder.ward(section);
+        ward = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder hellfire(ModConfig.HellfireConfig section) {
-        abilitiesBuilder.hellfire(section);
+        hellfire = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder vitriol(ModConfig.VitriolConfig section) {
-        abilitiesBuilder.vitriol(section);
+        vitriol = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder siphon(ModConfig.SiphonConfig section) {
-        abilitiesBuilder.siphon(section);
+        siphon = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder thorns(ModConfig.ThornsConfig section) {
-        abilitiesBuilder.thorns(section);
+        thorns = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder combust(ModConfig.CombustConfig section) {
-        abilitiesBuilder.combust(section);
+        combust = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder rupture(ModConfig.RuptureConfig section) {
-        abilitiesBuilder.rupture(section);
+        rupture = section;
+        abilitiesTouched = true;
         return this;
     }
 
     public InstanceBuilder bequest(ModConfig.BequestConfig section) {
-        abilitiesBuilder.bequest(section);
+        bequest = section;
+        abilitiesTouched = true;
         return this;
     }
 
@@ -145,8 +190,10 @@ public final class InstanceBuilder {
     }
 
     public ModConfig.Instance build() {
-        if (abilitiesBuilder != null) {
-            builder.abilities(abilitiesBuilder.build());
+        if (abilitiesTouched) {
+            builder.abilities(new ModConfig.AbilityConfigs(
+                    bane, chill, decay, hex, hellfire, vitriol, siphon, thorns,
+                    ward, frenzy, wraith, blight, rupture, combust, bequest));
         }
         return builder.build();
     }

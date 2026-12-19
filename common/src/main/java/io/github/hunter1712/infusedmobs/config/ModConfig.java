@@ -314,6 +314,9 @@ public final class ModConfig {
             Double xpMultiplier
     ) {}
 
+    // One record per section shape below: each JSON section declares only
+    // its Ability's own parameters, so single-field records are the schema.
+
     /** Per-Ability status tunables (Bane/Chill/Decay/Hex HURT; Ward/Frenzy/Wraith/Blight TICK). */
     public record StatusAbilityConfig(Integer durationTicks, Integer amplifier) {}
 
@@ -362,73 +365,6 @@ public final class ModConfig {
             CombustConfig combust,
             BequestConfig bequest
     ) {
-        /** Copy-builder seeded from an existing AbilityConfigs. */
-        static final class Builder {
-            private StatusAbilityConfig bane;
-            private StatusAbilityConfig chill;
-            private StatusAbilityConfig decay;
-            private StatusAbilityConfig hex;
-            private HellfireConfig hellfire;
-            private VitriolConfig vitriol;
-            private SiphonConfig siphon;
-            private ThornsConfig thorns;
-            private StatusAbilityConfig ward;
-            private StatusAbilityConfig frenzy;
-            private StatusAbilityConfig wraith;
-            private StatusAbilityConfig blight;
-            private RuptureConfig rupture;
-            private CombustConfig combust;
-            private BequestConfig bequest;
-
-            Builder() {
-                this(defaults());
-            }
-
-            private Builder(AbilityConfigs src) {
-                bane = src.bane;
-                chill = src.chill;
-                decay = src.decay;
-                hex = src.hex;
-                hellfire = src.hellfire;
-                vitriol = src.vitriol;
-                siphon = src.siphon;
-                thorns = src.thorns;
-                ward = src.ward;
-                frenzy = src.frenzy;
-                wraith = src.wraith;
-                blight = src.blight;
-                rupture = src.rupture;
-                combust = src.combust;
-                bequest = src.bequest;
-            }
-
-            Builder bane(StatusAbilityConfig value) { bane = value; return this; }
-            Builder chill(StatusAbilityConfig value) { chill = value; return this; }
-            Builder decay(StatusAbilityConfig value) { decay = value; return this; }
-            Builder hex(StatusAbilityConfig value) { hex = value; return this; }
-            Builder hellfire(HellfireConfig value) { hellfire = value; return this; }
-            Builder vitriol(VitriolConfig value) { vitriol = value; return this; }
-            Builder siphon(SiphonConfig value) { siphon = value; return this; }
-            Builder thorns(ThornsConfig value) { thorns = value; return this; }
-            Builder ward(StatusAbilityConfig value) { ward = value; return this; }
-            Builder frenzy(StatusAbilityConfig value) { frenzy = value; return this; }
-            Builder wraith(StatusAbilityConfig value) { wraith = value; return this; }
-            Builder blight(StatusAbilityConfig value) { blight = value; return this; }
-            Builder rupture(RuptureConfig value) { rupture = value; return this; }
-            Builder combust(CombustConfig value) { combust = value; return this; }
-            Builder bequest(BequestConfig value) { bequest = value; return this; }
-
-            AbilityConfigs build() {
-                return new AbilityConfigs(bane, chill, decay, hex, hellfire, vitriol, siphon, thorns,
-                        ward, frenzy, wraith, blight, rupture, combust, bequest);
-            }
-        }
-
-        /** Starts a copy-builder seeded from this AbilityConfigs. */
-        Builder toBuilder() {
-            return new Builder(this);
-        }
-
         /** Defaults — the numbers in force before per-Ability sections existed. */
         public static AbilityConfigs defaults() {
             StatusAbilityConfig status = new StatusAbilityConfig(60, 0);
@@ -486,60 +422,72 @@ public final class ModConfig {
 
         /** Returns a clamped copy; warnings name each fix (see {@link #clampInt}). */
         AbilityConfigs clamped(List<String> warnings) {
+            AbilityConfigs defaults = defaults();
             return new AbilityConfigs(
-                    clampedStatus("abilities.bane", bane, warnings),
-                    clampedStatus("abilities.chill", chill, warnings),
-                    clampedStatus("abilities.decay", decay, warnings),
-                    clampedStatus("abilities.hex", hex, warnings),
+                    clampedStatus("abilities.bane", bane, defaults.bane, warnings),
+                    clampedStatus("abilities.chill", chill, defaults.chill, warnings),
+                    clampedStatus("abilities.decay", decay, defaults.decay, warnings),
+                    clampedStatus("abilities.hex", hex, defaults.hex, warnings),
                     hellfire == null
-                            ? missingSection("abilities.hellfire", new HellfireConfig(5), warnings)
+                            ? missingSection("abilities.hellfire", defaults.hellfire, warnings)
                             : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
-                                    hellfire.fireSeconds(), 1, MAX_FIRE_SECONDS, 5, warnings)),
+                                    hellfire.fireSeconds(), 1, MAX_FIRE_SECONDS,
+                                    defaults.hellfire.fireSeconds(), warnings)),
                     vitriol == null
-                            ? missingSection("abilities.vitriol", new VitriolConfig(4), warnings)
+                            ? missingSection("abilities.vitriol", defaults.vitriol, warnings)
                             : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
-                                    vitriol.armorDamage(), 1, MAX_ARMOR_DAMAGE, 4, warnings)),
+                                    vitriol.armorDamage(), 1, MAX_ARMOR_DAMAGE,
+                                    defaults.vitriol.armorDamage(), warnings)),
                     siphon == null
-                            ? missingSection("abilities.siphon", new SiphonConfig(1.0), warnings)
+                            ? missingSection("abilities.siphon", defaults.siphon, warnings)
                             : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
-                                    siphon.healFraction(), 0.0, 1.0, 1.0, warnings)),
+                                    siphon.healFraction(), 0.0, 1.0,
+                                    defaults.siphon.healFraction(), warnings)),
                     thorns == null
-                            ? missingSection("abilities.thorns", new ThornsConfig(0.15), warnings)
+                            ? missingSection("abilities.thorns", defaults.thorns, warnings)
                             : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
-                                    thorns.reflectFraction(), 0.0, 1.0, 0.15, warnings)),
-                    clampedStatus("abilities.ward", ward, warnings),
-                    clampedStatus("abilities.frenzy", frenzy, warnings),
-                    clampedStatus("abilities.wraith", wraith, warnings),
-                    clampedStatus("abilities.blight", blight, warnings),
+                                    thorns.reflectFraction(), 0.0, 1.0,
+                                    defaults.thorns.reflectFraction(), warnings)),
+                    clampedStatus("abilities.ward", ward, defaults.ward, warnings),
+                    clampedStatus("abilities.frenzy", frenzy, defaults.frenzy, warnings),
+                    clampedStatus("abilities.wraith", wraith, defaults.wraith, warnings),
+                    clampedStatus("abilities.blight", blight, defaults.blight, warnings),
                     rupture == null
-                            ? missingSection("abilities.rupture", new RuptureConfig(2), warnings)
+                            ? missingSection("abilities.rupture", defaults.rupture, warnings)
                             : new RuptureConfig(clampInt("abilities.rupture.copyCount",
-                                    rupture.copyCount(), 1, MAX_COPY_COUNT, 2, warnings)),
+                                    rupture.copyCount(), 1, MAX_COPY_COUNT,
+                                    defaults.rupture.copyCount(), warnings)),
                     combust == null
-                            ? missingSection("abilities.combust", new CombustConfig(4.0, 2.0, 4.0, 1.0), warnings)
+                            ? missingSection("abilities.combust", defaults.combust, warnings)
                             : new CombustConfig(
                                     clampDouble("abilities.combust.explosionPower", combust.explosionPower(),
-                                            MIN_EXPLOSION_POWER, MAX_EXPLOSION_POWER, 4.0, warnings),
+                                            MIN_EXPLOSION_POWER, MAX_EXPLOSION_POWER,
+                                            defaults.combust.explosionPower(), warnings),
                                     clampDouble("abilities.combust.radiusFactor", combust.radiusFactor(),
-                                            MIN_RADIUS_FACTOR, MAX_RADIUS_FACTOR, 2.0, warnings),
+                                            MIN_RADIUS_FACTOR, MAX_RADIUS_FACTOR,
+                                            defaults.combust.radiusFactor(), warnings),
                                     clampDouble("abilities.combust.baseDamage", combust.baseDamage(),
-                                            0.0, MAX_DAMAGE, 4.0, warnings),
+                                            0.0, MAX_DAMAGE, defaults.combust.baseDamage(), warnings),
                                     clampDouble("abilities.combust.minimumDamage", combust.minimumDamage(),
-                                            0.0, MAX_DAMAGE, 1.0, warnings)),
+                                            0.0, MAX_DAMAGE, defaults.combust.minimumDamage(), warnings)),
                     bequest == null
-                            ? missingSection("abilities.bequest", new BequestConfig(8.0), warnings)
+                            ? missingSection("abilities.bequest", defaults.bequest, warnings)
                             : new BequestConfig(clampDouble("abilities.bequest.radius",
-                                    bequest.radius(), MIN_RADIUS, MAX_RADIUS, 8.0, warnings)));
+                                    bequest.radius(), MIN_RADIUS, MAX_RADIUS,
+                                    defaults.bequest.radius(), warnings)));
         }
 
         private static StatusAbilityConfig clampedStatus(String name, StatusAbilityConfig section,
+                                                         StatusAbilityConfig fallback,
                                                          List<String> warnings) {
             if (section == null) {
-                return missingSection(name, new StatusAbilityConfig(60, 0), warnings);
+                return missingSection(name, fallback, warnings);
             }
             return new StatusAbilityConfig(
-                    clampInt(name + ".durationTicks", section.durationTicks(), 1, MAX_EFFECT_DURATION, 60, warnings),
-                    clampInt(name + ".amplifier", section.amplifier(), 0, MAX_AMPLIFIER, 0, warnings));
+                    clampInt(name + ".durationTicks", section.durationTicks(), 1, MAX_EFFECT_DURATION,
+                            fallback.durationTicks(), warnings),
+                    clampInt(name + ".amplifier", section.amplifier(), 0, MAX_AMPLIFIER,
+                            fallback.amplifier(), warnings));
         }
 
         private static <T> T missingSection(String name, T fallback, List<String> warnings) {
