@@ -122,14 +122,43 @@ class ModConfigIoTest {
         Files.writeString(config,
                 "{\"cinder\":{\"spawnChance\":\"high\",\"abilityCount\":1,"
                         + "\"healthMultiplier\":1.0,\"xpMultiplier\":1.0},"
-                        + "\"hurtEffectDuration\":42}");
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
 
         assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
 
         assertEquals(0.2, ModConfig.get().cinder().spawnChance(), 1e-9);
-        assertEquals(42, ModConfig.get().hurtEffectDuration());
+        assertEquals(Integer.valueOf(42), ModConfig.get().abilities().bane().durationTicks());
         assertTrue(Files.exists(config));
         assertFalse(Files.exists(config.resolveSibling("infusedmobs.json.bak")));
+    }
+
+    @Test
+    void explicitZeroSpawnChanceLoadsAsDisabledTier(@TempDir Path dir) throws IOException {
+        // spawnChance 0 is a literal 0% off-switch, not a missing field:
+        // it must survive load instead of backfilling to the Tier default.
+        Path config = dir.resolve("infusedmobs.json");
+        Files.writeString(config,
+                "{\"cinder\":{\"spawnChance\":0,\"abilityCount\":1,"
+                        + "\"healthMultiplier\":1.0,\"xpMultiplier\":1.0},\"configVersion\":7}");
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
+
+        assertEquals(0.0, ModConfig.get().cinder().spawnChance());
+    }
+
+    @Test
+    void oldSharedFieldsAreIgnoredOnLoad(@TempDir Path dir) throws IOException {
+        // Pre-per-Ability shared fields are unknown fields now: no
+        // auto-migration, per-Ability defaults apply.
+        Path config = dir.resolve("infusedmobs.json");
+        Files.writeString(config,
+                "{\"hurtEffectDuration\":42,\"infernoFireSeconds\":9,\"configVersion\":6}");
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
+
+        assertEquals(Integer.valueOf(60), ModConfig.get().abilities().bane().durationTicks());
+        assertEquals(Integer.valueOf(5), ModConfig.get().abilities().hellfire().fireSeconds());
+        assertEquals(7, ModConfig.get().configVersion());
     }
 
     @Test

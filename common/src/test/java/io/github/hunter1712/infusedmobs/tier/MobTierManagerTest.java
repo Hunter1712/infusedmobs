@@ -84,12 +84,11 @@ class MobTierManagerTest {
 
     @Test
     void decideTierZeroChancesRollNothing() {
+        var zeroTier = new ModConfig.TierConfig(0.0, 1, 1.0, 1.0);
         ModConfig.Instance config = new ModConfig.Instance(
-                new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
-                new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
-                new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
-                new ModConfig.TierConfig(0.0, 1, 1.0, 1.0),
-                60, 0, 60, 0, 5, 4, 4.0f, true, List.of(), List.of(), List.of(), java.util.Map.of(), 6);
+                zeroTier, zeroTier, zeroTier, zeroTier,
+                ModConfig.AbilityConfigs.defaults(), 20, 10.0, true,
+                List.of(), List.of(), List.of(), java.util.Map.of(), 7);
 
         assertNull(MobTierManager.decideTier(0.0, 1.0, config));
         assertNull(MobTierManager.decideTier(0.5, 1.0, config));

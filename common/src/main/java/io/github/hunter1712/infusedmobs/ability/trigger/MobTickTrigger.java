@@ -3,6 +3,7 @@ package io.github.hunter1712.infusedmobs.ability.trigger;
 import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
@@ -28,8 +29,6 @@ import java.util.function.Predicate;
  */
 public final class MobTickTrigger {
 
-    private static final int TICK_INTERVAL = 20; // 1 second
-
     private static int tickCounter = 0;
 
     private MobTickTrigger() {}
@@ -41,7 +40,9 @@ public final class MobTickTrigger {
 
     public static void register() {
         Platform.hooks().registerTickTrigger(server -> {
-            tickCounter = advance(tickCounter);
+            // Shared-clock interval is a config number, read per tick so a
+            // reload retunes the cadence without a restart (default 20 = 1s).
+            tickCounter = advance(tickCounter, ModConfig.get().tickIntervalTicks());
             if (!shouldFire(tickCounter)) return;
 
             tickServer(server);
@@ -49,11 +50,11 @@ public final class MobTickTrigger {
     }
 
     /**
-     * Pure counter step behind {@link #register}: advances the per-second
+     * Pure counter step behind {@link #register}: advances the shared-clock
      * schedule without touching the event bus, so tests pin the cadence.
      */
-    static int advance(int counter) {
-        return (counter + 1) % TICK_INTERVAL;
+    static int advance(int counter, int interval) {
+        return (counter + 1) % interval;
     }
 
     /** Pure fire decision: the pass runs when the counter wraps to zero. */

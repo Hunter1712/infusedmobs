@@ -477,7 +477,7 @@ public final class InfusedMobsCommand {
 
         Vec3 spawnPos;
         if (source.getEntity() instanceof ServerPlayer player) {
-            HitResult hit = player.pick(10.0, 1.0F, false);
+            HitResult hit = player.pick(ModConfig.get().summonRangeBlocks(), 1.0F, false);
             spawnPos = hit instanceof BlockHitResult blockHit ? blockHit.getLocation() : source.getPosition();
         } else {
             spawnPos = source.getPosition();

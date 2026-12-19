@@ -32,9 +32,6 @@ import java.util.function.Predicate;
  */
 public final class BequestEffect {
 
-    /** Fixed heir-search radius — decoupled from Combust tuning on purpose. */
-    private static final double HEIR_RADIUS = 8.0;
-
     /** One Bequest conversion: ally index gains one ability id. */
     public record Conversion(int allyIndex, String abilityId) {}
 
@@ -55,10 +52,11 @@ public final class BequestEffect {
 
         List<String> deadIds = MobTierManager.abilityIdsOf(mob);
 
+        double heirRadius = ModConfig.get().abilities().bequest().radius();
         List<Mob> allies = new ArrayList<>();
-        for (var entity : level.getEntities(mob, mob.getBoundingBox().inflate(HEIR_RADIUS))) {
+        for (var entity : level.getEntities(mob, mob.getBoundingBox().inflate(heirRadius))) {
             if (!(entity instanceof Mob ally) || ally == mob || !ally.isAlive()) continue;
-            if (ally.distanceTo(mob) > HEIR_RADIUS) continue;
+            if (ally.distanceTo(mob) > heirRadius) continue;
             allies.add(ally);
         }
         allies.sort(Comparator.comparingDouble(a -> a.distanceTo(mob)));

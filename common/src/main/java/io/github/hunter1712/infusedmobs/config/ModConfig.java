@@ -85,21 +85,22 @@ public final class ModConfig {
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
             // Wrong-typed numbers (e.g. "spawnChance": "high" from a hand edit)
-            // read as 0 = missing, so backfill substitutes the default and the
-            // rest of the file survives. Gson otherwise lets NumberFormatException
-            // escape fromJson, which would crash startup.
-            .registerTypeAdapter(double.class, (JsonDeserializer<Double>) (json, type, ctx) -> {
+            // read as null = missing, so backfill substitutes the default and
+            // the rest of the file survives. Boxed numerics keep missing/wrong-
+            // typed distinct from an explicit 0. Gson otherwise lets
+            // NumberFormatException escape fromJson, which would crash startup.
+            .registerTypeAdapter(Double.class, (JsonDeserializer<Double>) (json, type, ctx) -> {
                 try {
                     return json.getAsDouble();
                 } catch (RuntimeException malformed) {
-                    return 0.0;
+                    return null;
                 }
             })
-            .registerTypeAdapter(float.class, (JsonDeserializer<Float>) (json, type, ctx) -> {
+            .registerTypeAdapter(Integer.class, (JsonDeserializer<Integer>) (json, type, ctx) -> {
                 try {
-                    return json.getAsFloat();
+                    return json.getAsInt();
                 } catch (RuntimeException malformed) {
-                    return 0.0f;
+                    return null;
                 }
             })
             .registerTypeAdapter(int.class, (JsonDeserializer<Integer>) (json, type, ctx) -> {
@@ -164,7 +165,7 @@ public final class ModConfig {
                 Instance parsed = parseOrNull(json);
                 if (parsed != null) {
                     // Backfill before clamping so missing fields (parsed as
-                    // 0) take their defaults instead of the clamp bound.
+                    // null) take their defaults instead of the clamp bound.
                     Instance fixed = parsed.backfillFromDefaults().clamped(abilityPoolSize, knownAbilityIds);
                     instance = fixed;
                     readOnly = false;
@@ -302,13 +303,329 @@ public final class ModConfig {
     /**
      * Per-tier tunables. Defaults derive from the matching {@link MobTier}
      * enum getters — the enum owns the numbers, this module owns clamping.
+     * Numerics are boxed so a missing/wrong-typed field (null) stays
+     * distinct from an explicit 0: {@code spawnChance: 0} is a literal 0%
+     * (Tier never rolls), while missing takes the Tier default.
      */
     public record TierConfig(
-            double spawnChance,
-            int abilityCount,
-            double healthMultiplier,
-            double xpMultiplier
+            Double spawnChance,
+            Integer abilityCount,
+            Double healthMultiplier,
+            Double xpMultiplier
     ) {}
+
+    /** Per-Ability status tunables (Bane/Chill/Decay/Hex HURT; Ward/Frenzy/Wraith/Blight TICK). */
+    public record StatusAbilityConfig(Integer durationTicks, Integer amplifier) {}
+
+    /** Hellfire tunables: seconds the target burns. */
+    public record HellfireConfig(Integer fireSeconds) {}
+
+    /** Vitriol tunables: armour durability damage per proc. */
+    public record VitriolConfig(Integer armorDamage) {}
+
+    /** Siphon tunables: fraction of damage dealt returned as healing. */
+    public record SiphonConfig(Double healFraction) {}
+
+    /** Thorns tunables: fraction of damage taken reflected at the attacker. */
+    public record ThornsConfig(Double reflectFraction) {}
+
+    /** Combust tunables: blast power, radius factor, and falloff base/minimum damage. */
+    public record CombustConfig(Double explosionPower, Double radiusFactor,
+                                Double baseDamage, Double minimumDamage) {}
+
+    /** Rupture tunables: split copies spawned on death. */
+    public record RuptureConfig(Integer copyCount) {}
+
+    /** Bequest tunables: heir-search radius in blocks. */
+    public record BequestConfig(Double radius) {}
+
+    /**
+     * The per-Ability config sections: every Ability declares only its own
+     * numbers here, so tuning Bane never touches Chill. Defaults preserve
+     * the pre-per-Ability behaviour exactly (Vitriol included; ticket 07
+     * retunes it). On/off stays the Ability Blacklist, never a number.
+     */
+    public record AbilityConfigs(
+            StatusAbilityConfig bane,
+            StatusAbilityConfig chill,
+            StatusAbilityConfig decay,
+            StatusAbilityConfig hex,
+            HellfireConfig hellfire,
+            VitriolConfig vitriol,
+            SiphonConfig siphon,
+            ThornsConfig thorns,
+            StatusAbilityConfig ward,
+            StatusAbilityConfig frenzy,
+            StatusAbilityConfig wraith,
+            StatusAbilityConfig blight,
+            RuptureConfig rupture,
+            CombustConfig combust,
+            BequestConfig bequest
+    ) {
+        /** Copy-builder seeded from an existing AbilityConfigs. */
+        static final class Builder {
+            private StatusAbilityConfig bane;
+            private StatusAbilityConfig chill;
+            private StatusAbilityConfig decay;
+            private StatusAbilityConfig hex;
+            private HellfireConfig hellfire;
+            private VitriolConfig vitriol;
+            private SiphonConfig siphon;
+            private ThornsConfig thorns;
+            private StatusAbilityConfig ward;
+            private StatusAbilityConfig frenzy;
+            private StatusAbilityConfig wraith;
+            private StatusAbilityConfig blight;
+            private RuptureConfig rupture;
+            private CombustConfig combust;
+            private BequestConfig bequest;
+
+            Builder() {
+                this(defaults());
+            }
+
+            private Builder(AbilityConfigs src) {
+                bane = src.bane;
+                chill = src.chill;
+                decay = src.decay;
+                hex = src.hex;
+                hellfire = src.hellfire;
+                vitriol = src.vitriol;
+                siphon = src.siphon;
+                thorns = src.thorns;
+                ward = src.ward;
+                frenzy = src.frenzy;
+                wraith = src.wraith;
+                blight = src.blight;
+                rupture = src.rupture;
+                combust = src.combust;
+                bequest = src.bequest;
+            }
+
+            Builder bane(StatusAbilityConfig value) { bane = value; return this; }
+            Builder chill(StatusAbilityConfig value) { chill = value; return this; }
+            Builder decay(StatusAbilityConfig value) { decay = value; return this; }
+            Builder hex(StatusAbilityConfig value) { hex = value; return this; }
+            Builder hellfire(HellfireConfig value) { hellfire = value; return this; }
+            Builder vitriol(VitriolConfig value) { vitriol = value; return this; }
+            Builder siphon(SiphonConfig value) { siphon = value; return this; }
+            Builder thorns(ThornsConfig value) { thorns = value; return this; }
+            Builder ward(StatusAbilityConfig value) { ward = value; return this; }
+            Builder frenzy(StatusAbilityConfig value) { frenzy = value; return this; }
+            Builder wraith(StatusAbilityConfig value) { wraith = value; return this; }
+            Builder blight(StatusAbilityConfig value) { blight = value; return this; }
+            Builder rupture(RuptureConfig value) { rupture = value; return this; }
+            Builder combust(CombustConfig value) { combust = value; return this; }
+            Builder bequest(BequestConfig value) { bequest = value; return this; }
+
+            AbilityConfigs build() {
+                return new AbilityConfigs(bane, chill, decay, hex, hellfire, vitriol, siphon, thorns,
+                        ward, frenzy, wraith, blight, rupture, combust, bequest);
+            }
+        }
+
+        /** Starts a copy-builder seeded from this AbilityConfigs. */
+        Builder toBuilder() {
+            return new Builder(this);
+        }
+
+        /** Defaults — the numbers in force before per-Ability sections existed. */
+        public static AbilityConfigs defaults() {
+            StatusAbilityConfig status = new StatusAbilityConfig(60, 0);
+            return new AbilityConfigs(
+                    status, status, status, status,
+                    new HellfireConfig(5),
+                    new VitriolConfig(4),
+                    new SiphonConfig(1.0),
+                    new ThornsConfig(0.15),
+                    status, status, status, status,
+                    new RuptureConfig(2),
+                    new CombustConfig(4.0, 2.0, 4.0, 1.0),
+                    new BequestConfig(8.0));
+        }
+
+        /**
+         * The status section for one of the eight status Abilities, or null
+         * for any other id — the one place mapping ids to their sections,
+         * so firing code never branches per Ability.
+         */
+        public StatusAbilityConfig status(String abilityId) {
+            if (abilityId == null) return null;
+            return switch (abilityId) {
+                case "bane" -> bane;
+                case "chill" -> chill;
+                case "decay" -> decay;
+                case "hex" -> hex;
+                case "ward" -> ward;
+                case "frenzy" -> frenzy;
+                case "wraith" -> wraith;
+                case "blight" -> blight;
+                default -> null;
+            };
+        }
+
+        /** Amplifier range — vanilla caps at V (4), one headroom. */
+        private static final int MAX_AMPLIFIER = 5;
+
+        /** Duration/damage ceilings — far above sane tuning, below "permanent". */
+        private static final int MAX_EFFECT_DURATION = 72_000;
+        private static final int MAX_FIRE_SECONDS = 3_600;
+        private static final int MAX_ARMOR_DAMAGE = 10_000;
+
+        /** Combust rails — 0.5 power is a pop, 10 dwarfs TNT (4.0). */
+        private static final double MIN_EXPLOSION_POWER = 0.5;
+        private static final double MAX_EXPLOSION_POWER = 10.0;
+        private static final double MIN_RADIUS_FACTOR = 0.1;
+        private static final double MAX_RADIUS_FACTOR = 10.0;
+        private static final double MAX_DAMAGE = 1000.0;
+
+        /** Rupture copy ceiling and Bequest radius rails. */
+        private static final int MAX_COPY_COUNT = 16;
+        private static final double MIN_RADIUS = 1.0;
+        private static final double MAX_RADIUS = 100.0;
+
+        /** Returns a clamped copy; warnings name each fix (see {@link #clampInt}). */
+        AbilityConfigs clamped(List<String> warnings) {
+            return new AbilityConfigs(
+                    clampedStatus("abilities.bane", bane, warnings),
+                    clampedStatus("abilities.chill", chill, warnings),
+                    clampedStatus("abilities.decay", decay, warnings),
+                    clampedStatus("abilities.hex", hex, warnings),
+                    hellfire == null
+                            ? missingSection("abilities.hellfire", new HellfireConfig(5), warnings)
+                            : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
+                                    hellfire.fireSeconds(), 1, MAX_FIRE_SECONDS, 5, warnings)),
+                    vitriol == null
+                            ? missingSection("abilities.vitriol", new VitriolConfig(4), warnings)
+                            : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
+                                    vitriol.armorDamage(), 1, MAX_ARMOR_DAMAGE, 4, warnings)),
+                    siphon == null
+                            ? missingSection("abilities.siphon", new SiphonConfig(1.0), warnings)
+                            : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
+                                    siphon.healFraction(), 0.0, 1.0, 1.0, warnings)),
+                    thorns == null
+                            ? missingSection("abilities.thorns", new ThornsConfig(0.15), warnings)
+                            : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
+                                    thorns.reflectFraction(), 0.0, 1.0, 0.15, warnings)),
+                    clampedStatus("abilities.ward", ward, warnings),
+                    clampedStatus("abilities.frenzy", frenzy, warnings),
+                    clampedStatus("abilities.wraith", wraith, warnings),
+                    clampedStatus("abilities.blight", blight, warnings),
+                    rupture == null
+                            ? missingSection("abilities.rupture", new RuptureConfig(2), warnings)
+                            : new RuptureConfig(clampInt("abilities.rupture.copyCount",
+                                    rupture.copyCount(), 1, MAX_COPY_COUNT, 2, warnings)),
+                    combust == null
+                            ? missingSection("abilities.combust", new CombustConfig(4.0, 2.0, 4.0, 1.0), warnings)
+                            : new CombustConfig(
+                                    clampDouble("abilities.combust.explosionPower", combust.explosionPower(),
+                                            MIN_EXPLOSION_POWER, MAX_EXPLOSION_POWER, 4.0, warnings),
+                                    clampDouble("abilities.combust.radiusFactor", combust.radiusFactor(),
+                                            MIN_RADIUS_FACTOR, MAX_RADIUS_FACTOR, 2.0, warnings),
+                                    clampDouble("abilities.combust.baseDamage", combust.baseDamage(),
+                                            0.0, MAX_DAMAGE, 4.0, warnings),
+                                    clampDouble("abilities.combust.minimumDamage", combust.minimumDamage(),
+                                            0.0, MAX_DAMAGE, 1.0, warnings)),
+                    bequest == null
+                            ? missingSection("abilities.bequest", new BequestConfig(8.0), warnings)
+                            : new BequestConfig(clampDouble("abilities.bequest.radius",
+                                    bequest.radius(), MIN_RADIUS, MAX_RADIUS, 8.0, warnings)));
+        }
+
+        private static StatusAbilityConfig clampedStatus(String name, StatusAbilityConfig section,
+                                                         List<String> warnings) {
+            if (section == null) {
+                return missingSection(name, new StatusAbilityConfig(60, 0), warnings);
+            }
+            return new StatusAbilityConfig(
+                    clampInt(name + ".durationTicks", section.durationTicks(), 1, MAX_EFFECT_DURATION, 60, warnings),
+                    clampInt(name + ".amplifier", section.amplifier(), 0, MAX_AMPLIFIER, 0, warnings));
+        }
+
+        private static <T> T missingSection(String name, T fallback, List<String> warnings) {
+            warnings.add("Config field '" + name + "' is missing — using its defaults.");
+            return fallback;
+        }
+
+        /** Returns a copy with null sections/fields replaced by the given defaults (backfill). */
+        AbilityConfigs filledFrom(AbilityConfigs defaults) {
+            return new AbilityConfigs(
+                    filledStatus(bane, defaults.bane),
+                    filledStatus(chill, defaults.chill),
+                    filledStatus(decay, defaults.decay),
+                    filledStatus(hex, defaults.hex),
+                    hellfire == null ? defaults.hellfire
+                            : new HellfireConfig(hellfire.fireSeconds() != null
+                                    ? hellfire.fireSeconds() : defaults.hellfire.fireSeconds()),
+                    vitriol == null ? defaults.vitriol
+                            : new VitriolConfig(vitriol.armorDamage() != null
+                                    ? vitriol.armorDamage() : defaults.vitriol.armorDamage()),
+                    siphon == null ? defaults.siphon
+                            : new SiphonConfig(siphon.healFraction() != null
+                                    ? siphon.healFraction() : defaults.siphon.healFraction()),
+                    thorns == null ? defaults.thorns
+                            : new ThornsConfig(thorns.reflectFraction() != null
+                                    ? thorns.reflectFraction() : defaults.thorns.reflectFraction()),
+                    filledStatus(ward, defaults.ward),
+                    filledStatus(frenzy, defaults.frenzy),
+                    filledStatus(wraith, defaults.wraith),
+                    filledStatus(blight, defaults.blight),
+                    rupture == null ? defaults.rupture
+                            : new RuptureConfig(rupture.copyCount() != null
+                                    ? rupture.copyCount() : defaults.rupture.copyCount()),
+                    combust == null ? defaults.combust
+                            : new CombustConfig(
+                                    combust.explosionPower() != null ? combust.explosionPower() : defaults.combust.explosionPower(),
+                                    combust.radiusFactor() != null ? combust.radiusFactor() : defaults.combust.radiusFactor(),
+                                    combust.baseDamage() != null ? combust.baseDamage() : defaults.combust.baseDamage(),
+                                    combust.minimumDamage() != null ? combust.minimumDamage() : defaults.combust.minimumDamage()),
+                    bequest == null ? defaults.bequest
+                            : new BequestConfig(bequest.radius() != null
+                                    ? bequest.radius() : defaults.bequest.radius()));
+        }
+
+        private static StatusAbilityConfig filledStatus(StatusAbilityConfig section,
+                                                        StatusAbilityConfig fallback) {
+            if (section == null) return fallback;
+            return new StatusAbilityConfig(
+                    section.durationTicks() != null ? section.durationTicks() : fallback.durationTicks(),
+                    section.amplifier() != null ? section.amplifier() : fallback.amplifier());
+        }
+    }
+
+    // Shared numeric rails: null/NaN takes the field default, numeric
+    // out-of-rail values clamp to the nearest bound. One warning per fix.
+
+    private static Integer clampInt(String field, Integer value, int min, int max, int fallback,
+                                    List<String> warnings) {
+        if (value == null) {
+            warnings.add("Config field '" + field + "' is missing — using default " + fallback + ".");
+            return fallback;
+        }
+        if (value < min || value > max) {
+            int fixed = Math.min(Math.max(value, min), max);
+            warnings.add("Config field '" + field + "' out of range (" + value
+                    + ") — clamped to " + fixed + ".");
+            return fixed;
+        }
+        return value;
+    }
+
+    private static Double clampDouble(String field, Double value, double min, double max, double fallback,
+                                      List<String> warnings) {
+        if (value == null || Double.isNaN(value)) {
+            warnings.add("Config field '" + field + "' is missing or not a number (" + value
+                    + ") — using default " + fallback + ".");
+            return fallback;
+        }
+        if (value < min || value > max) {
+            double fixed = Math.min(Math.max(value, min), max);
+            warnings.add("Config field '" + field + "' out of range (" + value
+                    + ") — clamped to " + fixed + ".");
+            return fixed;
+        }
+        return value;
+    }
 
     /** Root config object serialised to / from JSON. */
     public record Instance(
@@ -317,13 +634,9 @@ public final class ModConfig {
             TierConfig doom,
             // JSON key "void" — "voidTier" because `void` is a Java keyword.
             @SerializedName("void") TierConfig voidTier,
-            int hurtEffectDuration,
-            int hurtEffectAmplifier,
-            int tickEffectDuration,
-            int tickEffectAmplifier,
-            int infernoFireSeconds,
-            int acidArmorDamage,
-            float combustExplosionPower,
+            AbilityConfigs abilities,
+            Integer tickIntervalTicks,
+            Double summonRangeBlocks,
             boolean showNametags,
             List<String> worldBlacklist,
             List<String> mobBlacklist,
@@ -342,13 +655,9 @@ public final class ModConfig {
             private TierConfig shade;
             private TierConfig doom;
             private TierConfig voidTier;
-            private int hurtEffectDuration;
-            private int hurtEffectAmplifier;
-            private int tickEffectDuration;
-            private int tickEffectAmplifier;
-            private int infernoFireSeconds;
-            private int acidArmorDamage;
-            private float combustExplosionPower;
+            private AbilityConfigs abilities;
+            private Integer tickIntervalTicks;
+            private Double summonRangeBlocks;
             private boolean showNametags;
             private List<String> worldBlacklist;
             private List<String> mobBlacklist;
@@ -361,13 +670,9 @@ public final class ModConfig {
                 shade = src.shade;
                 doom = src.doom;
                 voidTier = src.voidTier;
-                hurtEffectDuration = src.hurtEffectDuration;
-                hurtEffectAmplifier = src.hurtEffectAmplifier;
-                tickEffectDuration = src.tickEffectDuration;
-                tickEffectAmplifier = src.tickEffectAmplifier;
-                infernoFireSeconds = src.infernoFireSeconds;
-                acidArmorDamage = src.acidArmorDamage;
-                combustExplosionPower = src.combustExplosionPower;
+                abilities = src.abilities;
+                tickIntervalTicks = src.tickIntervalTicks;
+                summonRangeBlocks = src.summonRangeBlocks;
                 showNametags = src.showNametags;
                 worldBlacklist = src.worldBlacklist;
                 mobBlacklist = src.mobBlacklist;
@@ -380,13 +685,9 @@ public final class ModConfig {
             Builder shade(TierConfig value) { shade = value; return this; }
             Builder doom(TierConfig value) { doom = value; return this; }
             Builder voidTier(TierConfig value) { voidTier = value; return this; }
-            Builder hurtEffectDuration(int value) { hurtEffectDuration = value; return this; }
-            Builder hurtEffectAmplifier(int value) { hurtEffectAmplifier = value; return this; }
-            Builder tickEffectDuration(int value) { tickEffectDuration = value; return this; }
-            Builder tickEffectAmplifier(int value) { tickEffectAmplifier = value; return this; }
-            Builder infernoFireSeconds(int value) { infernoFireSeconds = value; return this; }
-            Builder acidArmorDamage(int value) { acidArmorDamage = value; return this; }
-            Builder combustExplosionPower(float value) { combustExplosionPower = value; return this; }
+            Builder abilities(AbilityConfigs value) { abilities = value; return this; }
+            Builder tickIntervalTicks(Integer value) { tickIntervalTicks = value; return this; }
+            Builder summonRangeBlocks(Double value) { summonRangeBlocks = value; return this; }
             Builder showNametags(boolean value) { showNametags = value; return this; }
             Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
             Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
@@ -396,10 +697,7 @@ public final class ModConfig {
 
             Instance build() {
                 return new Instance(cinder, shade, doom, voidTier,
-                        hurtEffectDuration, hurtEffectAmplifier,
-                        tickEffectDuration, tickEffectAmplifier,
-                        infernoFireSeconds, acidArmorDamage,
-                        combustExplosionPower, showNametags,
+                        abilities, tickIntervalTicks, summonRangeBlocks, showNametags,
                         worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion);
             }
         }
@@ -410,7 +708,7 @@ public final class ModConfig {
         }
 
         /** Bump when config fields change so {@link #backfillFromDefaults()} knows what to fill. */
-        private static final int CURRENT_CONFIG_VERSION = 6;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers
+        private static final int CURRENT_CONFIG_VERSION = 7;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers, v7 = per-Ability sections + tick interval/summon range (shared fields dropped, spawnChance 0 literal)
 
         /**
          * Returns true if {@code id} is a usable blacklist entry: an exact
@@ -443,43 +741,32 @@ public final class ModConfig {
             return path.equals("*") || !path.contains("*");
         }
 
-        /** HURT/TICK effect amplifier range — vanilla caps at V (4), one headroom. */
-        private static final int MAX_AMPLIFIER = 5;
-
         /** Health/XP multiplier ceiling — far above any sane tuning, low enough to avoid overflow. */
         private static final double MAX_MULTIPLIER = 1000.0;
 
         /** Per-dimension chance multiplier ceiling — 10× the default rate is already extreme. */
         private static final double MAX_CHANCE_MULTIPLIER = 10.0;
 
-        /**
-         * Duration/damage ceilings — far above sane tuning (an hour of ticks,
-         * an hour of fire, more durability than any armor has), low enough
-         * that one extra zero cannot make an effect effectively permanent.
-         */
-        private static final int MAX_EFFECT_DURATION = 72_000;
-        private static final int MAX_FIRE_SECONDS = 3_600;
-        private static final int MAX_ARMOR_DAMAGE = 10_000;
-
-        /** Combust explosion power range — 0.5 is a pop, 10 dwarfs TNT (4.0). */
-        private static final float MIN_EXPLOSION_POWER = 0.5f;
-        private static final float MAX_EXPLOSION_POWER = 10.0f;
+        /** Tick-interval and summon-range rails — a 60s shared clock and a 100-block reach are already extreme. */
+        private static final int MAX_TICK_INTERVAL = 1200;
+        private static final double MIN_SUMMON_RANGE = 1.0;
+        private static final double MAX_SUMMON_RANGE = 100.0;
 
         /**
          * Returns a copy with every out-of-range value clamped to its nearest
          * bound, logging one warning per fix naming the field with old and new
          * values. A single bad field no longer discards the whole file.
          * <p>
-         * Bounds: Tier spawn chance in (0, 1] (non-positive falls back to the
-         * Tier default — the open bound has no nearest valid value),
-         * per-Tier ability count in [1, {@code abilityPoolSize}], multipliers
-         * in [1, 1000] (non-finite clamps to the nearest bound), HURT/TICK
-         * amplifiers in [0, 5], Combust power in [0.5, 10]. Positive
-         * durations and colon-shaped World Blacklist ids (including
-         * {@code namespace:*} and {@code *} wildcards) keep their existing
-         * rules; malformed ids are dropped. Ability-Blacklist ids missing
-         * from the live pool are dropped; chance multipliers clamp to
-         * {@code [0.0, 10.0]} with NaN falling back to {@code 1.0}.
+         * Bounds: Tier spawn chance in [0, 1] (explicit 0 disables the Tier;
+         * missing/NaN takes the Tier default), per-Tier ability count in
+         * [1, {@code abilityPoolSize}], multipliers in [1, 1000] (missing/NaN
+         * takes the Tier default, otherwise the nearest bound), and each
+         * per-Ability number at its own rail (see {@link AbilityConfigs}).
+         * Missing sections/fields take defaults; malformed blacklist ids
+         * (including {@code namespace:*} and {@code *} wildcards) are
+         * dropped as before. Ability-Blacklist ids missing from the live
+         * pool are dropped; chance multipliers clamp to {@code [0.0, 10.0]}
+         * with NaN falling back to {@code 1.0}.
          *
          * @param abilityPoolSize live Ability pool size (upper count bound)
          * @param knownAbilityIds live Ability ids, the Ability-Blacklist allowlist
@@ -511,15 +798,19 @@ public final class ModConfig {
                         + " — exceeds 1.0; these chances are renormalised by the roller to a 100% total. "
                         + "Roll order is void, doom, shade, cinder.");
             }
+            AbilityConfigs abilitiesFixed;
+            if (abilities == null) {
+                warnings.add("Config field 'abilities' is missing — using its defaults.");
+                abilitiesFixed = AbilityConfigs.defaults();
+            } else {
+                abilitiesFixed = abilities.clamped(warnings);
+            }
             return toBuilder()
                     .cinder(cinderFixed).shade(shadeFixed).doom(doomFixed).voidTier(voidFixed)
-                    .hurtEffectDuration(clampRange("hurtEffectDuration", hurtEffectDuration, 1, MAX_EFFECT_DURATION, warnings))
-                    .hurtEffectAmplifier(clampRange("hurtEffectAmplifier", hurtEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
-                    .tickEffectDuration(clampRange("tickEffectDuration", tickEffectDuration, 1, MAX_EFFECT_DURATION, warnings))
-                    .tickEffectAmplifier(clampRange("tickEffectAmplifier", tickEffectAmplifier, 0, MAX_AMPLIFIER, warnings))
-                    .infernoFireSeconds(clampRange("infernoFireSeconds", infernoFireSeconds, 1, MAX_FIRE_SECONDS, warnings))
-                    .acidArmorDamage(clampRange("acidArmorDamage", acidArmorDamage, 1, MAX_ARMOR_DAMAGE, warnings))
-                    .combustExplosionPower(clampExplosion(combustExplosionPower, warnings))
+                    .abilities(abilitiesFixed)
+                    .tickIntervalTicks(clampInt("tickIntervalTicks", tickIntervalTicks, 1, MAX_TICK_INTERVAL, 20, warnings))
+                    .summonRangeBlocks(clampDouble("summonRangeBlocks", summonRangeBlocks,
+                            MIN_SUMMON_RANGE, MAX_SUMMON_RANGE, 10.0, warnings))
                     .worldBlacklist(clampedBlacklist("worldBlacklist", worldBlacklist, warnings))
                     .mobBlacklist(clampedBlacklist("mobBlacklist", mobBlacklist, warnings))
                     .disabledAbilities(clampedAbilities(knownAbilityIds, warnings))
@@ -533,28 +824,39 @@ public final class ModConfig {
                 warnings.add("Config field '" + name + "' is missing — using defaults " + tierDefaults(fallback) + ".");
                 return tierDefaults(fallback);
             }
-            double chance = tier.spawnChance();
-            if (Double.isNaN(chance) || chance <= 0) {
-                warnings.add("Config field '" + name + ".spawnChance' out of range (" + chance
-                        + ") — using default " + fallback.spawnChance() + ".");
+            double chance;
+            if (tier.spawnChance() == null || Double.isNaN(tier.spawnChance())) {
+                warnings.add("Config field '" + name + ".spawnChance' is missing or not a number ("
+                        + tier.spawnChance() + ") — using default " + fallback.spawnChance() + ".");
                 chance = fallback.spawnChance();
-            } else if (chance > 1) {
-                warnings.add("Config field '" + name + ".spawnChance' out of range (" + chance
+            } else if (tier.spawnChance() < 0) {
+                warnings.add("Config field '" + name + ".spawnChance' out of range (" + tier.spawnChance()
+                        + ") — clamped to 0.0.");
+                chance = 0.0;
+            } else if (tier.spawnChance() > 1) {
+                warnings.add("Config field '" + name + ".spawnChance' out of range (" + tier.spawnChance()
                         + ") — clamped to 1.0.");
                 chance = 1.0;
+            } else {
+                chance = tier.spawnChance();
             }
-            int count = Math.min(Math.max(tier.abilityCount(), 1), upperCount);
-            if (count != tier.abilityCount()) {
-                warnings.add("Config field '" + name + ".abilityCount' out of range (" + tier.abilityCount()
-                        + ") — clamped to " + count + ".");
-            }
-            double health = clampMultiplier(name + ".healthMultiplier", tier.healthMultiplier(), warnings);
-            double xp = clampMultiplier(name + ".xpMultiplier", tier.xpMultiplier(), warnings);
+            int count = clampInt(name + ".abilityCount", tier.abilityCount(), 1, upperCount,
+                    fallback.abilityCount(), warnings);
+            double health = clampMultiplier(name + ".healthMultiplier", tier.healthMultiplier(),
+                    fallback.healthMultiplier(), warnings);
+            double xp = clampMultiplier(name + ".xpMultiplier", tier.xpMultiplier(),
+                    fallback.xpMultiplier(), warnings);
             return new TierConfig(chance, count, health, xp);
         }
 
-        private static double clampMultiplier(String field, double value, List<String> warnings) {
-            if (Double.isNaN(value) || value < 1.0) {
+        private static double clampMultiplier(String field, Double value, double fallback,
+                                              List<String> warnings) {
+            if (value == null || Double.isNaN(value)) {
+                warnings.add("Config field '" + field + "' is missing or not a number (" + value
+                        + ") — using default " + fallback + ".");
+                return fallback;
+            }
+            if (value < 1.0) {
                 warnings.add("Config field '" + field + "' out of range (" + value
                         + ") — clamped to 1.0.");
                 return 1.0;
@@ -565,27 +867,6 @@ public final class ModConfig {
                 return MAX_MULTIPLIER;
             }
             return value;
-        }
-
-        private static int clampRange(String field, int value, int min, int max, List<String> warnings) {
-            if (value < min || value > max) {
-                int fixed = Math.min(Math.max(value, min), max);
-                warnings.add("Config field '" + field + "' out of range (" + value
-                        + ") — clamped to " + fixed + ".");
-                return fixed;
-            }
-            return value;
-        }
-
-        private static float clampExplosion(float power, List<String> warnings) {
-            if (Float.isNaN(power) || power < MIN_EXPLOSION_POWER || power > MAX_EXPLOSION_POWER) {
-                float fixed = Float.isNaN(power) ? MIN_EXPLOSION_POWER
-                        : Math.min(Math.max(power, MIN_EXPLOSION_POWER), MAX_EXPLOSION_POWER);
-                warnings.add("Config field 'combustExplosionPower' out of range (" + power
-                        + ") — clamped to " + fixed + ".");
-                return fixed;
-            }
-            return power;
         }
 
         private static List<String> clampedBlacklist(String field, List<String> blacklist, List<String> warnings) {
@@ -753,11 +1034,9 @@ public final class ModConfig {
                     tierDefaults(MobTier.SHADE),
                     tierDefaults(MobTier.DOOM),
                     tierDefaults(MobTier.VOID),
-                    60, 0,   // hurt: 3s, level I
-                    60, 0,   // tick: 3s, level I
-                    5,       // infernoFireSeconds
-                    4,       // acidArmorDamage
-                    4.0f,    // combustExplosionPower
+                    AbilityConfigs.defaults(),
+                    20,    // tickIntervalTicks — the shared TICK clock, 1s
+                    10.0,  // summonRangeBlocks
                     false,   // showNametags
                     List.of(),// worldBlacklist — empty by default (mod active everywhere)
                     List.of(),// mobBlacklist — empty by default (every hostile mob can infuse)
@@ -768,99 +1047,57 @@ public final class ModConfig {
         }
 
         /**
-         * Backfills fields missing from an older config file (pre-2.7.0,
-         * pre-mob-blacklist, pre-2.11.0) with their default values, preserving
-         * all existing tier/effect settings. Called before clamping during
+         * Backfills fields missing from an older config file with their
+         * default values, preserving all existing settings, and stamps the
+         * current config version. Called before clamping during
          * {@link ModConfig#load(List)}, so missing fields take defaults
          * rather than clamp bounds.
          * <p>
-         * Older files may also carry a {@code showAnnouncements} field — Gson
-         * ignores unknown fields, so the removed field is simply dropped.
+         * Missing/wrong-typed fields parse as null (boxed numerics) and are
+         * filled here; an explicit 0 is a real value (e.g. a disabled Tier's
+         * {@code spawnChance: 0}) and survives for clamping. Unknown fields
+         * from older files (the removed shared hurt/tick fields included)
+         * are dropped by Gson — no auto-migration of their values.
          */
         Instance backfillFromDefaults() {
-            if (configVersion >= CURRENT_CONFIG_VERSION) {
-                // Already current — just ensure the collections aren't null.
-                Instance filled = worldBlacklist == null
-                        ? withWorldBlacklist(List.of())
-                        : this;
-                filled = filled.mobBlacklist == null
-                        ? filled.withMobBlacklist(List.of())
-                        : filled;
-                filled = filled.disabledAbilities == null
-                        ? filled.withDisabledAbilities(List.of())
-                        : filled;
-                filled = filled.worldChanceMultipliers == null
-                        ? filled.withChanceMultipliers(Map.of())
-                        : filled;
-                return filled.withMissingFieldDefaults(defaults());
-            }
-            // Older config — fill in the new fields with defaults.
-            List<String> backfilledWorlds = (worldBlacklist == null) ? List.of() : normaliseEntries(worldBlacklist);
-            List<String> backfilledMobs = (mobBlacklist == null) ? List.of() : normaliseEntries(mobBlacklist);
-            List<String> backfilledAbilities = (disabledAbilities == null) ? List.of() : normaliseEntries(disabledAbilities);
-            Map<String, Double> backfilledMultipliers = (worldChanceMultipliers == null)
-                    ? Map.of() : worldChanceMultipliers;
+            Instance defaults = defaults();
             return toBuilder()
-                    .worldBlacklist(backfilledWorlds)
-                    .mobBlacklist(backfilledMobs)
-                    .disabledAbilities(backfilledAbilities)
-                    .worldChanceMultipliers(backfilledMultipliers)
+                    .cinder(withTierDefaults(cinder, MobTier.CINDER))
+                    .shade(withTierDefaults(shade, MobTier.SHADE))
+                    .doom(withTierDefaults(doom, MobTier.DOOM))
+                    .voidTier(withTierDefaults(voidTier, MobTier.VOID))
+                    .abilities(abilities == null ? defaults.abilities()
+                            : abilities.filledFrom(defaults.abilities()))
+                    .tickIntervalTicks(tickIntervalTicks != null ? tickIntervalTicks
+                            : defaults.tickIntervalTicks())
+                    .summonRangeBlocks(summonRangeBlocks != null ? summonRangeBlocks
+                            : defaults.summonRangeBlocks())
+                    .worldBlacklist(worldBlacklist == null ? List.of() : worldBlacklist)
+                    .mobBlacklist(mobBlacklist == null ? List.of() : mobBlacklist)
+                    .disabledAbilities(disabledAbilities == null ? List.of() : disabledAbilities)
+                    .worldChanceMultipliers(worldChanceMultipliers == null ? Map.of() : worldChanceMultipliers)
                     .configVersion(CURRENT_CONFIG_VERSION)
-                    .build().withMissingFieldDefaults(defaults());
-        }
-
-        /**
-         * Replaces zero-valued fields with defaults — top-level
-         * duration/damage/power scalars and per-tier fields alike. A field
-         * missing from the JSON parses as 0, and 0 is never a valid value
-         * for these fields, so 0 reliably means "missing" — unlike the
-         * clamp bounds it would otherwise become. Amplifiers are
-         * untouched: 0 is their valid default.
-         */
-        private Instance withMissingFieldDefaults(Instance defaults) {
-            TierConfig cinderFilled = withTierDefaults(cinder, MobTier.CINDER);
-            TierConfig shadeFilled = withTierDefaults(shade, MobTier.SHADE);
-            TierConfig doomFilled = withTierDefaults(doom, MobTier.DOOM);
-            TierConfig voidFilled = withTierDefaults(voidTier, MobTier.VOID);
-            if (hurtEffectDuration != 0 && tickEffectDuration != 0
-                    && infernoFireSeconds != 0 && acidArmorDamage != 0
-                    && combustExplosionPower != 0.0f
-                    && cinderFilled == cinder && shadeFilled == shade
-                    && doomFilled == doom && voidFilled == voidTier) {
-                return this;
-            }
-            return toBuilder()
-                    .cinder(cinderFilled).shade(shadeFilled).doom(doomFilled).voidTier(voidFilled)
-                    .hurtEffectDuration(hurtEffectDuration != 0 ? hurtEffectDuration : defaults.hurtEffectDuration())
-                    .tickEffectDuration(tickEffectDuration != 0 ? tickEffectDuration : defaults.tickEffectDuration())
-                    .infernoFireSeconds(infernoFireSeconds != 0 ? infernoFireSeconds : defaults.infernoFireSeconds())
-                    .acidArmorDamage(acidArmorDamage != 0 ? acidArmorDamage : defaults.acidArmorDamage())
-                    .combustExplosionPower(combustExplosionPower != 0.0f ? combustExplosionPower : defaults.combustExplosionPower())
                     .build();
         }
 
-        /** TierConfig twin of {@link #withMissingFieldDefaults}: zero fields take the tier's defaults. */
+        /** Null tier fields take the tier's defaults; a null tier stays null for clamping to report. */
         private static TierConfig withTierDefaults(TierConfig tier, MobTier fallback) {
             if (tier == null) return null;
-            if (tier.spawnChance() != 0 && tier.abilityCount() != 0
-                    && tier.healthMultiplier() != 0 && tier.xpMultiplier() != 0) {
+            if (tier.spawnChance() != null && tier.abilityCount() != null
+                    && tier.healthMultiplier() != null && tier.xpMultiplier() != null) {
                 return tier;
             }
             TierConfig defaults = tierDefaults(fallback);
             return new TierConfig(
-                    tier.spawnChance() != 0 ? tier.spawnChance() : defaults.spawnChance(),
-                    tier.abilityCount() != 0 ? tier.abilityCount() : defaults.abilityCount(),
-                    tier.healthMultiplier() != 0 ? tier.healthMultiplier() : defaults.healthMultiplier(),
-                    tier.xpMultiplier() != 0 ? tier.xpMultiplier() : defaults.xpMultiplier());
+                    tier.spawnChance() != null ? tier.spawnChance() : defaults.spawnChance(),
+                    tier.abilityCount() != null ? tier.abilityCount() : defaults.abilityCount(),
+                    tier.healthMultiplier() != null ? tier.healthMultiplier() : defaults.healthMultiplier(),
+                    tier.xpMultiplier() != null ? tier.xpMultiplier() : defaults.xpMultiplier());
         }
 
         /** Shared combiner behind the list mutators. */
         private Instance withLists(List<String> worlds, List<String> mobs, List<String> abilities) {
             return toBuilder().worldBlacklist(worlds).mobBlacklist(mobs).disabledAbilities(abilities).build();
-        }
-
-        private Instance withChanceMultipliers(Map<String, Double> multipliers) {
-            return toBuilder().worldChanceMultipliers(multipliers).build();
         }
 
         /**

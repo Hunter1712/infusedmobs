@@ -7,7 +7,7 @@ import java.util.Map;
  * One-liner builder for config records in tests.
  * Starts from valid filler values so each test names only what it varies.
  * Delegates to the production copy-builder seeded from those fillers —
- * the 17-field assembly lives in exactly one place (ModConfig).
+ * the field assembly lives in exactly one place (ModConfig).
  */
 public final class InstanceBuilder {
 
@@ -23,9 +23,11 @@ public final class InstanceBuilder {
             .build();
 
     private final ModConfig.Instance.Builder builder;
+    private ModConfig.AbilityConfigs.Builder abilitiesBuilder;
 
     private InstanceBuilder() {
         builder = FILLER.toBuilder();
+        abilitiesBuilder = FILLER.abilities().toBuilder();
     }
 
     public static InstanceBuilder valid() {
@@ -56,38 +58,64 @@ public final class InstanceBuilder {
         return this;
     }
 
-    public InstanceBuilder hurtDuration(int duration) {
-        builder.hurtEffectDuration(duration);
+    public InstanceBuilder abilities(ModConfig.AbilityConfigs abilities) {
+        abilitiesBuilder = abilities == null ? null : abilities.toBuilder();
+        builder.abilities(abilities);
         return this;
     }
 
-    public InstanceBuilder tickDuration(int duration) {
-        builder.tickEffectDuration(duration);
+    public InstanceBuilder bane(ModConfig.StatusAbilityConfig section) {
+        abilitiesBuilder.bane(section);
         return this;
     }
 
-    public InstanceBuilder infernoSeconds(int seconds) {
-        builder.infernoFireSeconds(seconds);
+    public InstanceBuilder ward(ModConfig.StatusAbilityConfig section) {
+        abilitiesBuilder.ward(section);
         return this;
     }
 
-    public InstanceBuilder acidDamage(int damage) {
-        builder.acidArmorDamage(damage);
+    public InstanceBuilder hellfire(ModConfig.HellfireConfig section) {
+        abilitiesBuilder.hellfire(section);
         return this;
     }
 
-    public InstanceBuilder hurtAmplifier(int amplifier) {
-        builder.hurtEffectAmplifier(amplifier);
+    public InstanceBuilder vitriol(ModConfig.VitriolConfig section) {
+        abilitiesBuilder.vitriol(section);
         return this;
     }
 
-    public InstanceBuilder tickAmplifier(int amplifier) {
-        builder.tickEffectAmplifier(amplifier);
+    public InstanceBuilder siphon(ModConfig.SiphonConfig section) {
+        abilitiesBuilder.siphon(section);
         return this;
     }
 
-    public InstanceBuilder explosion(float power) {
-        builder.combustExplosionPower(power);
+    public InstanceBuilder thorns(ModConfig.ThornsConfig section) {
+        abilitiesBuilder.thorns(section);
+        return this;
+    }
+
+    public InstanceBuilder combust(ModConfig.CombustConfig section) {
+        abilitiesBuilder.combust(section);
+        return this;
+    }
+
+    public InstanceBuilder rupture(ModConfig.RuptureConfig section) {
+        abilitiesBuilder.rupture(section);
+        return this;
+    }
+
+    public InstanceBuilder bequest(ModConfig.BequestConfig section) {
+        abilitiesBuilder.bequest(section);
+        return this;
+    }
+
+    public InstanceBuilder tickInterval(Integer ticks) {
+        builder.tickIntervalTicks(ticks);
+        return this;
+    }
+
+    public InstanceBuilder summonRange(Double blocks) {
+        builder.summonRangeBlocks(blocks);
         return this;
     }
 
@@ -117,6 +145,9 @@ public final class InstanceBuilder {
     }
 
     public ModConfig.Instance build() {
+        if (abilitiesBuilder != null) {
+            builder.abilities(abilitiesBuilder.build());
+        }
         return builder.build();
     }
 }

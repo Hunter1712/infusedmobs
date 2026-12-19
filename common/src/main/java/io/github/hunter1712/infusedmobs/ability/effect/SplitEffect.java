@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.ability.effect;
 
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.placement.SafePlacement;
@@ -17,7 +18,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Spawns 2 copies of the dying mob's entity type at 60% max health.
+ * Spawns the configured number of copies of the dying mob's entity type at 60% max health.
  * Each copy receives Cinder-tier stats and 1 random ability — Rupture,
  * Bequest and Ability-Blacklist ids are excluded (any other, including
  * Combust, is fair game).
@@ -30,12 +31,10 @@ import java.util.function.Consumer;
  */
 public final class SplitEffect {
 
-    private static final int COPY_COUNT = 2;
-
     private SplitEffect() {}
 
     /**
-     * Spawns 2 split copies of the given mob at safe positions.
+     * Spawns the configured split copies of the given mob at safe positions.
      * Does nothing if called on the client side. The Gamerule Gate is
      * owned by the death dispatch ({@code MobDeathTrigger}), not here.
      * <p>
@@ -56,7 +55,8 @@ public final class SplitEffect {
         // Each copy runs the shared spawn-and-register sequence with an
         // always-placing placer: Rupture copies fall back to the corpse's
         // position instead of failing placement.
-        for (int i = 0; i < COPY_COUNT; i++) {
+        int copyCount = ModConfig.get().abilities().rupture().copyCount();
+        for (int i = 0; i < copyCount; i++) {
             MobTierManager.attemptSpawn(
                     () -> {
                         Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
@@ -81,7 +81,7 @@ public final class SplitEffect {
     }
 
     /**
-     * Spawns 2 split copies with live Infusion assignment.
+     * Spawns the configured split copies with live Infusion assignment.
      * <p>
      * This default wires the Infusion seam directly; it is the live
      * adapter, not a layer to mock — tests use

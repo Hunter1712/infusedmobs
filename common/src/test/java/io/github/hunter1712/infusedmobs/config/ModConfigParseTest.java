@@ -39,34 +39,37 @@ class ModConfigParseTest {
     }
 
     @Test
-    void stringInDoubleFieldFallsBackToZeroInsteadOfThrowing() {
+    void stringInDoubleFieldFallsBackToNullInsteadOfThrowing() {
         // A hand-edited config with text in a numeric field must not crash
-        // startup: the field reads as 0 (missing) so backfill substitutes
-        // the default, and untouched fields keep their values.
+        // startup: the boxed field reads as null (missing) so backfill
+        // substitutes the default, and untouched fields keep their values.
         ModConfig.Instance parsed = ModConfig.parseOrNull(
-                "{\"cinder\":{\"spawnChance\":\"high\"},\"hurtEffectDuration\":42}");
+                "{\"cinder\":{\"spawnChance\":\"high\"},"
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
 
         assertNotNull(parsed);
-        assertEquals(0.0, parsed.cinder().spawnChance());
-        assertEquals(42, parsed.hurtEffectDuration());
+        assertNull(parsed.cinder().spawnChance());
+        assertEquals(Integer.valueOf(42), parsed.abilities().bane().durationTicks());
     }
 
     @Test
-    void stringInIntFieldFallsBackToZeroInsteadOfThrowing() {
+    void stringInIntFieldFallsBackToNullInsteadOfThrowing() {
         ModConfig.Instance parsed = ModConfig.parseOrNull(
-                "{\"hurtEffectDuration\":\"sixty\",\"acidArmorDamage\":7}");
+                "{\"abilities\":{\"bane\":{\"durationTicks\":\"sixty\"},"
+                        + "\"ward\":{\"durationTicks\":7}}}");
 
         assertNotNull(parsed);
-        assertEquals(0, parsed.hurtEffectDuration());
-        assertEquals(7, parsed.acidArmorDamage());
+        assertNull(parsed.abilities().bane().durationTicks());
+        assertEquals(Integer.valueOf(7), parsed.abilities().ward().durationTicks());
     }
 
     @Test
-    void stringInFloatFieldFallsBackToZeroInsteadOfThrowing() {
+    void stringInCombustFieldFallsBackToNullInsteadOfThrowing() {
         ModConfig.Instance parsed = ModConfig.parseOrNull(
-                "{\"combustExplosionPower\":\"boom\"}");
+                "{\"abilities\":{\"combust\":{\"explosionPower\":\"boom\",\"baseDamage\":2.0}}}");
 
         assertNotNull(parsed);
-        assertEquals(0.0f, parsed.combustExplosionPower());
+        assertNull(parsed.abilities().combust().explosionPower());
+        assertEquals(2.0, parsed.abilities().combust().baseDamage());
     }
 }

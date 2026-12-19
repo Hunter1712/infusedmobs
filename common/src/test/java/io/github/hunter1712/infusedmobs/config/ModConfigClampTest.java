@@ -46,17 +46,24 @@ class ModConfigClampTest {
     }
 
     @Test
-    void spawnChanceAtOrBelowZeroFallsBackToDefault() {
-        // The (0, 1] bound is open at zero — no nearest valid value exists,
-        // so non-positive chances restore the Tier default.
+    void spawnChanceZeroStaysZeroAndNegativeClampsToZero() {
+        // Explicit 0 is a literal 0% (the per-Tier off-switch), not "missing":
+        // missing fields arrive as null and take the default instead.
         var zero = new ModConfig.TierConfig(0.0, 1, 1.5, 1.5);
         var negative = new ModConfig.TierConfig(-0.5, 1, 1.5, 1.5);
 
+        assertEquals(0.0, clamped(InstanceBuilder.valid().cinder(zero).build()).cinder().spawnChance());
+        assertTrue(clampWarnings(InstanceBuilder.valid().cinder(zero).build()).isEmpty());
+        assertEquals(0.0, clamped(InstanceBuilder.valid().cinder(negative).build()).cinder().spawnChance());
+        assertEquals(1, clampWarnings(InstanceBuilder.valid().cinder(negative).build()).size());
+    }
+
+    @Test
+    void missingTierFieldRestoresItsDefault() {
+        var partial = new ModConfig.TierConfig(null, 1, 1.5, 1.5);
+
         assertEquals(MobTier.CINDER.spawnChance(),
-                clamped(InstanceBuilder.valid().cinder(zero).build()).cinder().spawnChance());
-        assertEquals(MobTier.CINDER.spawnChance(),
-                clamped(InstanceBuilder.valid().cinder(negative).build()).cinder().spawnChance());
-        assertEquals(1, clampWarnings(InstanceBuilder.valid().cinder(zero).build()).size());
+                clamped(InstanceBuilder.valid().cinder(partial).build()).cinder().spawnChance());
     }
 
     @Test
@@ -64,24 +71,90 @@ class ModConfigClampTest {
         var none = new ModConfig.TierConfig(0.4, 0, 1.5, 1.5);
         var huge = new ModConfig.TierConfig(0.4, 99, 1.5, 1.5);
 
-        assertEquals(1, clamped(InstanceBuilder.valid().cinder(none).build()).cinder().abilityCount());
-        assertEquals(POOL, clamped(InstanceBuilder.valid().cinder(huge).build()).cinder().abilityCount());
+        assertEquals(Integer.valueOf(1), clamped(InstanceBuilder.valid().cinder(none).build()).cinder().abilityCount());
+        assertEquals(Integer.valueOf(POOL), clamped(InstanceBuilder.valid().cinder(huge).build()).cinder().abilityCount());
     }
 
     @Test
-    void amplifiersClampToZeroAndFive() {
-        var instance = InstanceBuilder.valid().hurtAmplifier(-1).tickAmplifier(9).build();
+    void amplifiersClampToZeroAndFivePerAbility() {
+        var instance = InstanceBuilder.valid()
+                .bane(new ModConfig.StatusAbilityConfig(60, -1))
+                .ward(new ModConfig.StatusAbilityConfig(60, 9))
+                .build();
 
         ModConfig.Instance fixed = clamped(instance);
-        assertEquals(0, fixed.hurtEffectAmplifier());
-        assertEquals(5, fixed.tickEffectAmplifier());
+        assertEquals(Integer.valueOf(0), fixed.abilities().bane().amplifier());
+        assertEquals(Integer.valueOf(5), fixed.abilities().ward().amplifier());
         assertEquals(2, clampWarnings(instance).size());
     }
 
     @Test
     void explosionPowerClampsToHalfAndTen() {
-        assertEquals(0.5f, clamped(InstanceBuilder.valid().explosion(0.1f).build()).combustExplosionPower());
-        assertEquals(10.0f, clamped(InstanceBuilder.valid().explosion(99.0f).build()).combustExplosionPower());
+        assertEquals(0.5, clamped(InstanceBuilder.valid()
+                .combust(new ModConfig.CombustConfig(0.1, 2.0, 4.0, 1.0)).build())
+                .abilities().combust().explosionPower());
+        assertEquals(10.0, clamped(InstanceBuilder.valid()
+                .combust(new ModConfig.CombustConfig(99.0, 2.0, 4.0, 1.0)).build())
+                .abilities().combust().explosionPower());
+    }
+
+    @Test
+    void fractionsClampToZeroAndOneAndNaNRestoresDefault() {
+        var outOfRange = InstanceBuilder.valid()
+                .thorns(new ModConfig.ThornsConfig(1.5))
+                .siphon(new ModConfig.SiphonConfig(-0.5))
+                .build();
+        ModConfig.Instance fixed = clamped(outOfRange);
+        assertEquals(1.0, fixed.abilities().thorns().reflectFraction());
+        assertEquals(0.0, fixed.abilities().siphon().healFraction());
+
+        var nan = InstanceBuilder.valid()
+                .siphon(new ModConfig.SiphonConfig(Double.NaN))
+                .combust(new ModConfig.CombustConfig(Double.NaN, 2.0, 4.0, 1.0))
+                .build();
+        ModConfig.Instance nanFixed = clamped(nan);
+        assertEquals(1.0, nanFixed.abilities().siphon().healFraction());
+        assertEquals(4.0, nanFixed.abilities().combust().explosionPower());
+    }
+
+    @Test
+    void missingAbilityFieldsRestoreDefaults() {
+        var instance = InstanceBuilder.valid()
+                .bane(new ModConfig.StatusAbilityConfig(null, null))
+                .tickInterval(null)
+                .build();
+
+        ModConfig.Instance fixed = clamped(instance);
+        assertEquals(Integer.valueOf(60), fixed.abilities().bane().durationTicks());
+        assertEquals(Integer.valueOf(0), fixed.abilities().bane().amplifier());
+        assertEquals(Integer.valueOf(20), fixed.tickIntervalTicks());
+    }
+
+    @Test
+    void countsAndDistancesClampToTheirRails() {
+        var low = InstanceBuilder.valid()
+                .rupture(new ModConfig.RuptureConfig(0))
+                .bequest(new ModConfig.BequestConfig(0.0))
+                .tickInterval(0)
+                .summonRange(0.0)
+                .build();
+        ModConfig.Instance lowFixed = clamped(low);
+        assertEquals(Integer.valueOf(1), lowFixed.abilities().rupture().copyCount());
+        assertEquals(1.0, lowFixed.abilities().bequest().radius());
+        assertEquals(Integer.valueOf(1), lowFixed.tickIntervalTicks());
+        assertEquals(1.0, lowFixed.summonRangeBlocks());
+
+        var high = InstanceBuilder.valid()
+                .rupture(new ModConfig.RuptureConfig(99))
+                .bequest(new ModConfig.BequestConfig(999.0))
+                .tickInterval(999_999)
+                .summonRange(999.0)
+                .build();
+        ModConfig.Instance highFixed = clamped(high);
+        assertEquals(Integer.valueOf(16), highFixed.abilities().rupture().copyCount());
+        assertEquals(100.0, highFixed.abilities().bequest().radius());
+        assertEquals(Integer.valueOf(1200), highFixed.tickIntervalTicks());
+        assertEquals(100.0, highFixed.summonRangeBlocks());
     }
 
     @Test
@@ -113,15 +186,17 @@ class ModConfigClampTest {
         // one: durations cap at 72,000 ticks (1h), fire at 3,600s, armor
         // damage at 10,000 — far above sane tuning, below "permanent".
         var instance = InstanceBuilder.valid()
-                .hurtDuration(Integer.MAX_VALUE).tickDuration(999_999)
-                .infernoSeconds(999_999).acidDamage(Integer.MAX_VALUE)
+                .bane(new ModConfig.StatusAbilityConfig(Integer.MAX_VALUE, 0))
+                .ward(new ModConfig.StatusAbilityConfig(999_999, 0))
+                .hellfire(new ModConfig.HellfireConfig(999_999))
+                .vitriol(new ModConfig.VitriolConfig(Integer.MAX_VALUE))
                 .build();
 
         ModConfig.Instance fixed = clamped(instance);
-        assertEquals(72_000, fixed.hurtEffectDuration());
-        assertEquals(72_000, fixed.tickEffectDuration());
-        assertEquals(3_600, fixed.infernoFireSeconds());
-        assertEquals(10_000, fixed.acidArmorDamage());
+        assertEquals(Integer.valueOf(72_000), fixed.abilities().bane().durationTicks());
+        assertEquals(Integer.valueOf(72_000), fixed.abilities().ward().durationTicks());
+        assertEquals(Integer.valueOf(3_600), fixed.abilities().hellfire().fireSeconds());
+        assertEquals(Integer.valueOf(10_000), fixed.abilities().vitriol().armorDamage());
         assertEquals(4, clampWarnings(instance).size());
     }
 
@@ -188,7 +263,9 @@ class ModConfigClampTest {
     void clampingIsIdempotent() {
         var bad = new ModConfig.TierConfig(0.5, 99, 0.5, 0.5);
         var instance = InstanceBuilder.valid()
-                .cinder(bad).hurtAmplifier(-2).explosion(50.0f)
+                .cinder(bad)
+                .bane(new ModConfig.StatusAbilityConfig(60, -2))
+                .combust(new ModConfig.CombustConfig(50.0, 2.0, 4.0, 1.0))
                 .blacklist(List.of("bogus")).build();
 
         ModConfig.Instance once = clamped(instance);

@@ -13,10 +13,23 @@ class MobTickScheduleTest {
         int counter = 0;
         int fires = 0;
         for (int i = 0; i < 40; i++) {
-            counter = MobTickTrigger.advance(counter);
+            counter = MobTickTrigger.advance(counter, 20);
             if (MobTickTrigger.shouldFire(counter)) fires++;
         }
         assertEquals(2, fires);
+    }
+
+    @Test
+    void firesAtTheConfiguredInterval() {
+        // The shared clock interval is a config number (default 20):
+        // 5 ticks means four passes in twenty ticks.
+        int counter = 0;
+        int fires = 0;
+        for (int i = 0; i < 20; i++) {
+            counter = MobTickTrigger.advance(counter, 5);
+            if (MobTickTrigger.shouldFire(counter)) fires++;
+        }
+        assertEquals(4, fires);
     }
 
     @Test

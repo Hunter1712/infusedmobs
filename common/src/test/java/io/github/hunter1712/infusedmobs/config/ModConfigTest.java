@@ -54,29 +54,27 @@ class ModConfigTest {
             assertTrue(tc.xpMultiplier() >= 1.0, "xpMultiplier should be >= 1.0");
         }
 
-        // Effect durations are positive
-        assertTrue(defaults.hurtEffectDuration() > 0);
-        assertTrue(defaults.tickEffectDuration() > 0);
-        assertTrue(defaults.infernoFireSeconds() > 0);
-
-        // Armor damage is positive
-        assertTrue(defaults.acidArmorDamage() > 0);
-
-        // Explosion power is positive
-        assertTrue(defaults.combustExplosionPower() > 0);
-    }
-
-    @Test
-    void configConstantsAreSane() {
-        ModConfig.Instance defaults = ModConfig.Instance.defaults();
-
-        // HURT effects should last longer than TICK effects (different balance)
-        // Not a strict rule, but a sanity check
-        assertTrue(defaults.hurtEffectDuration() >= defaults.tickEffectDuration(),
-                "HURT duration should be >= TICK duration");
-
-        // Inferno should be a reasonable number of seconds
-        assertTrue(defaults.infernoFireSeconds() >= 1 && defaults.infernoFireSeconds() <= 30);
+        // Per-Ability defaults preserve the pre-per-Ability numbers exactly:
+        // status 60 ticks / amplifier 0, Hellfire 5s, Vitriol 4, Siphon 1.0,
+        // Thorns 0.15, Combust 4.0/2.0/4.0/1.0, Rupture 2 copies, Bequest 8.0.
+        var abilities = defaults.abilities();
+        for (var section : List.of(abilities.bane(), abilities.chill(), abilities.decay(), abilities.hex(),
+                abilities.ward(), abilities.frenzy(), abilities.wraith(), abilities.blight())) {
+            assertEquals(Integer.valueOf(60), section.durationTicks());
+            assertEquals(Integer.valueOf(0), section.amplifier());
+        }
+        assertEquals(Integer.valueOf(5), abilities.hellfire().fireSeconds());
+        assertEquals(Integer.valueOf(4), abilities.vitriol().armorDamage());
+        assertEquals(1.0, abilities.siphon().healFraction());
+        assertEquals(0.15, abilities.thorns().reflectFraction());
+        assertEquals(4.0, abilities.combust().explosionPower());
+        assertEquals(2.0, abilities.combust().radiusFactor());
+        assertEquals(4.0, abilities.combust().baseDamage());
+        assertEquals(1.0, abilities.combust().minimumDamage());
+        assertEquals(Integer.valueOf(2), abilities.rupture().copyCount());
+        assertEquals(8.0, abilities.bequest().radius());
+        assertEquals(Integer.valueOf(20), defaults.tickIntervalTicks());
+        assertEquals(10.0, defaults.summonRangeBlocks());
     }
 
     @Test
@@ -315,7 +313,7 @@ class ModConfigTest {
         assertTrue(upgraded.disabledAbilities().isEmpty());
         assertNotNull(upgraded.worldChanceMultipliers());
         assertTrue(upgraded.worldChanceMultipliers().isEmpty());
-        assertEquals(6, upgraded.configVersion());
+        assertEquals(7, upgraded.configVersion());
         // Tier settings preserved; the new void tier is filled from defaults
         assertEquals(VALID_TIER, upgraded.cinder());
         assertNotNull(upgraded.voidTier());
@@ -329,43 +327,54 @@ class ModConfigTest {
 
         ModConfig.Instance backfilled = current.backfillFromDefaults();
         assertEquals(List.of("minecraft:overworld"), backfilled.worldBlacklist());
-        assertEquals(6, backfilled.configVersion());
+        assertEquals(7, backfilled.configVersion());
     }
 
     @Test
     void backfillFromDefaultsRestoresMissingScalarFields() {
-        // A field absent from the JSON parses as 0; 0 is never a valid
-        // duration/damage/power, so backfill replaces it with the default
-        // instead of letting clamping turn it into the minimum bound.
+        // A field absent from the JSON parses as null (boxed numerics), so
+        // backfill replaces it with the default instead of letting clamping
+        // turn it into the minimum bound. An explicit 0 stays 0 for clamping.
         var missing = InstanceBuilder.valid()
-                .hurtDuration(0).tickDuration(0).infernoSeconds(0).acidDamage(0).explosion(0.0f)
+                .abilities(null).tickInterval(null).summonRange(null)
                 .version(1).build();
         var currentMissing = InstanceBuilder.valid()
-                .hurtDuration(0).tickDuration(0).infernoSeconds(0).acidDamage(0).explosion(0.0f)
-                .version(6).build();
+                .abilities(null).tickInterval(null).summonRange(null)
+                .version(7).build();
 
         for (var candidate : List.of(missing, currentMissing)) {
             var backfilled = candidate.backfillFromDefaults();
             var defaults = ModConfig.Instance.defaults();
-            assertEquals(defaults.hurtEffectDuration(), backfilled.hurtEffectDuration());
-            assertEquals(defaults.tickEffectDuration(), backfilled.tickEffectDuration());
-            assertEquals(defaults.infernoFireSeconds(), backfilled.infernoFireSeconds());
-            assertEquals(defaults.acidArmorDamage(), backfilled.acidArmorDamage());
-            assertEquals(defaults.combustExplosionPower(), backfilled.combustExplosionPower());
+            assertEquals(defaults.abilities(), backfilled.abilities());
+            assertEquals(defaults.tickIntervalTicks(), backfilled.tickIntervalTicks());
+            assertEquals(defaults.summonRangeBlocks(), backfilled.summonRangeBlocks());
         }
     }
 
     @Test
+    void backfillPreservesExplicitZeroSpawnChance() {
+        // Explicit 0 is the per-Tier off-switch (ticket 01): backfill must
+        // not resurrect the default over it. Missing (null) still defaults.
+        var zeroed = new ModConfig.TierConfig(0.0, 2, 2.0, 2.0);
+        var candidate = InstanceBuilder.valid().shade(zeroed).version(1).build();
+
+        var backfilled = candidate.backfillFromDefaults();
+
+        assertEquals(0.0, backfilled.shade().spawnChance());
+        assertEquals(Integer.valueOf(2), backfilled.shade().abilityCount());
+    }
+
+    @Test
     void backfillFromDefaultsRestoresMissingTierFields() {
-        // Partial TierConfig (hand-trimmed JSON): zero fields are missing
+        // Partial TierConfig (hand-trimmed JSON): null fields are missing
         // fields, so they take that tier's defaults, not the clamp bounds.
-        var partialShade = new ModConfig.TierConfig(0.3, 0, 0.0, 0.0);
+        var partialShade = new ModConfig.TierConfig(0.3, null, null, null);
         var candidate = InstanceBuilder.valid().shade(partialShade).version(1).build();
 
         var backfilled = candidate.backfillFromDefaults();
 
         assertEquals(0.3, backfilled.shade().spawnChance(), "present fields are preserved");
-        assertEquals(2, backfilled.shade().abilityCount(), "Shade default ability count");
+        assertEquals(Integer.valueOf(2), backfilled.shade().abilityCount(), "Shade default ability count");
         assertEquals(2.0, backfilled.shade().healthMultiplier(), "Shade default health multiplier");
         assertEquals(2.0, backfilled.shade().xpMultiplier(), "Shade default XP multiplier");
     }

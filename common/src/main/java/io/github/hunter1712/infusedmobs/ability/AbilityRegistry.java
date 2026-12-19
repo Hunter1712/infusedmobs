@@ -66,9 +66,6 @@ public final class AbilityRegistry {
         CONVERSION
     }
 
-    /** Fraction of incoming damage reflected by the Thorns Ability. */
-    private static final float THORNS_REFLECT_FRACTION = 0.15f;
-
     /**
      * Populates the global ability pool. Must be called during mod init.
      * All abilities use vanilla effects — no custom status effects needed.
@@ -89,10 +86,12 @@ public final class AbilityRegistry {
         registerHurtEffect("hex",      "Hex",      Platform.hooks().effectToken("weakness"));
 
         register("hellfire", "Hellfire", TriggerType.HURT, (mob, target, damage) ->
-                Platform.hooks().ignite(target, ModConfig.get().infernoFireSeconds()));
+                Platform.hooks().ignite(target, ModConfig.get().abilities().hellfire().fireSeconds()));
 
         register("siphon", "Siphon", TriggerType.HURT, (mob, target, damage) -> {
-            if (damage > 0) mob.heal(damage);
+            if (damage > 0) {
+                mob.heal((float) (damage * ModConfig.get().abilities().siphon().healFraction()));
+            }
         });
 
         register("vitriol", "Vitriol", TriggerType.HURT, AbilityRegistry::damageArmor);
@@ -127,10 +126,10 @@ public final class AbilityRegistry {
      * always obtained from the platform seam, never constructed directly.
      */
     private static void registerHurtEffect(String id, String name, EffectToken effect) {
-        register(id, name, TriggerType.HURT, (mob, target, damage) ->
-                effect.applyHurt(target,
-                        ModConfig.get().hurtEffectDuration(),
-                        ModConfig.get().hurtEffectAmplifier()));
+        register(id, name, TriggerType.HURT, (mob, target, damage) -> {
+            var section = ModConfig.get().abilities().status(id);
+            effect.applyHurt(target, section.durationTicks(), section.amplifier());
+        });
     }
 
     /**
@@ -138,10 +137,10 @@ public final class AbilityRegistry {
      * Duration/amplifier are read from config at fire time.
      */
     private static void registerTickEffect(String id, String name, EffectToken effect) {
-        register(id, name, TriggerType.TICK, (mob, target, damage) ->
-                effect.applyTick(mob,
-                        ModConfig.get().tickEffectDuration(),
-                        ModConfig.get().tickEffectAmplifier()));
+        register(id, name, TriggerType.TICK, (mob, target, damage) -> {
+            var section = ModConfig.get().abilities().status(id);
+            effect.applyTick(mob, section.durationTicks(), section.amplifier());
+        });
     }
 
     /**
@@ -151,7 +150,7 @@ public final class AbilityRegistry {
     private static void damageArmor(Mob mob, LivingEntity target, float damage) {
         if (!(target instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel level)) return;
-        int armorDamage = ModConfig.get().acidArmorDamage();
+        int armorDamage = ModConfig.get().abilities().vitriol().armorDamage();
         Platform.hooks().damageArmor(player, level, armorDamage);
     }
 
@@ -164,7 +163,7 @@ public final class AbilityRegistry {
      */
     private static void reflectThorns(Mob mob, LivingEntity target, float damage) {
         if (!(target instanceof Player player)) return;
-        float reflected = damage * THORNS_REFLECT_FRACTION;
+        float reflected = (float) (damage * ModConfig.get().abilities().thorns().reflectFraction());
         if (reflected > 0.0f && mob.level() instanceof ServerLevel level) {
             Platform.hooks().reflectThorns(player, mob, reflected, level);
         }

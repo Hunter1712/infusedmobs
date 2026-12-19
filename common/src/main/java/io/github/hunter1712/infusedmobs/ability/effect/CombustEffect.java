@@ -13,11 +13,9 @@ import net.minecraft.world.entity.Mob;
  * Detonates a Combust blast around the dying mob: distance-falloff damage
  * to nearby living entities plus explosion sound, no particles or block damage.
  * Mirrors {@link SplitEffect}: the Ability pool registers, this module hits.
+ * Power, radius factor, and falloff numbers come from the per-Ability config.
  */
 public final class CombustEffect {
-
-    /** Base damage at point-blank before falloff. */
-    private static final float BASE_DAMAGE = 4.0f;
 
     private CombustEffect() {}
 
@@ -30,14 +28,16 @@ public final class CombustEffect {
         if (!(mob.level() instanceof ServerLevel level)) return;
         // Gamerule Gate owned by MobDeathTrigger dispatch — effects assume
         // permission to act when reached through it.
-        double radius = ModConfig.get().combustExplosionPower() * 2.0;
+        ModConfig.CombustConfig combust = ModConfig.get().abilities().combust();
+        double radius = combust.explosionPower() * combust.radiusFactor();
         var entities = level.getEntities(mob, mob.getBoundingBox().inflate(radius));
         var dmgSource = level.damageSources().explosion(null, null);
         for (var entity : entities) {
             if (entity instanceof LivingEntity living && entity != mob) {
                 double dist = entity.distanceTo(mob);
                 if (dist <= radius) {
-                    Platform.hooks().hurtFromExplosion(living, level, dmgSource, damageFor(dist, radius));
+                    Platform.hooks().hurtFromExplosion(living, level, dmgSource,
+                            damageFor(dist, radius, combust.baseDamage(), combust.minimumDamage()));
                 }
             }
         }
@@ -47,11 +47,11 @@ public final class CombustEffect {
     }
 
     /**
-     * Pure falloff behind {@link #apply}: linear from base at point-blank
-     * to a 1.0 minimum at the rim. Plain arithmetic so unit tests pin the
-     * curve without bootstrap.
+     * Pure falloff behind {@link #apply}: linear from the configured base at
+     * point-blank to the configured minimum at the rim. Plain arithmetic so
+     * unit tests pin the curve without bootstrap.
      */
-    static float damageFor(double dist, double radius) {
-        return Math.max((float) (BASE_DAMAGE * (1.0 - dist / radius)), 1.0f);
+    static float damageFor(double dist, double radius, double baseDamage, double minimumDamage) {
+        return Math.max((float) (baseDamage * (1.0 - dist / radius)), (float) minimumDamage);
     }
 }
