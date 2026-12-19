@@ -49,10 +49,15 @@ class TierEligibilityTest {
 
     @Test
     void zeroEligibleAbilitiesExcludesEveryTier() {
-        TestAbilities.registerBequest();
-        ModConfig.Instance config = ModConfig.Instance.defaults();
+        TestAbilities.register("bane", TriggerType.HURT);
+        ModConfig.Instance config = ModConfig.Instance.defaults()
+                .withDisabledAbilities(java.util.List.of("bane"));
         Predicate<MobTier> eligible = eligible(config);
 
+        assertEquals(0, AbilityRegistry.eligibleCount(
+                AbilityRegistry.Recipient.NATURAL_CINDER, config));
+        assertEquals(0, AbilityRegistry.eligibleCount(
+                AbilityRegistry.Recipient.NATURAL_HIGHER, config));
         for (MobTier tier : MobTier.values()) {
             assertFalse(eligible.test(tier), tier + " must not be rollable");
         }

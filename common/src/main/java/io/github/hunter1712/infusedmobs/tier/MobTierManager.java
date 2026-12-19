@@ -21,6 +21,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 
 /**
  * Rolls Tiers for hostile mobs and restores persisted rolls on reload.
@@ -289,9 +290,9 @@ public final class MobTierManager {
      * {@code NATURAL_CINDER}; the higher Tiers draw from
      * {@code NATURAL_HIGHER}.
      */
-    static java.util.function.Predicate<MobTier> naturalTierEligibility(
+    static Predicate<MobTier> naturalTierEligibility(
             ModConfig.Instance config,
-            java.util.function.ToIntFunction<AbilityRegistry.Recipient> eligibleCount) {
+            ToIntFunction<AbilityRegistry.Recipient> eligibleCount) {
         return tier -> {
             AbilityRegistry.Recipient recipient = tier == MobTier.CINDER
                     ? AbilityRegistry.Recipient.NATURAL_CINDER
@@ -320,7 +321,7 @@ public final class MobTierManager {
      * @return the rolled Tier, or null for nothing
      */
     static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config,
-                              java.util.function.Predicate<MobTier> eligible) {
+                              Predicate<MobTier> eligible) {
         double voidChance = eligible.test(MobTier.VOID)
                 ? config.forTier(MobTier.VOID).spawnChance() : 0.0;
         double doom = eligible.test(MobTier.DOOM)
@@ -341,11 +342,6 @@ public final class MobTierManager {
         if (roll < voidChance + doom + shade) return MobTier.SHADE;
         if (roll < voidChance + doom + shade + cinder) return MobTier.CINDER;
         return null;
-    }
-
-    /** Overload treating every Tier as eligible (existing pure callers/tests). */
-    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config) {
-        return decideTier(roll, chanceMultiplier, config, tier -> true);
     }
 
     /**
