@@ -8,7 +8,6 @@ import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 
 import java.util.List;
@@ -16,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Handles the {@link TriggerType#TICK} trigger.
@@ -69,29 +69,28 @@ public final class MobTickTrigger {
         tickOnce(
                 MobTierManager.tickCapableMobUUIDs(),
                 uuid -> MobTierManager.findMob(server, uuid),
-                // Fire-time gate (as in MobDeathTrigger): an empty answer for
-                // a gated level makes tickOnce skip the mob entirely.
-                mob -> mob.level() instanceof ServerLevel level
-                        && InfusionGate.status(level) == InfusionGate.Status.ACTIVE
-                        ? MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK)
-                        : List.of(),
+                // Fire-time gate, shared with the other triggers.
+                InfusionGate::isActive,
+                mob -> MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK),
                 (abilities, mob) -> AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f));
     }
 
     /**
      * Internal seam behind {@link #tickServer}: resolves each id to a mob,
-     * skips missing mobs and mobs with no TICK abilities, and fires the rest.
-     * Generic over the mob holder so unit tests pin the dispatch with fakes.
+     * skips missing mobs, gated mobs, and mobs with no TICK abilities, and
+     * fires the rest. Generic over the mob holder so unit tests pin the
+     * dispatch with fakes.
      *
      * @return the number of mobs actually fired
      */
     static <M> int tickOnce(Set<UUID> ids, Function<UUID, M> finder,
+                            Predicate<M> gateActive,
                             Function<M, List<Ability>> abilitiesFor,
                             BiConsumer<List<Ability>, M> fire) {
         int fired = 0;
         for (UUID uuid : ids) {
             M mob = finder.apply(uuid);
-            if (mob == null) continue;
+            if (mob == null || !gateActive.test(mob)) continue;
             List<Ability> abilities = abilitiesFor.apply(mob);
             if (abilities == null || abilities.isEmpty()) continue;
             fire.accept(abilities, mob);

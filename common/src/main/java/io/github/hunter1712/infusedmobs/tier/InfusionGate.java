@@ -5,6 +5,7 @@ import io.github.hunter1712.infusedmobs.gamerules.ModGameRules;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Optional;
 
@@ -39,6 +40,15 @@ public final class InfusionGate {
         // The Shim already resolves a missing rule to its default; the gate
         // decides on that resolved value, never resolves a second time.
         return status(blacklisted, ModGameRules.isEnabled(level.getServer()));
+    }
+
+    /**
+     * True when infusion may fire for this entity right now — the one
+     * fire-time gate check every trigger shares (hurt, tick, death), so a
+     * runtime gamerule/blacklist change stops already-loaded mobs alike.
+     */
+    public static boolean isActive(LivingEntity entity) {
+        return entity.level() instanceof ServerLevel level && status(level) == Status.ACTIVE;
     }
 
     /** Pure decision helper — unit-testable without Minecraft bootstrap. */

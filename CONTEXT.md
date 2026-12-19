@@ -58,6 +58,10 @@ _Avoid_: Primary version, Default shim
 The `+mc` qualifier appended to `mod_version` for published jars (`2.11.4+1.21.1`, `2.11.4+1.21.11`, `2.11.4+26.2`, `2.11.4+26.3`, `2.11.4+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
 _Avoid_: Version suffix, Build suffix
 
+**Release**:
+Publishing a single jar for a single **Versioned Source Set**. Bumping `mod_version`, tagging, and smoke-testing are separate acts; a release cycle may **Release** any subset of supported versions, namely those whose code changed since their last **Release**.
+_Avoid_: Bump, Tag
+
 **Support Policy**:
 Five exact versions are supported today — `1.21.1`, `1.21.11`, `26.2`, `26.3` and `26.4`, one folder each. Ranges are never claimed: adding a version adds a folder and its smoke test, and retiring a version deletes both. 1.20.1 was supported through 2.9.2.
 _Avoid_: Supported range, Minor support

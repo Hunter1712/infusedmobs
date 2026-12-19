@@ -33,6 +33,7 @@ class MobTickTriggerTest {
         int count = MobTickTrigger.tickOnce(
                 Set.of(),
                 uuid -> "mob",
+                mob -> true,
                 mob -> List.of(ability("ward")),
                 (abilities, mob) -> fired.add(mob));
 
@@ -48,6 +49,7 @@ class MobTickTriggerTest {
         int count = MobTickTrigger.tickOnce(
                 Set.of(id),
                 uuid -> null,
+                mob -> true,
                 mob -> List.of(ability("ward")),
                 (abilities, mob) -> fired.add("fired"));
 
@@ -65,6 +67,7 @@ class MobTickTriggerTest {
         int count = MobTickTrigger.tickOnce(
                 Set.of(id),
                 uuid -> "mob-1",
+                mob -> true,
                 mob -> List.of(ward),
                 (abilities, mob) -> {
                     for (Ability ability : abilities) {
@@ -84,6 +87,7 @@ class MobTickTriggerTest {
         int count = MobTickTrigger.tickOnce(
                 Set.of(id),
                 uuid -> "mob-1",
+                mob -> true,
                 mob -> List.of(),
                 (abilities, mob) -> fired.add("fired"));
 
@@ -101,11 +105,30 @@ class MobTickTriggerTest {
         int count = MobTickTrigger.tickOnce(
                 Set.of(first, second),
                 mobs::get,
+                mob -> true,
                 mob -> List.of(ability("ward")),
                 (abilities, mob) -> fired.add(mob));
 
         assertEquals(2, count);
         assertEquals(2, fired.size());
         assertTrue(fired.containsAll(List.of("mob-1", "mob-2")));
+    }
+
+    @Test
+    void gatedMobIsSkippedEvenWithAbilities() {
+        // Fire-time gate: a mob loaded before the gamerule was turned off
+        // must stop ticking even though it still holds TICK abilities.
+        UUID id = UUID.randomUUID();
+        List<String> fired = new ArrayList<>();
+
+        int count = MobTickTrigger.tickOnce(
+                Set.of(id),
+                uuid -> "mob-1",
+                mob -> false,
+                mob -> List.of(ability("ward")),
+                (abilities, mob) -> fired.add("fired"));
+
+        assertEquals(0, count);
+        assertTrue(fired.isEmpty());
     }
 }

@@ -9,6 +9,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -110,6 +111,25 @@ class ModConfigIoTest {
         assertTrue(ModConfig.ConfigOutcome.REPAIRED.message().contains(".bak"));
         assertTrue(ModConfig.ConfigOutcome.UNREADABLE.message().contains("could not be read"));
         assertTrue(ModConfig.ConfigOutcome.WRITE_FAILED.message().contains("could not be saved"));
+    }
+
+    @Test
+    void wrongTypedNumberLoadsWithFieldDefaultAndRestKept(@TempDir Path dir) throws IOException {
+        // End-to-end pin for the parse seam: text in spawnChance takes the
+        // Cinder default (0.2) through backfill, the custom duration is
+        // kept, and the file is repaired in place — not backed up to .bak.
+        Path config = dir.resolve("infusedmobs.json");
+        Files.writeString(config,
+                "{\"cinder\":{\"spawnChance\":\"high\",\"abilityCount\":1,"
+                        + "\"healthMultiplier\":1.0,\"xpMultiplier\":1.0},"
+                        + "\"hurtEffectDuration\":42}");
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
+
+        assertEquals(0.2, ModConfig.get().cinder().spawnChance(), 1e-9);
+        assertEquals(42, ModConfig.get().hurtEffectDuration());
+        assertTrue(Files.exists(config));
+        assertFalse(Files.exists(config.resolveSibling("infusedmobs.json.bak")));
     }
 
     @Test

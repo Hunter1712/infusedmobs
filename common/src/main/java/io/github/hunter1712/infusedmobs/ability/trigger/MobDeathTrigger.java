@@ -6,7 +6,6 @@ import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,8 +31,7 @@ public final class MobDeathTrigger {
         LivingEntity killer = resolveKiller(source.getEntity());
         // The Gamerule Gate is owned here, where the level is known: DEATH
         // effects assume permission to act instead of re-checking it.
-        boolean gateActive = mob.level() instanceof ServerLevel level
-                && InfusionGate.status(level) == InfusionGate.Status.ACTIVE;
+        boolean gateActive = InfusionGate.isActive(mob);
 
         dispatchDeath(gateActive,
                 // Fire ALL DEATH abilities

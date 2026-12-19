@@ -6,7 +6,6 @@ import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
@@ -54,11 +53,6 @@ public final class MobHurtTrigger {
     ) {
         if (blocked) return;            // Shield block negates abilities
         if (source.is(DamageTypes.THORNS)) return;  // Reflection damage — never re-trigger abilities
-        // Fire-time gate: toggling the gamerule or world blacklist must stop
-        // already-loaded mobs, not just future spawns. (After the blocked
-        // return so the null-entity blocked path stays untouched.)
-        if (!gateActive(entity)) return;
-
         if (entity instanceof Mob mob) {
             onMobDamagedByPlayer(mob, source, damageTaken);
         } else if (entity instanceof Player player) {
@@ -66,19 +60,22 @@ public final class MobHurtTrigger {
         }
     }
 
-    /** True when infusion is active in the entity's level (null/client = inactive). */
-    private static boolean gateActive(LivingEntity entity) {
-        return entity != null
-                && entity.level() instanceof ServerLevel level
-                && InfusionGate.status(level) == InfusionGate.Status.ACTIVE;
+    /**
+     * Fire-time gate dispatch: abilities fire only when infusion is active
+     * in the mob's level, so toggling the gamerule or world blacklist stops
+     * already-loaded mobs, not just future spawns. The mob (victim for
+     * Thorns, attacker for offensive) owns the level decision.
+     */
+    static void dispatch(boolean gateActive, Runnable fire) {
+        if (gateActive) fire.run();
     }
 
     /** Player hit an Infused Mob — fire its Thorns Ability exactly once if present. */
     private static void onMobDamagedByPlayer(Mob mob, DamageSource source, float damageTaken) {
         Player player = findPlayerAttacker(source);
         if (player == null) return;
-        AbilityRegistry.fireThorns(
-                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), mob, player, damageTaken);
+        dispatch(InfusionGate.isActive(mob), () -> AbilityRegistry.fireThorns(
+                MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), mob, player, damageTaken));
     }
 
     /**
@@ -107,11 +104,11 @@ public final class MobHurtTrigger {
     private static void onPlayerDamagedByMob(Player player, DamageSource source, float damageTaken) {
         Mob mob = findAttackingMob(source);
         if (mob == null) return;
-        // Gate on abilities rather than tier so Rupture split copies
-        // (which have no tier) still fire their HURT abilities.
-        AbilityRegistry.fireForTrigger(
+        // Gate on the attacking mob's level and on abilities rather than tier
+        // so Rupture split copies (which have no tier) still fire.
+        dispatch(InfusionGate.isActive(mob), () -> AbilityRegistry.fireForTrigger(
                 MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), TriggerType.HURT,
-                mob, player, damageTaken);
+                mob, player, damageTaken));
     }
 
     /**

@@ -92,7 +92,7 @@ public final class MobTierManager {
 
         ModConfig.Instance config = ModConfig.get();
         if (!action.applyStats()) {
-            if (action == TrackAction.RESTORE_QUIET) {
+            if (action.quiet()) {
                 // Gated load: track the roll so it survives the next hop,
                 // but write no nametag — triggers check the gate per fire.
                 SHARED.put(uuid, persisted);
@@ -126,17 +126,19 @@ public final class MobTierManager {
      * nametag, because abilities must not fire while gated.
      */
     enum TrackAction {
-        SKIP(false, false),
-        RESTORE(true, false),
-        RESTORE_QUIET(true, false),
-        ROLL(true, true);
+        SKIP(false, false, false),
+        RESTORE(true, false, false),
+        RESTORE_QUIET(true, false, true),
+        ROLL(true, true, false);
 
         private final boolean register;
         private final boolean applyStats;
+        private final boolean quiet;
 
-        TrackAction(boolean register, boolean applyStats) {
+        TrackAction(boolean register, boolean applyStats, boolean quiet) {
             this.register = register;
             this.applyStats = applyStats;
+            this.quiet = quiet;
         }
 
         boolean register() {
@@ -145,6 +147,11 @@ public final class MobTierManager {
 
         boolean applyStats() {
             return applyStats;
+        }
+
+        /** True for the gated-load restore: track live, write no nametag. */
+        boolean quiet() {
+            return quiet;
         }
     }
 
@@ -421,10 +428,10 @@ public final class MobTierManager {
 
     /** Removes all tracking for this mob (called on death). */
     public static void removeMob(Mob mob) {
-        applyRemoval(Entity.RemovalReason.DISCARDED, mob.getUUID(), SHARED, persistedClear(mob));
+        applyRemoval(mob, Entity.RemovalReason.DISCARDED);
     }
 
-    /** What a removal reason clears: live only, both, or nothing. */
+    /** What a removal reason clears from the live and persisted stores. */
     record RemovalPlan(boolean clearLive, boolean clearPersisted) {}
 
     /**
@@ -466,14 +473,27 @@ public final class MobTierManager {
 
     /** Applies the removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
-        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob));
+        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob,
+                mob.level() instanceof ServerLevel level ? level : null));
+    }
+
+    /**
+     * Applies the removal policy with the level the mob is leaving given
+     * explicitly — the entity-unload event's level, so a dimension change
+     * clears the origin level's saved roll even if event ordering differs
+     * from the remove mixin.
+     */
+    public static void applyRemoval(Mob mob, Entity.RemovalReason reason, ServerLevel level) {
+        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob, level));
     }
 
     /** Production adapter for the persisted half of removal. */
-    private static Consumer<UUID> persistedClear(Mob mob) {
+    private static Consumer<UUID> persistedClear(Mob mob, ServerLevel level) {
+        ServerLevel target = level != null ? level
+                : mob.level() instanceof ServerLevel serverLevel ? serverLevel : null;
         return uuid -> {
-            if (mob.level() instanceof ServerLevel serverLevel) {
-                Platform.hooks().clearRoll(serverLevel, uuid);
+            if (target != null) {
+                Platform.hooks().clearRoll(target, uuid);
             }
         };
     }
