@@ -6,19 +6,16 @@ import io.github.hunter1712.infusedmobs.config.ModConfig;
  * Single stat decisions behind the Infusion seam.
  *
  * <p>Tier assignment, Rupture split copies, and the XP mixin all share one
- * rule: split copies carry full Cinder stats with no Tier of their own.
+ * rule: a split copy carries its parent Tier's stats and rewards.
  */
 public final class InfusionStats {
-
-    /** Fraction of boosted max health a Rupture split copy spawns with. */
-    public static final double SPLIT_HEALTH_FRACTION = 0.6;
 
     private InfusionStats() {}
 
     /**
      * XP multiplier for a mob: the Tier's configured multiplier, or the
-     * Cinder multiplier when the mob is a Tier-less split copy carrying
-     * full Cinder stats. While gated, powered mobs pay vanilla XP.
+     * Cinder multiplier for a Tier-less legacy split copy. While gated,
+     * powered mobs pay vanilla XP.
      */
     public static double xpMultiplier(MobTier tier, boolean splitCopy, boolean gateActive,
                                       ModConfig.Instance config) {

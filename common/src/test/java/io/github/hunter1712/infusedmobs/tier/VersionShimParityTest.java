@@ -324,7 +324,7 @@ class VersionShimParityTest {
         var splitId = UUID.randomUUID();
         var nothingId = UUID.randomUUID();
         var tiered = new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture"));
-        var split = new Rolled.Split(List.of("siphon"));
+        var split = new Rolled.Split(MobTier.SHADE, List.of("siphon"));
         var nothing = new Rolled.Nothing();
 
         factorySide.storeRoll(null, tieredId, tiered);

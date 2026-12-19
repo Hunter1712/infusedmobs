@@ -88,8 +88,9 @@ public final class TierSavedData extends SavedData {
             CompoundTag entry = new CompoundTag();
             Rolled rolled = storedEntry.getValue();
             entry.putString("kind", rolled.kind());
-            if (rolled instanceof Rolled.Tiered tiered) {
-                entry.putString("tier", tiered.tierName());
+            String tierName = rolled.tierName();
+            if (tierName != null) {
+                entry.putString("tier", tierName);
             }
             ListTag list = new ListTag();
             for (String abilityId : rolled.abilityIds()) {

@@ -31,12 +31,12 @@ class RestartRestoreTest {
         var tieredId = UUID.randomUUID();
         var splitId = UUID.randomUUID();
         before.put(tieredId, new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")));
-        before.put(splitId, new Rolled.Split(List.of("siphon")));
+        before.put(splitId, new Rolled.Split(MobTier.VOID, List.of("siphon")));
 
         var after = restart(before);
 
         assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")), after.get(tieredId));
-        assertEquals(new Rolled.Split(List.of("siphon")), after.get(splitId));
+        assertEquals(new Rolled.Split(MobTier.VOID, List.of("siphon")), after.get(splitId));
         assertEquals(2, after.snapshot().size());
     }
 
@@ -57,11 +57,12 @@ class RestartRestoreTest {
     void restartNeverPromotesSplitCopyToTiered() {
         var before = new TierRollStore();
         var id = UUID.randomUUID();
-        before.put(id, new Rolled.Split(List.of("combust")));
+        before.put(id, new Rolled.Split(MobTier.SHADE, List.of("combust")));
 
         var rolled = restart(before).get(id);
 
+        assertEquals(new Rolled.Split(MobTier.SHADE, List.of("combust")), rolled);
         assertTrue(rolled instanceof Rolled.Split, "split copy must stay Split across restarts");
-        assertTrue(!(rolled instanceof Rolled.Tiered), "split copy must never gain a tier on restart");
+        assertTrue(!(rolled instanceof Rolled.Tiered), "split copy must never become Tiered on restart");
     }
 }

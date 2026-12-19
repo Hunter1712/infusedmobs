@@ -11,19 +11,21 @@ import java.util.Objects;
  *       so the exact set is restored (no re-roll on reload).</li>
  *   <li>{@link Split} — a Rupture split copy; its own distinct variant so
  *       it is never re-rolled into a regular Infused Mob (which could gain
- *       DEATH abilities and recurse).</li>
+ *       DEATH abilities and recurse). It carries the parent's Tier for
+ *       health, XP and nametag presentation, but is never a {@link Tiered}
+ *       roll.</li>
  *   <li>{@link Nothing} — the mob rolled nothing and must never roll again.</li>
  * </ul>
  * <p>
  * The honest shape: callers discriminate by kind ({@code instanceof}
- * pattern matching). Tier is available only on {@link Tiered} rolls —
- * split-copy and empty rolls expose no Tier accessor, so no caller can
- * observe a null Tier. Every storage adapter (codec on 26.x, NBT on
- * 1.21.x) encodes through {@link #kind} plus the variant payload,
- * and {@link #decode} decodes from the same ({@code kind}, {@code tier},
+ * pattern matching). A Tier is available on {@link Tiered} and {@link Split}
+ * rolls; {@link Nothing} has none. Every storage adapter (codec on 26.x, NBT
+ * on 1.21.x) encodes through {@link #kind} plus the variant payload, and
+ * {@link #decode} decodes from the same ({@code kind}, {@code tier},
  * {@code abilityIds}) shape. Decoding is lenient — unknown kinds, unknown or
- * missing tiers and missing ability lists all degrade to {@link Nothing} so a
- * corrupted save never fails world load.
+ * missing tiers and missing ability lists never fail world load: a split
+ * without a tier defaults to Cinder, anything else unrecognised degrades to
+ * {@link Nothing}.
  */
 public sealed interface Rolled {
 
@@ -32,6 +34,11 @@ public sealed interface Rolled {
 
     /** Stored ability ids of a {@link Tiered} or {@link Split} roll, else empty. */
     List<String> abilityIds();
+
+    /** Stored Tier name for persistence: the Tier of a {@link Tiered} or {@link Split} roll, else null. */
+    default String tierName() {
+        return null;
+    }
 
     record Tiered(MobTier tier, List<String> abilityIds) implements Rolled {
         public Tiered {
@@ -45,19 +52,32 @@ public sealed interface Rolled {
         }
 
         /** Stored tier name for persistence. */
+        @Override
         public String tierName() {
             return tier.name();
         }
     }
 
-    record Split(List<String> abilityIds) implements Rolled {
+    /** A split copy always carries a parent Tier; records without one default to Cinder. */
+    record Split(MobTier tier, List<String> abilityIds) implements Rolled {
         public Split {
+            Objects.requireNonNull(tier, "tier");
             abilityIds = List.copyOf(abilityIds);
+        }
+
+        /** Legacy/defensive shape: a split with no stored tier was a Cinder copy. */
+        public Split(List<String> abilityIds) {
+            this(MobTier.CINDER, abilityIds);
         }
 
         @Override
         public String kind() {
             return "split";
+        }
+
+        @Override
+        public String tierName() {
+            return tier.name();
         }
     }
 
@@ -98,8 +118,14 @@ public sealed interface Rolled {
             return tier != null ? new Tiered(tier, copiedAbilityIds) : new Nothing();
         }
         if ("split".equals(kind)) {
-            return new Split(copiedAbilityIds);
+            return new Split(tierNameOrCinder(tierName), copiedAbilityIds);
         }
         return new Nothing();
+    }
+
+    /** Split copies written before the parent Tier was stored were Cinder copies. */
+    private static MobTier tierNameOrCinder(String tierName) {
+        MobTier tier = MobTier.parse(tierName);
+        return tier != null ? tier : MobTier.CINDER;
     }
 }

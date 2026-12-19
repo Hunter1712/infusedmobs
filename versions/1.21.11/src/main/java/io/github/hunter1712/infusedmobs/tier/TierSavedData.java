@@ -35,14 +35,13 @@ public final class TierSavedData extends SavedData {
     record DTO(String kind, String tierName, List<String> abilityIds) {
 
         static DTO fromRolled(Rolled rolled) {
-            return new DTO(rolled.kind(),
-                    rolled instanceof Rolled.Tiered tiered ? tiered.tierName() : null,
-                    rolled.abilityIds());
+            return new DTO(rolled.kind(), rolled.tierName(), rolled.abilityIds());
         }
 
         Rolled toRolled() {
-            // A null or unknown tier name degrades to Nothing inside
-            // Rolled.decode rather than crashing or NPE-ing later.
+            // A split copy without a tier defaults to Cinder; other null or
+            // unknown tiers degrade to Nothing inside Rolled.decode rather
+            // than crashing or NPE-ing later.
             return Rolled.decode(kind, tierName, abilityIds);
         }
     }

@@ -35,9 +35,11 @@ public final class NametagPresentation {
 
     /** Roll -> coloured nametag text. Pure; no mob or level required. */
     static String text(Rolled rolled, List<String> abilityNames, String entityName) {
-        String colour = rolled instanceof Rolled.Tiered tiered
-                ? tiered.tier().colourCode()
-                : "§7";
+        String colour = switch (rolled) {
+            case Rolled.Tiered tiered -> tiered.tier().colourCode();
+            case Rolled.Split split -> split.tier().colourCode();
+            default -> "§7";
+        };
         if (abilityNames.isEmpty()) return colour + entityName;
         return colour + String.join("§7, ", abilityNames) + " §f" + entityName;
     }

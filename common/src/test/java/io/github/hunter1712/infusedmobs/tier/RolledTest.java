@@ -31,9 +31,19 @@ class RolledTest {
     }
 
     @Test
-    void splitDecodesWithAbilities() {
-        var decoded = Rolled.decode("split", null, List.of("siphon"));
-        assertEquals(new Rolled.Split(List.of("siphon")), decoded);
+    void splitDecodesWithParentTierAndAbilities() {
+        var decoded = Rolled.decode("split", "DOOM", List.of("siphon"));
+        assertEquals(new Rolled.Split(MobTier.DOOM, List.of("siphon")), decoded);
+    }
+
+    @Test
+    void splitWithMissingTierDefaultsToCinder() {
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("siphon")),
+                Rolled.decode("split", null, List.of("siphon")));
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("siphon")),
+                Rolled.decode("split", "", List.of("siphon")));
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("siphon")),
+                Rolled.decode("split", "ULTRA", List.of("siphon")));
     }
 
     @Test
@@ -100,10 +110,11 @@ class RolledTest {
     }
 
     @Test
-    void splitNeverGainsATier() {
+    void splitKeepsParentTierButNeverBecomesTiered() {
         var decoded = Rolled.decode("split", "DOOM", List.of("combust"));
         assertTrue(decoded instanceof Rolled.Split);
         assertTrue(!(decoded instanceof Rolled.Tiered));
+        assertEquals(MobTier.DOOM, ((Rolled.Split) decoded).tier());
     }
 
     @Test
@@ -128,12 +139,14 @@ class RolledTest {
     }
 
     @Test
-    void splitExposesNoTierAccessor() {
-        Rolled split = new Rolled.Split(List.of("ward"));
+    void splitExposesParentTierButIsNotTiered() {
+        Rolled split = new Rolled.Split(MobTier.SHADE, List.of("ward"));
         assertEquals("split", split.kind());
+        assertEquals(MobTier.SHADE, ((Rolled.Split) split).tier());
+        assertEquals("SHADE", split.tierName());
         assertTrue(split instanceof Rolled.Split);
         assertTrue(!(split instanceof Rolled.Tiered),
-                "split copy must never expose a Tier — discriminate by kind");
+                "split copy must stay Split — discriminate by kind");
         assertEquals(List.of("ward"), split.abilityIds());
     }
 

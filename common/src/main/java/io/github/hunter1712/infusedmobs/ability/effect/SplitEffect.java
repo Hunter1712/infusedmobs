@@ -1,10 +1,13 @@
 package io.github.hunter1712.infusedmobs.ability.effect;
 
+import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.placement.SafePlacement;
+import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+import io.github.hunter1712.infusedmobs.tier.Rolled;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -18,10 +21,11 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Spawns the configured number of copies of the dying mob's entity type at 60% max health.
- * Each copy receives Cinder-tier stats and 1 random ability — Rupture,
- * Bequest and Ability-Blacklist ids are excluded (any other, including
- * Combust, is fair game).
+ * Spawns the configured number of copies of the dying mob's entity type at
+ * full health, with the parent Tier's health multiplier. Each copy receives
+ * 1 random ability — Rupture, Bequest and Ability-Blacklist ids are excluded
+ * (any other, including Combust, is fair game). When no ability is eligible
+ * for a copy, no copies spawn at all: a powered mob never has zero Abilities.
  * <p>
  * Copies are placed by {@link SafePlacement}: the nearest spot where the body
  * fits, keeps the corpse's footing and is clear of contact hazards, falling
@@ -40,13 +44,17 @@ public final class SplitEffect {
      * <p>
      * The Infusion assignment runs through the given assigner so the
      * effect stays one-way injectable in tests; live code passes the
-     * Infusion seam ({@code MobTierManager::applyCinderTierToSplitCopy}).
+     * Infusion seam ({@code MobTierManager::applySplitCopyTier}).
      *
      * @param mob the dying mob
      * @param assigner registers each copy before it enters the world
      */
     public static void apply(LivingEntity mob, Consumer<Mob> assigner) {
         if (!(mob.level() instanceof ServerLevel level)) return;
+        ModConfig.Instance config = ModConfig.get();
+        if (!canCopy(AbilityRegistry.eligibleCount(AbilityRegistry.Recipient.SPLIT_COPY, config))) {
+            return;
+        }
 
         EntityType<?> type = mob.getType();
         Vec3 origin = mob.position();
@@ -55,7 +63,7 @@ public final class SplitEffect {
         // Each copy runs the shared spawn-and-register sequence with an
         // always-placing placer: Rupture copies fall back to the corpse's
         // position instead of failing placement.
-        int copyCount = ModConfig.get().abilities().rupture().copyCount();
+        int copyCount = config.abilities().rupture().copyCount();
         for (int i = 0; i < copyCount; i++) {
             MobTierManager.attemptSpawn(
                     () -> {
@@ -93,6 +101,18 @@ public final class SplitEffect {
      * @param mob the dying mob
      */
     public static void apply(LivingEntity mob) {
-        apply(mob, MobTierManager::applyCinderTierToSplitCopy);
+        MobTier parentTier = mob instanceof Mob m
+                ? parentTierOf(MobTierManager.rollOf(m)) : MobTier.CINDER;
+        apply(mob, copy -> MobTierManager.applySplitCopyTier(copy, parentTier));
+    }
+
+    /** The parent's Tier, or Cinder for a Tier-less roll (the historical split-copy default). */
+    static MobTier parentTierOf(Rolled roll) {
+        return roll instanceof Rolled.Tiered tiered ? tiered.tier() : MobTier.CINDER;
+    }
+
+    /** Split fizzles when a copy could not receive its one Ability. */
+    static boolean canCopy(int eligibleAbilityCount) {
+        return eligibleAbilityCount > 0;
     }
 }

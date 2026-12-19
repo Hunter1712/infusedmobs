@@ -43,8 +43,8 @@ class TierSavedDataTest {
     }
 
     @Test
-    void splitRoundTripsWithAbilities() {
-        var original = new Rolled.Split(List.of("siphon"));
+    void splitRoundTripsWithParentTierAndAbilities() {
+        var original = new Rolled.Split(MobTier.DOOM, List.of("siphon"));
         assertEquals(original, roundTrip(TierSavedData.ROLLED_CODEC, original));
     }
 
@@ -55,13 +55,12 @@ class TierSavedDataTest {
     }
 
     @Test
-    void splitEncodesWithoutTierField() {
+    void splitEncodesParentTier() {
         var encoded = TierSavedData.ROLLED_CODEC
-                .encodeStart(JsonOps.INSTANCE, new Rolled.Split(List.of("ward")))
+                .encodeStart(JsonOps.INSTANCE, new Rolled.Split(MobTier.SHADE, List.of("ward")))
                 .getOrThrow();
         assertEquals("split", encoded.getAsJsonObject().get("kind").getAsString());
-        assertTrue(!encoded.getAsJsonObject().has("tier"),
-                "split rolls must not carry a tier field");
+        assertEquals("SHADE", encoded.getAsJsonObject().get("tier").getAsString());
     }
 
     @Test
@@ -162,6 +161,22 @@ class TierSavedDataTest {
         assertEquals(new Rolled.Split(List.of()), decoded);
     }
 
+    @Test
+    void legacySplitWithoutTierDecodesAsCinder() {
+        JsonObject json = new JsonObject();
+        json.addProperty("kind", "split");
+        json.addProperty("tier", "SHADE");
+        JsonArray ids = new JsonArray();
+        ids.add("ward");
+        json.add("abilityIds", ids);
+        assertEquals(new Rolled.Split(MobTier.SHADE, List.of("ward")), decodeRolled(json));
+
+        JsonObject legacy = new JsonObject();
+        legacy.addProperty("kind", "split");
+        legacy.add("abilityIds", ids);
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("ward")), decodeRolled(legacy));
+    }
+
     // ========================================
     // #8: store-level round-trip — tiered, split-copy, empty via outer CODEC
     // ========================================
@@ -217,7 +232,7 @@ class TierSavedDataTest {
         var emptyId = java.util.UUID.randomUUID();
         CompoundTag rolls = new CompoundTag();
         rolls.put(tieredId.toString(), legacyEntry("tiered", "DOOM", List.of("bane", "rupture")));
-        rolls.put(splitId.toString(), legacyEntry("split", null, List.of("siphon")));
+        rolls.put(splitId.toString(), legacyEntry("split", "SHADE", List.of("siphon")));
         rolls.put(emptyId.toString(), legacyEntry("nothing", null, List.of()));
         CompoundTag root = new CompoundTag();
         root.put("rolls", rolls);
@@ -227,7 +242,7 @@ class TierSavedDataTest {
 
         assertEquals(3, imported);
         assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture")), store.get(tieredId));
-        assertEquals(new Rolled.Split(List.of("siphon")), store.get(splitId));
+        assertEquals(new Rolled.Split(MobTier.SHADE, List.of("siphon")), store.get(splitId));
         assertTrue(store.get(emptyId) instanceof Rolled.Nothing);
     }
 
@@ -249,17 +264,18 @@ class TierSavedDataTest {
     }
 
     @Test
-    void splitCopyNeverRetainsTierAfterReload() {
+    void splitCopyKeepsParentTierButNeverBecomesTieredAfterReload() {
         java.util.UUID id = java.util.UUID.randomUUID();
         TierSavedData store = new TierSavedData();
-        store.setRolled(id, new Rolled.Split(List.of("combust")));
+        store.setRolled(id, new Rolled.Split(MobTier.VOID, List.of("combust")));
 
         TierSavedData reloaded = roundTrip(TierSavedData.CODEC, store);
 
         var rolled = reloaded.getRolled(id);
+        assertEquals(new Rolled.Split(MobTier.VOID, List.of("combust")), rolled);
         assertTrue(rolled instanceof Rolled.Split,
                 "split copy must reload as Split, never Tiered");
         assertTrue(!(rolled instanceof Rolled.Tiered),
-                "split copy must never gain a tier on reload");
+                "split copy must never gain a tiered kind on reload");
     }
 }

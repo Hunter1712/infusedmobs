@@ -23,10 +23,10 @@ class NametagPresentationTest {
     }
 
     @Test
-    void textIsGreyscaleForSplitRoll() {
-        Rolled rolled = new Rolled.Split(List.of("ward"));
+    void textUsesParentTierColourForSplitRoll() {
+        Rolled rolled = new Rolled.Split(MobTier.DOOM, List.of("ward"));
 
-        assertEquals("§7Ward §fZombie",
+        assertEquals("§cWard §fZombie",
                 NametagPresentation.text(rolled, List.of("Ward"), "Zombie"));
     }
 
@@ -35,9 +35,9 @@ class NametagPresentationTest {
         assertEquals("§aZombie",
                 NametagPresentation.text(
                         new Rolled.Tiered(MobTier.CINDER, List.of()), List.of(), "Zombie"));
-        assertEquals("§7Zombie",
+        assertEquals("§5Zombie",
                 NametagPresentation.text(
-                        new Rolled.Split(List.of()), List.of(), "Zombie"));
+                        new Rolled.Split(MobTier.VOID, List.of()), List.of(), "Zombie"));
     }
 
     @Test

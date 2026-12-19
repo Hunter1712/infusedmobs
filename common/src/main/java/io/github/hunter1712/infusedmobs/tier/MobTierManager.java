@@ -398,8 +398,8 @@ public final class MobTierManager {
     /**
      * Single health-boost routine behind both Tier assignment and split-copy
      * handling: scales max health by {@code multiplier}, then sets health to
-     * {@code healthFraction} of the boosted max. Tiered mobs pass 1.0 (full
-     * heal); split copies pass the {@link InfusionStats} split fraction.
+     * {@code healthFraction} of the boosted max. Tiered mobs and split copies
+     * both pass 1.0 (full heal); a restoration never calls this.
      */
     private static void applyHealthBoost(Mob mob, double multiplier, double healthFraction) {
         var attribute = mob.getAttribute(Attributes.MAX_HEALTH);
@@ -459,28 +459,27 @@ public final class MobTierManager {
     // ========================================
 
     /**
-     * Applies full Cinder-tier stats and abilities to a Rupture split copy:
+     * Applies parent-Tier stats and one ability to a Rupture split copy:
      * <ul>
-     *   <li>Cinder health multiplier (1.0× base at defaults)</li>
-     *   <li>60% of boosted max health</li>
+     *   <li>the parent Tier's health multiplier, applied once at creation</li>
+     *   <li>full health after the boost</li>
      *   <li>1 random ability — Rupture, Bequest and disabled Ability ids
-     *       excluded at the draw, so a
-     *       copy can never split further and never draws dead-weight support;
-     *       every other ability (including Combust) is still possible</li>
-     *   <li>Greyscale nametag</li>
+     *       excluded at the draw, so a copy can never split further and
+     *       never draws dead-weight support; every other ability (including
+     *       Combust) is still possible</li>
+     *   <li>the parent Tier's colour for the nametag</li>
      * </ul>
-     * The copy's status is persisted as {@link Rolled.Split}
-     * BEFORE it enters the world, so the spawn handler skips it and chunk
-     * reloads restore it as a copy — it can never be re-rolled into an
-     * Infused Mob.
+     * The copy's status is persisted as {@link Rolled.Split} with the
+     * parent Tier BEFORE it enters the world, so the spawn handler skips it
+     * and chunk reloads restore it as a copy — it can never be re-rolled
+     * into an Infused Mob, and restore never re-applies health.
      */
-    public static void applyCinderTierToSplitCopy(Mob copy) {
+    public static void applySplitCopyTier(Mob copy, MobTier parentTier) {
         ModConfig.Instance config = ModConfig.get();
         List<Ability> abilities = AbilityRegistry.getSplitCopyAbilities(config);
 
-        Rolled rolled = track(copy, new Rolled.Split(idsOf(abilities)),
-                config.forTier(MobTier.CINDER).healthMultiplier(),
-                InfusionStats.SPLIT_HEALTH_FRACTION, config);
+        Rolled rolled = track(copy, new Rolled.Split(parentTier, idsOf(abilities)),
+                config.forTier(parentTier).healthMultiplier(), 1.0, config);
         if (copy.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, copy.getUUID(), rolled);
         }

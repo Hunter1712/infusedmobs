@@ -17,9 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Mixes into {@link LivingEntity} to multiply XP drops based on the
- * mob's assigned {@link MobTier}.
- * Rupture split copies have no Tier but carry full Cinder stats, so they
- * grant the documented Cinder experience treatment through the same path.
+ * mob's assigned {@link MobTier}. Rupture split copies carry their parent
+ * Tier, so they pay the same XP treatment through the same path.
  */
 @Mixin(LivingEntity.class)
 public class LivingEntityMixin {
@@ -28,7 +27,8 @@ public class LivingEntityMixin {
     private void onGetExperienceReward(CallbackInfoReturnable<Integer> cir) {
         if ((Object) this instanceof Mob mob) {
             Rolled roll = MobTierManager.rollOf(mob);
-            MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+            MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier()
+                    : roll instanceof Rolled.Split split ? split.tier() : null;
             boolean splitCopy = roll instanceof Rolled.Split;
             if (tier == null && !splitCopy) return;
             // Split-copy Cinder treatment lives in InfusionStats with the
