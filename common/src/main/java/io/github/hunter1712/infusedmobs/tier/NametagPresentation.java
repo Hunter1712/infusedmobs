@@ -58,7 +58,7 @@ public final class NametagPresentation {
      * mod-written names are left in place (never stripped).
      */
     static boolean shouldPresent(boolean gateActive, Rolled rolled) {
-        return gateActive && !(rolled instanceof Rolled.Nothing);
+        return gateActive && (rolled instanceof Rolled.Tiered || rolled instanceof Rolled.Split);
     }
 
     /** True when the current name is the mod-generated tag, not a player name. */
