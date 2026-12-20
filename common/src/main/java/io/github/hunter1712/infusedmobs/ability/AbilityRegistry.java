@@ -148,8 +148,9 @@ public final class AbilityRegistry {
     }
 
     /**
-     * Damages all 4 armor slots by the configurable durability amount.
-     * Delegates to the platform seam so per-version item handling is isolated.
+     * Damages one randomly chosen worn armor piece by the configurable
+     * durability amount. Delegates to the platform seam so per-version item
+     * handling is isolated.
      */
     private static void damageArmor(Mob mob, LivingEntity target, float damage) {
         if (!(target instanceof ServerPlayer player)) return;

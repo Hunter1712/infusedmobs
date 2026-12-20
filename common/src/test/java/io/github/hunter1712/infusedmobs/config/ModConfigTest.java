@@ -54,9 +54,10 @@ class ModConfigTest {
             assertTrue(tc.xpMultiplier() >= 1.0, "xpMultiplier should be >= 1.0");
         }
 
-        // Per-Ability defaults preserve the pre-per-Ability numbers exactly:
-        // status 60 ticks / amplifier 0, Hellfire 5s, Vitriol 4, Siphon 1.0,
-        // Thorns 0.15, Combust 4.0/2.0/4.0/1.0, Rupture 2 copies, Bequest 8.0.
+        // Per-Ability defaults preserve the pre-per-Ability numbers except
+        // Vitriol (one random piece at 16): status 60 ticks / amplifier 0,
+        // Hellfire 5s, Siphon 1.0, Thorns 0.15, Combust
+        // 4.0/2.0/4.0/1.0, Rupture 2 copies, Bequest 8.0.
         var abilities = defaults.abilities();
         for (var section : List.of(abilities.bane(), abilities.chill(), abilities.decay(), abilities.hex(),
                 abilities.ward(), abilities.frenzy(), abilities.wraith(), abilities.blight())) {
@@ -64,7 +65,7 @@ class ModConfigTest {
             assertEquals(Integer.valueOf(0), section.amplifier());
         }
         assertEquals(Integer.valueOf(5), abilities.hellfire().fireSeconds());
-        assertEquals(Integer.valueOf(4), abilities.vitriol().armorDamage());
+        assertEquals(Integer.valueOf(16), abilities.vitriol().armorDamage());
         assertEquals(1.0, abilities.siphon().healFraction());
         assertEquals(0.15, abilities.thorns().reflectFraction());
         assertEquals(4.0, abilities.combust().explosionPower());

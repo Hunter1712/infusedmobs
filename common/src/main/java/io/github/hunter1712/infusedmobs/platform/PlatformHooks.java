@@ -1,6 +1,7 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
+import io.github.hunter1712.infusedmobs.ability.effect.VitriolEffect;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierSavedData;
@@ -28,8 +29,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 /**
@@ -177,12 +181,18 @@ public interface PlatformHooks {
     // ---- Combat ----
 
     /**
-     * Damages all worn armor by the given durability amount. Shared
-     * default: the four-slot loop is version-invariant, adapters inherit.
+     * Damages one randomly chosen worn armour piece by the given durability
+     * amount. Shared default: the worn-piece check and loop are
+     * version-invariant, adapters inherit.
      */
     default void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            player.getItemBySlot(slot).hurtAndBreak(amount, level, player, item -> {});
+        List<EquipmentSlot> worn = new ArrayList<>();
+        for (EquipmentSlot slot : VitriolEffect.ARMOR_SLOTS) {
+            if (!player.getItemBySlot(slot).isEmpty()) worn.add(slot);
+        }
+        EquipmentSlot piece = VitriolEffect.pickPiece(worn, ThreadLocalRandom.current());
+        if (piece != null) {
+            player.getItemBySlot(piece).hurtAndBreak(amount, level, player, item -> {});
         }
     }
 

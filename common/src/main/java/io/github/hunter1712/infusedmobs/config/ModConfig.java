@@ -345,8 +345,9 @@ public final class ModConfig {
     /**
      * The per-Ability config sections: every Ability declares only its own
      * numbers here, so tuning Bane never touches Chill. Defaults preserve
-     * the pre-per-Ability behaviour exactly (Vitriol included; ticket 07
-     * retunes it). On/off stays the Ability Blacklist, never a number.
+     * the pre-per-Ability behaviour except Vitriol, which concentrates its
+     * acid on one random armour piece at 16 durability. On/off stays the
+     * Ability Blacklist, never a number.
      */
     public record AbilityConfigs(
             StatusAbilityConfig bane,
@@ -371,7 +372,7 @@ public final class ModConfig {
             return new AbilityConfigs(
                     status, status, status, status,
                     new HellfireConfig(5),
-                    new VitriolConfig(4),
+                    new VitriolConfig(16),
                     new SiphonConfig(1.0),
                     new ThornsConfig(0.15),
                     status, status, status, status,
