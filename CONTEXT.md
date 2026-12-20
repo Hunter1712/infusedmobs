@@ -1,43 +1,51 @@
 # Infused Mobs
 
-A Fabric mod that gives vanilla hostile mobs occult-infused tiers with randomized abilities, configurable via JSON and gated per dimension by world blacklist and per-save gamerule.
+A Fabric mod that gives vanilla hostile mobs occult-infused tiers with randomized abilities, with every number configurable via JSON and gated per dimension by world blacklist and per-save gamerule.
 
 ## Language
 
 ### Infusion
 
 **Infused Mob**:
-A hostile Mob that was assigned a Tier and one or more Abilities at spawn.
+A hostile Mob that was assigned a Tier and at least one Ability on first evaluation.
 _Avoid_: Tiered Mob, Infused Entity
 
+**First Evaluation**:
+The one permanent judgement of a monster Mob's UUID on its first load: a Tier roll, or a plain verdict. Later config, gamerule or blacklist changes affect only newly evaluated UUIDs.
+_Avoid_: First roll, Initial spawn
+
+**Plain Verdict**:
+A first evaluation that produced no Tier — failed roll, Mob Blacklist match, World Blacklist dimension or gamerule off — recorded as an invisible stamp in the Mob's own entity saved data.
+_Avoid_: Empty roll, Vanilla roll
+
 **Tier**:
-A power level — Cinder (20%, 1 ability, 1× HP/XP, green), Shade (10%, 2, 2×, yellow), Doom (5%, 3, 3×, red) or Void (2.5%, 4, 4×, purple) — that sets spawn chance, ability count and multipliers.
+A power level — Cinder (20%, 1 ability, 1× HP/XP, green), Shade (10%, 2, 2×, yellow), Doom (5%, 3, 3×, red) or Void (2.5%, 4, 4×, purple) — that sets spawn chance, ability count and multipliers. These values are defaults; each is configurable.
 _Avoid_: Level, Rank, Difficulty
 
 **Ability**:
-A named power such as Bane or Thorns that an Infused Mob can use. Rupture spawning two Cinder-stat copies is part of the Ability contract.
+A named power such as Bane or Thorns that an Infused Mob can use. Rupture spawning parent-Tier copies is part of the Ability contract.
 _Avoid_: Effect, Skill, Power
 
 **Split Copy**:
-A Tier-less mob spawned by Rupture on death, carrying Cinder stats and one Ability; it never splits again and neither gives nor receives Bequest.
+A mob spawned by Rupture on death, carrying its parent's Tier, full health, parent-Tier nametag colour and XP, and exactly one Ability; it never splits again and neither gives nor receives Bequest.
 _Avoid_: Clone, Fragment, Duplicate
 
 **TriggerType**:
-The moment an Ability fires: HURT on damage involving an Infused Mob and a player (offensive melee plus mob-owned projectiles, or reactive Thorns when the Infused Mob is damaged), TICK passively each second, or DEATH on death.
+The moment an Ability fires: HURT on damage involving an Infused Mob and a player (offensive melee plus mob-owned projectiles, or reactive Thorns when the Infused Mob is damaged), TICK passively on the shared TICK clock (1 second default), or DEATH on death.
 _Avoid_: Event Type, Ability Type, Trigger
 
 ### Gating
 
 **World Blacklist**:
-A config list of dimension ids and namespace wildcards (e.g. `minecraft:overworld`, `backrooms:*`) where infusion is disabled for matching dimensions.
+A config list of dimension ids and namespace wildcards (e.g. `minecraft:overworld`, `backrooms:*`) where infusion is disabled for matching dimensions: no new rolls or summon, no Ability firing, vanilla XP and no nametag writes.
 _Avoid_: Dimension Blacklist, World Ban, Blacklisted World
 
 **Mob Blacklist**:
-A config list of entity type ids and namespace wildcards (e.g. `minecraft:spider`, `spiders:*`) excluded from natural Tier rolls; the summon command bypasses it as explicit operator intent.
+A config list of entity type ids and namespace wildcards (e.g. `minecraft:spider`, `spiders:*`) that affects first evaluation only: matching Mob types are judged plain forever, while already-powered Mobs restore and fire regardless. The summon command bypasses it as explicit operator intent.
 _Avoid_: Entity Blacklist, Mob Ban
 
 **Gamerule Gate**:
-A per-save boolean gamerule `infusedmobs:enabled` combined per dimension with the World Blacklist; infusion is active in a dimension only if that dimension matches no blacklist entry (exact or wildcard) and the gamerule is true.
+A per-save boolean gamerule `infusedmobs:enabled` combined per dimension with the World Blacklist; infusion is active in a dimension only if that dimension matches no blacklist entry (exact or wildcard) and the gamerule is true. While gated, existing mod-written nametags are left in place (not stripped) and boosted health bases remain in entity data.
 _Avoid_: Enabled Flag, Global Toggle
 
 ### Versioning

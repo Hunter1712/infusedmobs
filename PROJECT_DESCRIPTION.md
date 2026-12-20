@@ -1,8 +1,8 @@
 # Infused Mobs
 
-> **Hostile mobs spawn with occult-infused tiers and randomized abilities — fully configurable via JSON.**
+> **Hostile mobs spawn with occult-infused tiers and randomized abilities — every number configurable via JSON.**
 
-**Infused Mobs** makes every hostile encounter a gamble. Vanilla monsters spawn with one of four occult tiers and draw from a shared pool of 15 abilities — a poison hit here, a speed buff there, a death explosion when you least want one. Infused mobs are common, but their individual effects are kept deliberately weak, and everything is tunable.
+**Infused Mobs** makes every hostile encounter a gamble. Vanilla monsters spawn with one of four occult tiers and draw from a shared pool of 15 abilities — a poison hit here, a speed buff there, a death explosion when you least want one. Infused mobs are common, but their individual effects are kept deliberately weak, and every number is tunable. Structural rules — pool membership, recipient exclusions, death order, placement hazard kinds and blacklist grammar — stay code-defined and documented.
 
 ## Tiers
 

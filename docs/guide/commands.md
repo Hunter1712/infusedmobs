@@ -12,7 +12,7 @@ All `/infusedmobs` subcommands require **gamemaster permission (operator level 2
 | `/infusedmobs mob list` | Show the Mob Blacklist |
 | `/infusedmobs ability disable\|enable <id>` | Add/remove an Ability on the **Ability Blacklist** |
 | `/infusedmobs ability list` | Show every Ability and whether it is enabled |
-| `/infusedmobs list` | List hostile mob types that can be infused |
+| `/infusedmobs list` | List monster types eligible for natural infusion |
 | `/infusedmobs summon <tier> [entity] [abilities]` | Spawn an Infused Mob at your crosshair |
 | `/infusedmobs reload` | Re-read `config/infusedmobs.json` from disk |
 | `/gamerule infusedmobs:enabled [true\|false]` | Enable/disable the mod in the current world |
@@ -21,14 +21,14 @@ All `/infusedmobs` subcommands require **gamemaster permission (operator level 2
 
 ## `/infusedmobs nametag [on|off]`
 
-Turns tier nametags on or off **globally** and persists the choice to `showNametags` in the config. With no argument it just reports the current state. Changing it instantly refreshes every loaded Infused Mob.
+Turns tier nametags on or off **globally** and persists the choice to `showNametags` in the config. With no argument it just reports the current state. Changing it instantly refreshes every loaded Infused Mob — except in gated dimensions, where nothing is written or stripped.
 
 - `off` hides all tier tags. Abilities **still fire** — you simply can't see the tag.
 - This is the same setting as the config field `showNametags`; use whichever you prefer.
 
 ## `/infusedmobs world add|remove <world>` and `world list`
 
-Manages the **World Blacklist** — dimensions where the mod is fully disabled. In a blacklisted dimension, mobs spawn vanilla (no tiers, abilities or nametags) and `/infusedmobs summon` is refused.
+Manages the **World Blacklist** — dimensions where the mod is disabled: no new rolls or summon, no Ability firing, vanilla XP and no nametag writes. In a blacklisted dimension, mobs spawn vanilla (no tiers, abilities or nametags) and `/infusedmobs summon` is refused.
 
 - `<world>` is a dimension id such as `minecraft:overworld` or `minecraft:the_nether`. The `minecraft:` namespace may be omitted (`overworld` = `minecraft:overworld`).
 - To blacklist a mod's dimensions in bulk, pass a **namespace wildcard** such as `backrooms:*` — it matches every dimension under that namespace. `/infusedmobs world add backrooms:*` is equivalent to adding the config entry `"backrooms:*"`.
@@ -41,7 +41,7 @@ Manages the **Mob Blacklist** — entity types excluded from *natural* infusion.
 
 - `<entity>` is an entity type id such as `minecraft:spider`; tab-completion offers infusable hostile types. Namespace wildcards (`spiders:*`) are config-file only — the command accepts exact ids.
 - **`/infusedmobs summon` bypasses this list** — it is explicit operator intent, so you can still summon a blacklisted type as an Infused Mob.
-- Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed. Like the Ability Blacklist, this applies to future natural rolls: mobs that already rolled keep their tier and abilities until they die.
+- Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed. Like the World Blacklist, this applies on first evaluation only: mobs already judged keep their verdict and keep firing, and newly spawned mobs of that type are judged plain forever.
 
 ## `/infusedmobs ability disable|enable <id>` and `ability list`
 
@@ -57,7 +57,7 @@ Manages the **Ability Blacklist** — abilities that future rolls may not draw.
 
 ## `/infusedmobs list`
 
-Lists all **hostile mob types that can be infused** — the natural-roll candidates. Use it to see what's eligible before deciding what to blacklist.
+Lists all **monster-category mob types** — the natural-roll candidates, regardless of whether they can be summoned — including types that cannot be summoned, and before the Mob Blacklist is applied. Use it to see what's eligible before deciding what to blacklist. Mob-blacklist tab-completion stays limited to summonable types because that command's argument requires them.
 
 ## `/infusedmobs reload`
 
@@ -69,22 +69,23 @@ Re-reads `config/infusedmobs.json` from disk and refreshes nametags, with **no r
 
 ## `/infusedmobs summon <tier> [entity] [abilities]`
 
-Spawns an Infused Mob at the block you're looking at (up to 10 blocks away; console callers spawn at their position).
+Spawns an Infused Mob at the block you're looking at (up to `summonRangeBlocks` away, 10 blocks by default; console callers spawn at their position).
 
 | Argument | Required? | Notes |
 |----------|-----------|-------|
 | `<tier>` | Yes | `cinder`, `shade`, `doom` or `void` (case-insensitive) |
-| `[entity]` | No | Any entity type; defaults to `zombie` |
+| `[entity]` | No | Any summonable entity type that is a Mob; defaults to `zombie` |
 | `[abilities]` | No | Space-separated ability IDs, e.g. `bane thorns` |
 
 Rules:
 
 - **Abilities require an entity argument.** Type `/infusedmobs summon doom zombie bane thorns`, not `/infusedmobs summon doom bane thorns`.
-- If you omit `[abilities]`, the mob draws random abilities for its tier (1/2/3/4 by default).
+- If you omit `[abilities]`, the mob draws random abilities for its tier (1/2/3/4 by default), respecting the Ability Blacklist and the recipient exclusions, and filling with `min(count, eligible)`.
+- Explicit Ability IDs **bypass the Ability Blacklist, recipient exclusions and Tier ability count** as operator intent.
 - Ability IDs are tab-completed and fuzzy-checked. A typo produces an **unknown ID** error with a "did you mean" hint and the valid ID list — nothing is spawned.
-- Summon **bypasses the Mob Blacklist and the MONSTER-category restriction**, so you can tier any mob, including passive ones.
+- Summon **bypasses the Mob Blacklist and the MONSTER-category restriction**, so you can tier any summonable mob, including passive ones. Non-mob entities are rejected.
 - Summon **refuses** in a blacklisted dimension or when `infusedmobs:enabled` is `false`, with a distinct message telling you which gate is closed.
-- **Placement is checked.** If the target spot is blocked or inside a contact-hazard block, the mob is nudged to the nearest free spot and the message notes the adjustment; if nothing passes, the command refuses and nothing spawns. An already-safe target is used exactly as given.
+- **Placement is checked.** If the target spot is blocked or inside a contact-hazard block, the mob is nudged to the nearest free spot up to **5 blocks** away and the message notes the adjustment; if nothing passes, the command refuses and nothing spawns. An already-safe target is used exactly as given. Hazard kinds and waivers are code-defined (see [abilities.md](abilities.md#rupture)).
 - The result is persisted exactly as chosen: the mob keeps the tier and ability set you gave it across chunk reloads and restarts — it is never re-rolled.
 
 Examples:
@@ -107,7 +108,7 @@ The mod ships one gamerule for per-world control at launch:
 |----------|---------|----------|----------|
 | `infusedmobs:enabled` | `true` | Mobs | In the world save |
 
-When set to `false`, the mod is **fully disabled in that world**: mobs spawn vanilla, no tiers/abilities/nametags, and `/infusedmobs summon` is refused.
+When set to `false`, the mod is **disabled in that world**: mobs spawn vanilla (new monster mobs are judged plain forever), existing powered mobs stop firing Abilities and pay vanilla XP, no nametags are written or refreshed, and `/infusedmobs summon` is refused. Existing mod-written nametags are left in place, player-given names are never touched, and boosted health bases stay in entity data — see [configuration.md](configuration.md#gating).
 
 ```mcfunction
 /gamerule infusedmobs:enabled false

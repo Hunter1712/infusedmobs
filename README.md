@@ -1,6 +1,6 @@
 # Infused Mobs
 
-A Fabric mod for Minecraft **1.21.1 / 1.21.11 / 26.2 / 26.3 / 26.4** that gives vanilla hostile mobs **occult-infused tiers** with randomized abilities — fully configurable via JSON.
+A Fabric mod for Minecraft **1.21.1 / 1.21.11 / 26.2 / 26.3 / 26.4** that gives vanilla hostile mobs **occult-infused tiers** with randomized abilities — every number configurable via JSON. Structural rules stay code-defined: the 15-Ability pool, recipient exclusions (Cinder never Bequest; split copies never Rupture or Bequest), death order, placement hazards and the blacklist id grammar.
 
 One project page covers all five exact versions. Download the jar whose `+<mc>` suffix matches your game version:
 

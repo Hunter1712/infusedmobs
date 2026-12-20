@@ -55,12 +55,4 @@ while IFS= read -r javafile; do
   done < "$linttmp/links"
 done < "$linttmp/files"
 
-# 4. Dead disable advice: faq.md must not tell users to set spawnChance to 0 —
-#    the loader treats 0 as "missing" and backfills the tier default
-#    (ModConfig.withTierDefaults), so following the advice silently does nothing.
-if grep -q 'spawnChance.*`0`' "$ROOT/docs/guide/faq.md"; then
-  echo "check-docs: docs/guide/faq.md advises spawnChance 0 to disable, but the loader backfills 0 with the tier default; see docs/guide/configuration.md" >&2
-  fail=1
-fi
-
 exit $fail

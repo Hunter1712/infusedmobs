@@ -31,11 +31,11 @@ Only **hostile (`MONSTER` category)** mobs roll naturally. Animals, villagers an
 **A blocked hit still triggered poison/slowness.**
 On every supported version a shield block negates **all** HURT abilities — poison, slowness, fire, Siphon, Vitriol and Thorns alike. See [abilities.md](abilities.md).
 
-**Why did the Rupture copy have a grey nametag and not split again?**
-By design. Split copies carry Cinder stats but no Tier; their single ability is drawn with `rupture` and `bequest` excluded so they can never split infinitely. See [abilities.md](abilities.md#rupture).
+**Why does the Rupture copy match its parent and not split again?**
+By design. Split copies carry their parent's Tier — health multiplier, full health, nametag colour and XP — and draw one Ability with `rupture` and `bequest` excluded so they can never split infinitely. See [abilities.md](abilities.md#rupture).
 
 **Combust didn't break any blocks.**
-Correct. Combust is a damage-and-sound effect only — no block damage and no particles. Raise `combustExplosionPower` for a bigger radius, not for terrain damage.
+Correct. Combust is a damage-and-sound effect only — no block damage and no particles. Raise `abilities.combust.explosionPower` (and/or `radiusFactor`) for a bigger radius, not for terrain damage.
 
 **I can't tell which abilities a mob has.**
 They're intentionally low-key: TICK buffs show no particles, and HURT abilities only reveal themselves when they hit you. Use nametags to see the ability names, or `/infusedmobs nametag on`.
@@ -46,18 +46,23 @@ Yes — rolls are persisted by UUID and restored exactly, with no re-roll and no
 ## Config
 
 **I edited the config but nothing changed.**
-Run `/infusedmobs reload`. Ability values are read when they fire, so changes apply to the next hit/tick; spawn chances apply to future rolls. Already-rolled mobs keep their tier.
+Run `/infusedmobs reload`. Ability values are read when they fire, so changes apply to the next hit/tick; spawn chances apply to future first evaluations. Already-judged mobs keep their Tier or plain verdict.
 
 **My config file got rewritten.**
-That happens when it's **malformed JSON**, **missing fields**, or has **out-of-range values** — the mod repairs and saves it. See [configuration.md](configuration.md#validation-clamping-and-backfill). Check the log for the exact field warnings.
+That happens when it's **malformed JSON**, **missing fields**, or has **out-of-range values** — the mod repairs and saves it. A malformed file is backed up as `infusedmobs.json.bak` (or `.bak.1`, `.bak.2`, … if a backup already exists). See [configuration.md](configuration.md#validation-clamping-and-backfill). Check the log for the exact field warnings.
 
 **How do I disable infusion entirely?**
 Any of:
 - `/gamerule infusedmobs:enabled false` (per world save)
 - add the dimension to `worldBlacklist`
 
+While gated, new monsters are judged plain forever, existing powered mobs stop firing and pay vanilla XP, and no nametags are written. Existing mod-written names and boosted health bases remain in entity data.
+
+**How do I disable one Tier?**
+Set that Tier's `spawnChance` to `0`. An explicit zero is a real 0% and the Tier never rolls naturally. Setting it back later affects only newly evaluated mobs; already-judged mobs keep their verdict.
+
 **How do I keep only certain mobs vanilla?**
-Add them to `mobBlacklist`, via config or `/infusedmobs mob add <entity>`. Namespace wildcards (`spiders:*`) work too but are config-file only. Note this affects **natural** rolls only; `/infusedmobs summon` still works. See [configuration.md](configuration.md#mob-blacklist).
+Add them to `mobBlacklist`, via config or `/infusedmobs mob add <entity>`. Namespace wildcards (`spiders:*`) work too but are config-file only. Note this affects **first evaluation** only (mobs already judged keep their verdict) and `/infusedmobs summon` still works. See [configuration.md](configuration.md#mob-blacklist).
 
 **Do modded mobs work?**
 Yes — any entity type in the hostile category can roll, and you can blacklist modded ids (`namespace:path`, or `modid:*` wildcards via the config) like any other. `/infusedmobs summon` accepts modded mobs too.
@@ -78,7 +83,8 @@ Open an issue on the [GitHub issue tracker](https://github.com/hunter1712/infuse
 
 ## Known behaviour (not bugs)
 
-- Rupture copies are grey, carry Cinder stats, and never re-split.
-- Nametags use vanilla colour codes (tier `§a`/`§e`/`§c`/`§5`, ability separator `§7`, mob name `§f`), so they're visible without any client mod.
-- Older config files are backfilled on load, preserving your tier/effect settings.
+- Rupture copies match their parent Tier, spawn at full health, use the parent Tier's colour and XP, and never re-split.
+- Nametags use vanilla colour codes (Tier `§a`/`§e`/`§c`/`§5`, ability separator `§7`, mob name `§f`), so they're visible without any client mod. Only the first Ability name keeps the Tier colour; later names are grey.
+- Older config files are backfilled on load, preserving your tier settings; the removed shared effect fields are ignored (re-enter them per Ability).
 - Corrupted tier data in a save degrades that mob to vanilla instead of failing the world load.
+- Upgrading a world from 1.21.x judges old mobs fresh under the new rules; a mob boosted by the old version can have its health multiplier applied again to its already-boosted base.

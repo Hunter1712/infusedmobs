@@ -8,7 +8,7 @@ This guide is the detailed reference. The one-screen pitch and download links li
 
 ## 60-second quickstart
 
-1. Install **Fabric Loader 0.19.3+** for your game version.
+1. Install **Fabric Loader 0.19.3+** (0.20.1+ on 26.4) for your game version.
 2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** matching your game version.
 3. Drop the jar matching your game version into your `mods/` folder.
 4. Launch. The mod generates `config/infusedmobs.json` on first run.

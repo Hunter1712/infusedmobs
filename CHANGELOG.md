@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Config version 6 → 7: per-Ability settings** — every Ability now has its own nested `abilities` section with only its own numbers (status durations/amplifiers, Hellfire fire seconds, Vitriol armour damage, Siphon heal fraction, Thorns reflect fraction, Combust power/radius factor/base/minimum damage, Rupture copy count, Bequest radius), plus global `tickIntervalTicks` (default 20) and `summonRangeBlocks` (default 10). The old shared `hurtEffectDuration`, `hurtEffectAmplifier`, `tickEffectDuration`, `tickEffectAmplifier`, `infernoFireSeconds`, `acidArmorDamage` and `combustExplosionPower` fields are **removed with no auto-migration** — their values are ignored and each Ability starts from its new default. Explicit `spawnChance: 0` now means a literal 0% instead of "missing"; health/XP multipliers floor at 1.0 and Ability counts at 1; wrong-typed and `NaN` numbers take the field default, out-of-rail values clamp to the nearest bound.
+- **Vitriol** now damages **one randomly chosen worn armour piece** for a default of **16** durability (was 4 to all four pieces).
+- **Judged once, forever** — the first evaluation of a monster mob permanently records either a powered Tiered roll (per-dimension store) or a plain verdict (invisible stamp in the mob's entity saved data). Failed rolls, Mob Blacklist matches, World Blacklisted dimensions and gamerule-off sightings all stamp plain forever; later config, gamerule or blacklist changes affect only newly evaluated mobs. The 50,000-entry cap and plain-outcome pruning are removed.
+- **Gate means off** — while gated (gamerule off or World Blacklisted dimension), powered mobs pay vanilla XP and receive no nametag writes or refreshes. Existing mod-written nametags and boosted health bases stay in entity data; player-given names are never touched.
+- **Fixed DEATH order** — Combust fires first, then Rupture, then Bequest, regardless of stored roll order, so copies and converts spawn after the blast. Blast victims still fire their own DEATH Abilities (dominoes allowed).
+- **Split Copies match their parent** — each Rupture copy carries the parent Tier's health multiplier, spawns at full health, shows the parent Tier's colour, pays the parent Tier's XP, and gets one random Ability (never Rupture or Bequest; blacklist respected). Rupture fizzles when no Ability is eligible. Legacy split records without a Tier decode as Cinder.
+- **Tier rolls** now exclude any Tier whose `abilityCount` cannot be filled from the eligible Ability pool; over-100% configured chances are proportionally renormalised over eligible Tiers instead of truncating the common Tier.
+- **Safe placement** search reaches up to 5 blocks for both Rupture copies and summon (summon still tries the exact target first and refuses if nothing passes; copies fall back to the corpse position).
+- **`/infusedmobs list`** now lists every `MONSTER`-category type that can naturally infuse, regardless of summonability.
+- **Config backups** never overwrite an existing backup: the suffix runs `.bak`, `.bak.1`, `.bak.2`, and so on.
+- **Documentation** corrected across the guide, README, project description and CONTEXT.md; `docs/agents/review.md` no longer enforces the standing seam rule.
+
+### Removed
+
+- **Legacy cross-version roll import** — the 26.x shims no longer copy 1.21.x roll files on upgrade. Old mobs are judged fresh on first load under current rules; a mob already boosted by the old version can have its health multiplier applied again to its already-boosted base, which is documented.
+
 ### Fixed
 
 - **Config wrong-type crash** — text in a numeric field (e.g. `"spawnChance": "high"`) no longer crashes server start; the field takes its default and the rest of the file survives.
@@ -14,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Summon bypass restored** — `/infusedmobs summon` of a Mob-Blacklisted type keeps its tier and abilities, including after chunk reloads; the Mob Blacklist now gates fresh natural rolls only.
 - **`/kill` cleanup** — mobs removed with `/kill` no longer leak their live and saved roll state.
 - **Bequest conversion** — converted mobs keep their current health share instead of being healed to full.
-- **Saved-roll hygiene** — a mob changing dimension no longer leaves its roll behind in the origin dimension's save; the 26.x legacy save import reads with a bounded memory quota; nametag records clear on server stop.
+- **Saved-roll hygiene** — a mob changing dimension no longer leaves its roll behind in the origin dimension's save; nametag records clear on server stop.
 - **Config ceilings** — effect durations, fire seconds, and armor damage now clamp to sane maximums instead of growing without bound.
 
 ## [2.11.4] - 2026-12-15

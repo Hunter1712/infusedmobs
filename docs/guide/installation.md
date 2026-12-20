@@ -50,7 +50,7 @@ Infused mobs' tier nametags are set as vanilla custom names, so they are sent to
 
 ## Updating
 
-Replace the old jar with the new one for your version. Your config is preserved: fields added in newer versions are **backfilled from defaults**, and out-of-range values are clamped, so tier/effect settings you edited survive upgrades. See [configuration.md](configuration.md#validation-clamping-and-backfill).
+Replace the old jar with the new one for your version. Your config is preserved: fields added in newer versions are **backfilled from defaults**, and out-of-range values are clamped, so tier settings you edited survive upgrades. The version-7 rework replaced the old shared effect fields with nested per-Ability sections and does **not** migrate those old values — re-enter custom effect settings under `abilities`. See [configuration.md](configuration.md#validation-clamping-and-backfill).
 
 ## Uninstalling
 

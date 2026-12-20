@@ -41,7 +41,7 @@ Because of this, the mod is **safe to add to or remove from an existing save**. 
 
 ## Persistence and mixins
 
-- Infused rolls are stored per world in `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+), keyed by mob UUID, and restored exactly on reload. Corrupted data degrades to vanilla instead of failing the world load.
+- Infused rolls are stored per world in `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+), keyed by mob UUID, and restored exactly on reload. Plain first-evaluation verdicts are an invisible stamp in the mob's own entity saved data, so they travel with the entity across chunks and dimensions. Corrupted data degrades to vanilla instead of failing the world load.
 - The mod registers two required mixins, `EntityRemoveMixin` (cleanup on despawn) and `LivingEntityMixin` (XP multiplier). They inject narrowly and cancel nothing, so conflicts with other mods are unlikely — but if you run a large pack and see a mixin failure, check for another mod touching entity removal or XP rewards.
 
 ## Version-specific behaviour

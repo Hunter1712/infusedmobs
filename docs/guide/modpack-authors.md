@@ -34,9 +34,10 @@ Put an edited `config/infusedmobs.json` in your pack's overrides so every instan
 | Goal | Setting |
 |------|---------|
 | Make infused mobs rarer | Lower the `spawnChance` values (including `void`) |
-| Make them weaker | Lower `healthMultiplier` / `xpMultiplier`; lower effect amplifiers |
-| Make abilities shorter | Lower `hurtEffectDuration` / `tickEffectDuration` |
-| Tame death explosions | Lower `combustExplosionPower` (range `0.5 … 10`) |
+| Disable one Tier | Set its `spawnChance` to `0` |
+| Make them weaker | Lower `healthMultiplier` / `xpMultiplier`; lower each Ability's `amplifier` (`abilities.bane.amplifier`, …) |
+| Make abilities shorter | Lower each Ability's `durationTicks` (`abilities.bane.durationTicks`, `abilities.ward.durationTicks`, …) |
+| Tame death explosions | Lower `abilities.combust.explosionPower` (range `0.5 … 10`) and/or `abilities.combust.radiusFactor` (range `0.1 … 10`) |
 | Hide tier tags | `showNametags: false` |
 | Keep specific mobs vanilla | Add them to `mobBlacklist` |
 | Disable a mod's dimensions in bulk | Add `modid:*` to `worldBlacklist` (e.g. `backrooms:*`) |
@@ -53,7 +54,7 @@ It persists in the world save. For dimension-level control, use `worldBlacklist`
 
 ## Dependencies
 
-- **Fabric Loader 0.19.3+** and **Fabric API** are required; nothing else.
+- **Fabric Loader 0.19.3+** (0.20.1+ on 26.4) and **Fabric API** are required; nothing else.
 - No custom blocks, items, effects or worldgen, so it won't fight your world-gen or content mods.
 - Safe to add to or remove from an existing save.
 
