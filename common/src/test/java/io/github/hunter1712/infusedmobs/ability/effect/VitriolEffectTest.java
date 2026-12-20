@@ -36,7 +36,6 @@ class VitriolEffectTest {
     @Test
     void noWornArmorPicksNothing() {
         assertNull(VitriolEffect.pickPiece(List.of(), new Random(0)));
-        assertNull(VitriolEffect.pickPiece(null, new Random(0)));
     }
 
     @Test

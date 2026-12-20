@@ -20,7 +20,7 @@ public final class VitriolEffect {
 
     /** Picks one worn piece uniformly at random, or null when nothing is worn. */
     public static EquipmentSlot pickPiece(List<EquipmentSlot> worn, Random random) {
-        if (worn == null || worn.isEmpty()) return null;
+        if (worn.isEmpty()) return null;
         return worn.get(random.nextInt(worn.size()));
     }
 }

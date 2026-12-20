@@ -182,8 +182,8 @@ public interface PlatformHooks {
 
     /**
      * Damages one randomly chosen worn armour piece by the given durability
-     * amount. Shared default: the worn-piece check and loop are
-     * version-invariant, adapters inherit.
+     * amount (Vitriol's rule; any future caller inherits it). Shared default:
+     * the worn-piece check and loop are version-invariant, adapters inherit.
      */
     default void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
         List<EquipmentSlot> worn = new ArrayList<>();
