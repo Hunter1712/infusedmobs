@@ -1,25 +1,17 @@
 package io.github.hunter1712.infusedmobs.tier;
 
-import io.github.hunter1712.infusedmobs.InfusedMobsMod;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
-import net.minecraft.world.level.storage.LevelResource;
 
 import net.minecraft.server.level.ServerLevel;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -134,96 +126,6 @@ public final class TierSavedData extends SavedData {
 
     /** Version-agnostic accessor: modern codec path via SavedDataType. */
     public static TierSavedData get(ServerLevel level) {
-        TierSavedData data = level.getDataStorage().computeIfAbsent(TYPE);
-        data.migrateLegacy(level);
-        return data;
-    }
-
-    /**
-     * Byte quota for the legacy import read: far above any real roll file
-     * (~100 bytes per roll uncompressed), low enough that a crafted file
-     * cannot expand without bound in memory.
-     */
-    private static final long LEGACY_IMPORT_QUOTA = 64L * 1024 * 1024;
-
-    /** Whether the one-time legacy import has already run for this instance. */
-    private boolean legacyMigrated;
-
-    /**
-     * One-time import of rolls saved by 1.21.x jars, whose file
-     * ({@code data/infusedmobs_tiers.dat}) differs from this generation's
-     * ({@code data/infusedmobs/tiers.dat}). Runs only while this store is
-     * empty, so a world upgraded across generations keeps its rolls instead
-     * of re-rolling every mob (and stacking health multipliers) on load.
-     * The legacy file is left in place, so a crash before the next save
-     * simply re-imports on the next start.
-     */
-    private void migrateLegacy(ServerLevel level) {
-        if (legacyMigrated) return;
-        legacyMigrated = true;
-        if (!store.snapshot().isEmpty()) return;
-        Path legacy = legacyPath(level);
-        if (legacy == null || !Files.isRegularFile(legacy)) return;
-        try {
-            CompoundTag tag = NbtIo.readCompressed(legacy, NbtAccounter.create(LEGACY_IMPORT_QUOTA));
-            if (importLegacyTag(tag, store) > 0) {
-                setDirty();
-                InfusedMobsMod.LOGGER.info("Migrated infused rolls from legacy save file {}", legacy);
-            }
-        } catch (Exception e) {
-            InfusedMobsMod.LOGGER.warn("Could not migrate legacy infused rolls from {}; continuing without them", legacy, e);
-        }
-    }
-
-    /** The 1.21.x saved-data file for this level, mirroring vanilla's dimension folder layout. */
-    private static Path legacyPath(ServerLevel level) {
-        Path root = level.getServer().getWorldPath(LevelResource.ROOT);
-        var dimension = level.dimension();
-        Path dimDir;
-        if (dimension == Level.OVERWORLD) {
-            dimDir = root;
-        } else if (dimension == Level.NETHER) {
-            dimDir = root.resolve("DIM-1");
-        } else if (dimension == Level.END) {
-            dimDir = root.resolve("DIM1");
-        } else {
-            dimDir = root.resolve("dimensions")
-                    .resolve(dimension.identifier().getNamespace())
-                    .resolve(dimension.identifier().getPath());
-        }
-        return dimDir.resolve("data").resolve("infusedmobs_tiers.dat");
-    }
-
-    /**
-     * Imports rolls from a legacy 1.21.x NBT save (field names match the
-     * codec ones by design). Lenient like {@link Rolled#decode}: malformed
-     * keys are skipped, anything unrecognised degrades to
-     * {@link Rolled.Nothing}.
-     *
-     * @return how many entries were imported
-     */
-    static int importLegacyTag(CompoundTag tag, TierRollStore target) {
-        if (tag == null) return 0;
-        var rollsTag = tag.getCompound("rolls").orElse(null);
-        if (rollsTag == null) return 0;
-        int imported = 0;
-        for (String key : rollsTag.keySet()) {
-            try {
-                UUID uuid = UUID.fromString(key);
-                var entry = rollsTag.getCompound(key).orElse(null);
-                if (entry == null) continue;
-                String kind = entry.getString("kind").orElse(null);
-                String tier = entry.getString("tier").orElse(null);
-                List<String> abilityIds = entry.getList("abilityIds")
-                        .map(list -> list.stream()
-                                .map(element -> element.asString().orElse(""))
-                                .toList())
-                        .orElse(List.of());
-                target.put(uuid, Rolled.decode(kind, tier, abilityIds));
-                imported++;
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
-        return imported;
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
 }
