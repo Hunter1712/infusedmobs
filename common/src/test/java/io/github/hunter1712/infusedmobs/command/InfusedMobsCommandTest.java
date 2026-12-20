@@ -35,6 +35,13 @@ class InfusedMobsCommandTest {
         assertFalse(InfusedMobsCommand.isNaturalMonster(MobCategory.MISC));
     }
 
+    @Test
+    void summonableMonsterExcludesMonstersThatCannotBeSummoned() {
+        assertFalse(InfusedMobsCommand.isSummonableMonster(MobCategory.MONSTER, false));
+        assertTrue(InfusedMobsCommand.isSummonableMonster(MobCategory.MONSTER, true));
+        assertFalse(InfusedMobsCommand.isSummonableMonster(MobCategory.CREATURE, true));
+    }
+
     // ========================================
     // AbilityParser (single parse shape for the summon command)
     // ========================================

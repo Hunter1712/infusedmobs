@@ -577,9 +577,9 @@ public final class InfusedMobsCommand {
         return category == MobCategory.MONSTER;
     }
 
-    /** True if the entity type is a summonable MONSTER — used by command arguments and suggestions. */
-    private static boolean isSummonableMonster(EntityType<?> type) {
-        return type.canSummon() && isNaturalMonster(type.getCategory());
+    /** Summonable MONSTER — used by command arguments and suggestions. */
+    static boolean isSummonableMonster(MobCategory category, boolean canSummon) {
+        return canSummon && isNaturalMonster(category);
     }
 
     /** Tier options derived from the enum so summon errors and help text never rot when a Tier is added. */
@@ -602,7 +602,7 @@ public final class InfusedMobsCommand {
     }
 
     private static List<String> infusableKeys() {
-        return keysFor(InfusedMobsCommand::isSummonableMonster);
+        return keysFor(type -> isSummonableMonster(type.getCategory(), type.canSummon()));
     }
 
     private static List<String> naturalKeys() {
