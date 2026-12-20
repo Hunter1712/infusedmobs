@@ -6,11 +6,11 @@ One project page covers all five exact versions. Download the jar whose `+<mc>` 
 
 | Minecraft | Java | Jar |
 |-----------|------|-----|
-| 1.21.1 | 21+ | `infusedmobs-2.11.4+1.21.1.jar` |
-| 1.21.11 | 21+ | `infusedmobs-2.11.4+1.21.11.jar` |
-| 26.2 | 25+ | `infusedmobs-2.11.4+26.2.jar` |
-| 26.3 | 25+ | `infusedmobs-2.11.4+26.3.jar` |
-| 26.4 | 25+ | `infusedmobs-2.11.4+26.4.jar` |
+| 1.21.1 | 21+ | `infusedmobs-2.12.0+1.21.1.jar` |
+| 1.21.11 | 21+ | `infusedmobs-2.12.0+1.21.11.jar` |
+| 26.2 | 25+ | `infusedmobs-2.12.0+26.2.jar` |
+| 26.3 | 25+ | `infusedmobs-2.12.0+26.3.jar` |
+| 26.4 | 25+ | `infusedmobs-2.12.0+26.4.jar` |
 
 **1.20.1 is no longer supported** — 2.9.2 is the last jar for that version.
 
@@ -44,7 +44,7 @@ Tiers roll as a single uniform decision, so the effective shares equal the confi
 ./gradlew build
 ```
 
-Jars land in `versions/<version>/build/libs/` (e.g. `versions/1.21.1/build/libs/infusedmobs-2.11.4+1.21.1.jar`). Run Gradle on JDK 25 — Loom needs 21+, and the 26.2/26.3/26.4 modules need 25. Each jar still targets its game's Java: 21 / 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install.
+Jars land in `versions/<version>/build/libs/` (e.g. `versions/1.21.1/build/libs/infusedmobs-2.12.0+1.21.1.jar`). Run Gradle on JDK 25 — Loom needs 21+, and the 26.2/26.3/26.4 modules need 25. Each jar still targets its game's Java: 21 / 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install.
 
 ## Licence
 

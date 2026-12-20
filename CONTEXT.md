@@ -63,7 +63,7 @@ The newest version folder (`26.4`) whose shims and Minecraft API `common/` compi
 _Avoid_: Primary version, Default shim
 
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for published jars (`2.11.4+1.21.1`, `2.11.4+1.21.11`, `2.11.4+26.2`, `2.11.4+26.3`, `2.11.4+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
+The `+mc` qualifier appended to `mod_version` for published jars (`2.12.0+1.21.1`, `2.12.0+1.21.11`, `2.12.0+26.2`, `2.12.0+26.3`, `2.12.0+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
 _Avoid_: Version suffix, Build suffix
 
 **Release**:

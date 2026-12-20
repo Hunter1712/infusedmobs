@@ -1,6 +1,6 @@
 # Infused Mobs — In-Game Smoke Checklist
 
-Release gate: run once per supported version. Jars: `infusedmobs-2.11.4+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar`, `+26.3.jar` and `+26.4.jar`, each under its own `versions/<version>/build/libs/`.
+Release gate: run once per supported version. Jars: `infusedmobs-2.12.0+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar`, `+26.3.jar` and `+26.4.jar`, each under its own `versions/<version>/build/libs/`.
 Needs: fresh world, cheats on, op level 2. Report failures as: version + steps + what happened vs expected.
 
 ## Smoke test record
@@ -11,7 +11,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 | 1.21.11 | — | pending |
 | 26.2 | — | pending |
 | 26.3 | 2026-11-29 | pass — 2.11.3, full checklist incl. placement and warden regression |
-| 26.4 | — | pending — 2.11.4 jar builds; real-instance smoke pass not yet run |
+| 26.4 | — | pending — 2.12.0 jar builds; real-instance smoke pass not yet run |
 
 ## Setup
 
@@ -57,7 +57,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Fly far away and back (chunk unload/reload) -> mobs keep their tiers.
 - [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart; a valid, current-version file is left untouched. Out-of-range or older-version values are normalised and written back by design (not a bug).
 - [ ] Add a typo to the config, run `/infusedmobs reload` -> command reports the file was invalid and defaults were restored; old file is at `config/infusedmobs.json.bak` (or `.bak.1` if that already existed).
-- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.11.4 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
+- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.12.0 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
 - [ ] Upgrade a 1.21.x world into a 26.x version -> previously recorded mobs have no 26.x record and are judged fresh on first load; a mob previously boosted can show its health multiplier applied again to its already-boosted base (documented rough edge); plain-stamped mobs stay plain.
 
 ## Regression watch

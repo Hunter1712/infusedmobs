@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.12.0] - 2026-12-20
 
 ### Changed
 
@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bequest conversion** — converted mobs keep their current health share instead of being healed to full.
 - **Saved-roll hygiene** — a mob changing dimension no longer leaves its roll behind in the origin dimension's save; nametag records clear on server stop.
 - **Config ceilings** — effect durations, fire seconds, and armor damage now clamp to sane maximums instead of growing without bound.
+- **Ungating restores nametags** — turning `infusedmobs:enabled` back on refreshes tags for already-loaded mobs that had restored while gated.
+- **Nametag record cleanup** — chunk unload now drops per-mob generated-tag records, so they no longer accumulate for unloaded mobs.
+- **Repaired-config message** — now names numbered backups (`.bak.1`, `.bak.2`, …) as well as `.bak`.
 
 ## [2.11.4] - 2026-12-15
 
