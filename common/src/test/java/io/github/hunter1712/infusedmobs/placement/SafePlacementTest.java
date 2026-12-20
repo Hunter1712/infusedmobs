@@ -59,13 +59,25 @@ class SafePlacementTest {
     }
 
     @Test
+    void outerRingsExtendReachBeyondTwoAndAHalfBlocks() {
+        List<Vec3> spots = SafePlacement.candidates(ORIGIN);
+
+        assertEquals(new Vec3(6.5, 64.0, 6.5), spots.get(48));
+        assertEquals(new Vec3(6.5, 65.0, 6.5), spots.get(56));
+        assertEquals(new Vec3(6.5, 63.0, 6.5), spots.get(64));
+        assertEquals(new Vec3(5.5, 64.0, 5.5), spots.get(72));
+        assertEquals(new Vec3(5.5, 65.0, 5.5), spots.get(80));
+        assertEquals(new Vec3(5.5, 63.0, 5.5), spots.get(88));
+    }
+
+    @Test
     void originIsNotACandidate() {
         assertFalse(SafePlacement.candidates(ORIGIN).contains(ORIGIN));
     }
 
     @Test
-    void candidateCountIsTwoRingsTimesThreeHeightsTimesEightDirections() {
-        assertEquals(48, SafePlacement.candidates(ORIGIN).size());
+    void candidateCountIsFourRingsTimesThreeHeightsTimesEightDirections() {
+        assertEquals(96, SafePlacement.candidates(ORIGIN).size());
     }
 
     @Test

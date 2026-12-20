@@ -26,7 +26,7 @@ import java.util.function.Predicate;
 public final class SafePlacement {
 
     /** Horizontal offsets, each tried with the eight directions below. */
-    private static final double[] RINGS = {1.5, 2.5};
+    private static final double[] RINGS = {1.5, 2.5, 3.5, 4.5};
 
     /** Feet offsets per ring: planar first, then one block up, then one block down. */
     private static final double[] VERTICAL_OFFSETS = {0.0, 1.0, -1.0};
@@ -49,7 +49,7 @@ public final class SafePlacement {
     private SafePlacement() {}
 
     /**
-     * Ordered candidate positions around the origin: two rings, each planar
+     * Ordered candidate positions around the origin: four rings, each planar
      * first, then one block up, then one block down. The origin itself is not
      * included.
      */
