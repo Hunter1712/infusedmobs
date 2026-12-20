@@ -70,7 +70,7 @@ public final class ModGameRules {
     }
 
     /** Runs the callback when the master switch is turned on by a gamerule update. */
-    public static void onEnabledChanged(Consumer<MinecraftServer> callback) {
+    public static void onEnabledTurnedOn(Consumer<MinecraftServer> callback) {
         GameRuleEvents.changeCallback(ENABLED).register((value, server) -> {
             if (Boolean.TRUE.equals(value)) callback.accept(server);
         });

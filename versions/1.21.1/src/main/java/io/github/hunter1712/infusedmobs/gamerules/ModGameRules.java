@@ -53,7 +53,7 @@ public final class ModGameRules {
     }
 
     /** Runs the callback when the master switch is turned on; polls because this version has no game-rule event. */
-    public static void onEnabledChanged(Consumer<MinecraftServer> callback) {
+    public static void onEnabledTurnedOn(Consumer<MinecraftServer> callback) {
         class Previous {
             MinecraftServer server;
             boolean enabled;
