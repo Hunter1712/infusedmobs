@@ -71,6 +71,14 @@ class SafePlacementTest {
     }
 
     @Test
+    void firstAcceptableReachesBeyondTheOldTwoRings() {
+        List<Vec3> spots = SafePlacement.candidates(ORIGIN);
+
+        assertEquals(Optional.of(spots.get(48)),
+                SafePlacement.firstAcceptable(spots, spot -> !spots.subList(0, 48).contains(spot)));
+    }
+
+    @Test
     void originIsNotACandidate() {
         assertFalse(SafePlacement.candidates(ORIGIN).contains(ORIGIN));
     }

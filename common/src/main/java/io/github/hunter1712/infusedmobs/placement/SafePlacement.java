@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  */
 public final class SafePlacement {
 
-    /** Horizontal offsets, each tried with the eight directions below. */
+    /** Horizontal offsets (ring radius, not Euclidean), each tried with the eight directions below. */
     private static final double[] RINGS = {1.5, 2.5, 3.5, 4.5};
 
     /** Feet offsets per ring: planar first, then one block up, then one block down. */
