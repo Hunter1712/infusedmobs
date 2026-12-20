@@ -556,16 +556,15 @@ public final class InfusedMobsCommand {
     // /infusedmobs list
     // ========================================
 
-    /** Lists all hostile mob types that can be infused with tiers. */
+    /** Lists all hostile mob types that can be infused naturally with tiers. */
     private static int executeList(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        List<String> keys = infusableKeys();
+        List<String> keys = naturalKeys();
         StringBuilder sb = new StringBuilder("§e--- Hostile Mobs ---\n§7");
         sb.append(String.join("§7, ", keys));
         source.sendSystemMessage(Component.literal(sb.toString()));
         source.sendSystemMessage(Component.literal(
-                "§8" + keys.size() + " hostile mob type(s) — "
-                        + "use with §f/infusedmobs summon <tier> <entity>§8"));
+                "§8" + keys.size() + " hostile mob type(s) can be infused naturally"));
         return 1;
     }
 
@@ -573,9 +572,14 @@ public final class InfusedMobsCommand {
     // Helpers
     // ========================================
 
-    /** True if the entity type is a summonable MONSTER — shared by summon suggestions and {@code list}. */
-    private static boolean isInfusable(EntityType<?> type) {
-        return type.canSummon() && type.getCategory() == MobCategory.MONSTER;
+    /** Natural infusion eligibility: monster category, regardless of summonability. */
+    static boolean isNaturalMonster(MobCategory category) {
+        return category == MobCategory.MONSTER;
+    }
+
+    /** True if the entity type is a summonable MONSTER — used by command arguments and suggestions. */
+    private static boolean isSummonableMonster(EntityType<?> type) {
+        return type.canSummon() && isNaturalMonster(type.getCategory());
     }
 
     /** Tier options derived from the enum so summon errors and help text never rot when a Tier is added. */
@@ -586,15 +590,23 @@ public final class InfusedMobsCommand {
                         .toList());
     }
 
-    private static List<String> infusableKeys() {
+    private static List<String> keysFor(java.util.function.Predicate<EntityType<?>> predicate) {
         List<String> keys = new java.util.ArrayList<>();
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            if (isInfusable(type)) {
+            if (predicate.test(type)) {
                 String key = Platform.hooks().entityKey(type);
                 if (key != null) keys.add(key);
             }
         }
         return keys;
+    }
+
+    private static List<String> infusableKeys() {
+        return keysFor(InfusedMobsCommand::isSummonableMonster);
+    }
+
+    private static List<String> naturalKeys() {
+        return keysFor(type -> isNaturalMonster(type.getCategory()));
     }
 
 }

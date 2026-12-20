@@ -2,6 +2,8 @@ package io.github.hunter1712.infusedmobs.command;
 
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 
+import net.minecraft.world.entity.MobCategory;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,6 +18,22 @@ import static org.junit.jupiter.api.Assertions.*;
  * pool behaviour is covered by {@code AbilityRegistryTest}.
  */
 class InfusedMobsCommandTest {
+
+    // ========================================
+    // Natural eligibility predicate for /infusedmobs list
+    // ========================================
+
+    @Test
+    void naturalMonsterIncludesMonstersRegardlessOfSummonability() {
+        assertTrue(InfusedMobsCommand.isNaturalMonster(MobCategory.MONSTER));
+    }
+
+    @Test
+    void naturalMonsterExcludesNonMonsterCategories() {
+        assertFalse(InfusedMobsCommand.isNaturalMonster(MobCategory.CREATURE));
+        assertFalse(InfusedMobsCommand.isNaturalMonster(MobCategory.AMBIENT));
+        assertFalse(InfusedMobsCommand.isNaturalMonster(MobCategory.MISC));
+    }
 
     // ========================================
     // AbilityParser (single parse shape for the summon command)
