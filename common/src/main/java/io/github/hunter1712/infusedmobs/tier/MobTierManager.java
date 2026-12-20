@@ -519,25 +519,24 @@ public final class MobTierManager {
      * same interface production uses. Lifetimes stay separate per ADR-0003.
      */
     static void applyRemoval(Entity.RemovalReason reason, UUID uuid,
-                             InfusedRegistry live, Consumer<UUID> clearPersisted) {
+                             InfusedRegistry live, Consumer<UUID> clearPersisted,
+                             Consumer<UUID> forgetNametag) {
         RemovalPlan plan = removalPlan(reason);
         if (plan.clearLive()) {
             live.remove(uuid);
+            // Live removal (unload or terminal) drops the nametag record.
+            // A dimension change keeps live state, so its record stays.
+            forgetNametag.accept(uuid);
         }
         if (plan.clearPersisted()) {
             clearPersisted.accept(uuid);
-            if (plan.clearLive()) {
-                // Terminal removal: the nametag record dies with the roll.
-                // A dimension change keeps live state, so its record stays.
-                NametagPresentation.forget(uuid);
-            }
         }
     }
 
     /** Applies the removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
         applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob,
-                mob.level() instanceof ServerLevel level ? level : null));
+                mob.level() instanceof ServerLevel level ? level : null), NametagPresentation::forget);
     }
 
     /**
@@ -547,7 +546,7 @@ public final class MobTierManager {
      * from the remove mixin.
      */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason, ServerLevel level) {
-        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob, level));
+        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob, level), NametagPresentation::forget);
     }
 
     /** Production adapter for the persisted half of removal. */

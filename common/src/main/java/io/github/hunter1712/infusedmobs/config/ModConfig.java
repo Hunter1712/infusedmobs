@@ -47,7 +47,7 @@ public final class ModConfig {
         /** A valid config was read (or a fresh one was created) and persisted. */
         OK("§aConfig reloaded from disk.", true),
         /** A malformed file was moved to {@code .bak} and replaced with defaults. */
-        REPAIRED("§cConfig file was invalid — defaults are active. Your old file is at config/infusedmobs.json.bak.", false),
+        REPAIRED("§cConfig file was invalid — defaults are active. Your old file is at config/infusedmobs.json.bak (or .bak.1, .bak.2, … for later repairs).", false),
         /** The file could not be read; it was left untouched and defaults are in memory. */
         UNREADABLE("§cConfig file could not be read — defaults are active and the file was left untouched. Check the server log.", false),
         /** The new value is active in memory but could not be persisted. */

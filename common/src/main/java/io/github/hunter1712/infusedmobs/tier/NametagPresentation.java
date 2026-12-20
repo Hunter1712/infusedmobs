@@ -27,7 +27,8 @@ public final class NametagPresentation {
      * Last tag text this mod wrote per mob UUID. A mob's roll can change
      * (Bequest conversion) while its old tag is still on it; the stale tag
      * is recognised through this record instead of equality with the new
-     * text. Pruned to live-tracked mobs on every {@link #refresh}.
+     * text. Bounded to live-tracked mobs: unload and terminal removal
+     * forget the record.
      */
     private static final Map<UUID, String> LAST_GENERATED = new HashMap<>();
 
@@ -105,9 +106,9 @@ public final class NametagPresentation {
     }
 
     /**
-     * Drops the generated-tag record for a mob whose roll ended for good
-     * (death/despawn clear both stores). Chunk-unload removal keeps the
-     * record so a restored mob's tag is still recognised as ours.
+     * Drops the generated-tag record when the mob leaves live tracking
+     * (unload, death, despawn). On restore, an unchanged tag still matches
+     * the recomputed text through {@link #shouldClear}.
      */
     static void forget(UUID id) {
         LAST_GENERATED.remove(id);
@@ -128,7 +129,6 @@ public final class NametagPresentation {
      */
     public static void refresh(MinecraftServer server, boolean show) {
         Map<UUID, Rolled> tracked = MobTierManager.trackedSnapshot();
-        LAST_GENERATED.keySet().retainAll(tracked.keySet());
         for (Map.Entry<UUID, Rolled> entry : tracked.entrySet()) {
             Mob mob = MobTierManager.findMob(server, entry.getKey());
             if (mob == null) continue;

@@ -80,7 +80,10 @@ class ModConfigIoTest {
         assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
 
         Files.write(config, second);
-        assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
+        ModConfig.ConfigOutcome secondOutcome = ModConfig.load(KNOWN_IDS, config);
+        assertEquals(ModConfig.ConfigOutcome.REPAIRED, secondOutcome);
+        assertTrue(secondOutcome.message().contains(".bak.1"),
+                "the repaired message must name a numbered backup when .bak already exists");
 
         assertArrayEquals(first, Files.readAllBytes(config.resolveSibling("infusedmobs.json.bak")),
                 "the first backup must survive a second repair");

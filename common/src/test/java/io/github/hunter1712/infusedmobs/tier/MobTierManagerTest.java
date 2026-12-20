@@ -452,12 +452,14 @@ class MobTierManagerTest {
         java.util.UUID id = java.util.UUID.randomUUID();
         live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
         java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
 
         MobTierManager.applyRemoval(
-                Entity.RemovalReason.DISCARDED, id, live, persistedCleared::add);
+                Entity.RemovalReason.DISCARDED, id, live, persistedCleared::add, forgotten::add);
 
         assertNull(live.get(id));
         assertEquals(List.of(id), persistedCleared);
+        assertEquals(List.of(id), forgotten);
     }
 
     @Test
@@ -466,12 +468,14 @@ class MobTierManagerTest {
         java.util.UUID id = java.util.UUID.randomUUID();
         live.put(id, new Rolled.Split(List.of("ward")));
         java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
 
         MobTierManager.applyRemoval(
-                Entity.RemovalReason.UNLOADED_TO_CHUNK, id, live, persistedCleared::add);
+                Entity.RemovalReason.UNLOADED_TO_CHUNK, id, live, persistedCleared::add, forgotten::add);
 
         assertNull(live.get(id));
         assertTrue(persistedCleared.isEmpty());
+        assertEquals(List.of(id), forgotten, "chunk unload must forget the live nametag record");
     }
 
     @Test
@@ -481,12 +485,14 @@ class MobTierManagerTest {
         Rolled rolled = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
         live.put(id, rolled);
         java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
 
         MobTierManager.applyRemoval(
-                Entity.RemovalReason.CHANGED_DIMENSION, id, live, persistedCleared::add);
+                Entity.RemovalReason.CHANGED_DIMENSION, id, live, persistedCleared::add, forgotten::add);
 
         assertEquals(rolled, live.get(id));
         assertEquals(List.of(id), persistedCleared);
+        assertTrue(forgotten.isEmpty(), "a dimension change keeps the live nametag record");
     }
 
     @Test
@@ -495,12 +501,14 @@ class MobTierManagerTest {
         java.util.UUID id = java.util.UUID.randomUUID();
         live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
         java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
+        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
 
         MobTierManager.applyRemoval(
-                Entity.RemovalReason.KILLED, id, live, persistedCleared::add);
+                Entity.RemovalReason.KILLED, id, live, persistedCleared::add, forgotten::add);
 
         assertNull(live.get(id));
         assertEquals(List.of(id), persistedCleared);
+        assertEquals(List.of(id), forgotten);
     }
 
     // ---- attemptSpawn ordering: spawn -> place -> assign -> add ----

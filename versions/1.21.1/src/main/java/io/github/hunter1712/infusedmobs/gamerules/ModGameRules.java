@@ -1,9 +1,12 @@
 package io.github.hunter1712.infusedmobs.gamerules;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameRules;
+
+import java.util.function.Consumer;
 
 /**
  * Custom gamerules for Infused Mobs, registered via Fabric's
@@ -47,6 +50,23 @@ public final class ModGameRules {
             // older save) — resolve to the registered default instead of throwing.
             return defaultValue();
         }
+    }
+
+    /** Runs the callback when the master switch is turned on; polls because this version has no game-rule event. */
+    public static void onEnabledChanged(Consumer<MinecraftServer> callback) {
+        class Previous {
+            MinecraftServer server;
+            boolean enabled;
+        }
+        Previous previous = new Previous();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            boolean enabled = isEnabled(server);
+            if (previous.server == server && enabled && !previous.enabled) {
+                callback.accept(server);
+            }
+            previous.server = server;
+            previous.enabled = enabled;
+        });
     }
 
     // ========================================

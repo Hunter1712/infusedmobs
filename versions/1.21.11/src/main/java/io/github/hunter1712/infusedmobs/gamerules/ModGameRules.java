@@ -5,6 +5,8 @@ import io.github.hunter1712.infusedmobs.InfusedMobsMod;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.serialization.Codec;
 
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleEvents;
+
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -13,6 +15,8 @@ import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.gamerules.GameRuleType;
 import net.minecraft.world.flag.FeatureFlagSet;
+
+import java.util.function.Consumer;
 
 /**
  * Custom gamerules for Infused Mobs, registered in
@@ -63,6 +67,13 @@ public final class ModGameRules {
     /** Version-agnostic check for the master switch. */
     public static boolean isEnabled(MinecraftServer server) {
         return readRule(server, ENABLED);
+    }
+
+    /** Runs the callback when the master switch is turned on by a gamerule update. */
+    public static void onEnabledChanged(Consumer<MinecraftServer> callback) {
+        GameRuleEvents.changeCallback(ENABLED).register((value, server) -> {
+            if (Boolean.TRUE.equals(value)) callback.accept(server);
+        });
     }
 
     // ========================================
