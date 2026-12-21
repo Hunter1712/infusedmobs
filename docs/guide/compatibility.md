@@ -37,7 +37,7 @@ The Fabric API numbers are the versions the mod was **built and tested against**
 - **No blocks, items, entities or world generation.**
 - **No custom GUI or keybinds.**
 
-Because of this, the mod is **safe to add to or remove from an existing save**. When removed, mobs simply stop being tracked and vanilla behaviour resumes; the per-world file `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+) is left behind harmless. Reinstalling later restores the tiers of mobs still alive in that save.
+Because of this, the mod is **safe to add to or remove from an existing save**. When removed, mobs simply stop being tracked and vanilla behaviour resumes; the per-world file `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+) is left behind harmless. Reinstalling later restores the tiers of mobs still alive in that save. One exception: carrying a 1.21.x world into a 26.2+ jar (different save file) re-judges old powered mobs fresh, and an already-boosted mob can receive its health multiplier a second time — see [faq.md](faq.md#known-behaviour-not-bugs).
 
 ## Persistence and mixins
 

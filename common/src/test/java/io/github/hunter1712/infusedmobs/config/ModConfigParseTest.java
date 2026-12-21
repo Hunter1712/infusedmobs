@@ -64,6 +64,17 @@ class ModConfigParseTest {
     }
 
     @Test
+    void nonObjectChanceMultipliersParseAsMissingInsteadOfDiscardingTheFile() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"worldChanceMultipliers\":[],"
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
+
+        assertNotNull(parsed);
+        assertNull(parsed.worldChanceMultipliers());
+        assertEquals(Integer.valueOf(42), parsed.abilities().bane().durationTicks());
+    }
+
+    @Test
     void stringInCombustFieldFallsBackToNullInsteadOfThrowing() {
         ModConfig.Instance parsed = ModConfig.parseOrNull(
                 "{\"abilities\":{\"combust\":{\"explosionPower\":\"boom\",\"baseDamage\":2.0}}}");

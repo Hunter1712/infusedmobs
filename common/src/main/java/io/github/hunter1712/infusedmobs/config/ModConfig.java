@@ -6,7 +6,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonSyntaxException;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 
@@ -127,7 +126,9 @@ public final class ModConfig {
             // them with a warning — one bad number must not discard the file.
             .registerTypeAdapter(CHANCE_MULTIPLIER_MAP, (JsonDeserializer<Map<String, Double>>) (json, type, ctx) -> {
                 if (!json.isJsonObject()) {
-                    throw new JsonSyntaxException("worldChanceMultipliers must be an object");
+                    // Non-object reads as missing like every other bad field:
+                    // backfill substitutes the empty map and the file survives.
+                    return null;
                 }
                 Map<String, Double> parsed = new LinkedHashMap<>();
                 for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject().entrySet()) {
@@ -473,22 +474,34 @@ public final class ModConfig {
                                     defaults.rupture.copyCount(), warnings)),
                     combust == null
                             ? missingSection("abilities.combust", defaults.combust, warnings)
-                            : new CombustConfig(
-                                    clampDouble("abilities.combust.explosionPower", combust.explosionPower(),
-                                            MIN_EXPLOSION_POWER, MAX_EXPLOSION_POWER,
-                                            defaults.combust.explosionPower(), warnings),
-                                    clampDouble("abilities.combust.radiusFactor", combust.radiusFactor(),
-                                            MIN_RADIUS_FACTOR, MAX_RADIUS_FACTOR,
-                                            defaults.combust.radiusFactor(), warnings),
-                                    clampDouble("abilities.combust.baseDamage", combust.baseDamage(),
-                                            0.0, MAX_DAMAGE, defaults.combust.baseDamage(), warnings),
-                                    clampDouble("abilities.combust.minimumDamage", combust.minimumDamage(),
-                                            0.0, MAX_DAMAGE, defaults.combust.minimumDamage(), warnings)),
+                            : clampedCombust(combust, defaults.combust, warnings),
                     bequest == null
                             ? missingSection("abilities.bequest", defaults.bequest, warnings)
                             : new BequestConfig(clampDouble("abilities.bequest.radius",
                                     bequest.radius(), MIN_RADIUS, MAX_RADIUS,
                                     defaults.bequest.radius(), warnings)));
+        }
+
+        /** Rim damage never exceeds point-blank damage, or the falloff goes flat. */
+        private static CombustConfig clampedCombust(CombustConfig section, CombustConfig fallback,
+                                                    List<String> warnings) {
+            double base = clampDouble("abilities.combust.baseDamage", section.baseDamage(),
+                    0.0, MAX_DAMAGE, fallback.baseDamage(), warnings);
+            double minimum = clampDouble("abilities.combust.minimumDamage", section.minimumDamage(),
+                    0.0, MAX_DAMAGE, fallback.minimumDamage(), warnings);
+            if (minimum > base) {
+                warnings.add("Config field 'abilities.combust.minimumDamage' (" + minimum
+                        + ") exceeds baseDamage (" + base + ") — clamped to " + base + ".");
+                minimum = base;
+            }
+            return new CombustConfig(
+                    clampDouble("abilities.combust.explosionPower", section.explosionPower(),
+                            MIN_EXPLOSION_POWER, MAX_EXPLOSION_POWER,
+                            fallback.explosionPower(), warnings),
+                    clampDouble("abilities.combust.radiusFactor", section.radiusFactor(),
+                            MIN_RADIUS_FACTOR, MAX_RADIUS_FACTOR,
+                            fallback.radiusFactor(), warnings),
+                    base, minimum);
         }
 
         private static StatusAbilityConfig clampedStatus(String name, StatusAbilityConfig section,
@@ -1126,7 +1139,7 @@ public final class ModConfig {
 
         /** Shared exact-or-wildcard scan behind {@link #isWorldBlacklisted} and {@link #isMobBlacklisted}. */
         private static boolean isListed(List<String> blacklist, String id) {
-            if (id == null || blacklist == null) return false;
+            if (id == null || blacklist == null || blacklist.isEmpty()) return false;
             List<String> keys = candidateKeys(id.trim());
             for (String raw : blacklist) {
                 String entry = trimmedEntry(raw);

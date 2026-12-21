@@ -10,6 +10,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -153,9 +154,12 @@ class AbilityBlacklistConfigTest {
     }
 
     @Test
-    void nonObjectMultiplierFieldIsMalformedJson() {
-        // Same corrupt-file path as any other wrong-shaped field, not a crash.
-        assertNull(ModConfig.parseOrNull("{\"worldChanceMultipliers\": \"oops\"}"));
+    void nonObjectMultiplierFieldReadsAsMissingNotMalformedJson() {
+        // Like every other wrong-typed field: missing, so backfill substitutes
+        // the empty map and the rest of the file survives (not a crash, not a wipe).
+        ModConfig.Instance parsed = ModConfig.parseOrNull("{\"worldChanceMultipliers\": \"oops\"}");
+        assertNotNull(parsed);
+        assertNull(parsed.worldChanceMultipliers());
     }
 
     @Test

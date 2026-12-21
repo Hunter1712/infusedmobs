@@ -13,14 +13,11 @@ public final class InfusionStats {
     private InfusionStats() {}
 
     /**
-     * XP multiplier for a mob: the Tier's configured multiplier, or the
-     * Cinder multiplier for a Tier-less legacy split copy. Powered mobs keep
+     * XP multiplier for a mob: the Tier's configured multiplier. Split copies
+     * carry their parent Tier, so they share this path. Powered mobs keep
      * their Tier XP even while gated.
      */
-    public static double xpMultiplier(MobTier tier, boolean splitCopy,
-                                      ModConfig.Instance config) {
-        if (tier != null) return config.forTier(tier).xpMultiplier();
-        if (splitCopy) return config.forTier(MobTier.CINDER).xpMultiplier();
-        return 1.0;
+    public static double xpMultiplier(MobTier tier, ModConfig.Instance config) {
+        return tier != null ? config.forTier(tier).xpMultiplier() : 1.0;
     }
 }

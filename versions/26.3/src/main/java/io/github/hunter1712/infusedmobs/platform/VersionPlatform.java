@@ -14,14 +14,11 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -190,18 +187,4 @@ public final class VersionPlatform implements PlatformHooks {
         mob.removeAttached(PlainStampAttachment.TYPE);
     }
 
-    /**
-     * Typed token carrying a modern holder effect — no casts at the boundary.
-     */
-    private record HolderToken(Holder<MobEffect> effect) implements EffectToken {
-        @Override
-        public void applyHurt(LivingEntity target, int duration, int amplifier) {
-            target.addEffect(new MobEffectInstance(effect, duration, amplifier));
-        }
-
-        @Override
-        public void applyTick(LivingEntity mob, int duration, int amplifier) {
-            mob.addEffect(new MobEffectInstance(effect, duration, amplifier, false, false, false));
-        }
-    }
 }

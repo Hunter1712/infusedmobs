@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
 
 /**
@@ -39,9 +40,10 @@ public abstract class HoverNameTagMixin {
     // frame, but mobs and blocks move per tick (vanilla's own pick cadence).
     private static Vec3 pickEye;
     private static Vec3 pickDir;
-    private static Level pickLevel;
+    // Weak: a strong level/mob here would pin the last world after disconnect.
+    private static WeakReference<Level> pickLevel;
     private static int pickTick;
-    private static Mob pickMob;
+    private static WeakReference<Mob> pickMob;
 
     @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("RETURN"), cancellable = true)
     private void infusedmobs$hoverNameTag(LivingEntity entity, double distanceToCameraSq, CallbackInfoReturnable<Boolean> cir) {
@@ -57,16 +59,18 @@ public abstract class HoverNameTagMixin {
         LocalPlayer player = mc.player;
         Vec3 eye = player.getEyePosition();
         Vec3 dir = player.getViewVector(1.0f);
-        if (eye.equals(pickEye) && dir.equals(pickDir) && mc.level == pickLevel
+        Level pickedLevel = pickLevel == null ? null : pickLevel.get();
+        Mob pickedMob = pickMob == null ? null : pickMob.get();
+        if (eye.equals(pickEye) && dir.equals(pickDir) && mc.level == pickedLevel
                 && player.tickCount == pickTick) {
-            return pickMob == entity;
+            return pickedMob == entity;
         }
         pickEye = eye;
         pickDir = dir;
-        pickLevel = mc.level;
+        pickLevel = new WeakReference<>(mc.level);
         pickTick = player.tickCount;
-        pickMob = hoveredMob(mc, player, eye, dir);
-        return pickMob == entity;
+        pickMob = new WeakReference<>(hoveredMob(mc, player, eye, dir));
+        return pickMob.get() == entity;
     }
 
     private static Mob hoveredMob(Minecraft mc, LocalPlayer player, Vec3 eye, Vec3 dir) {

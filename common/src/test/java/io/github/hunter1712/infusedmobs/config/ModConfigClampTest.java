@@ -99,6 +99,19 @@ class ModConfigClampTest {
     }
 
     @Test
+    void combustMinimumDamageClampsToBaseDamage() {
+        var instance = InstanceBuilder.valid()
+                .combust(new ModConfig.CombustConfig(4.0, 2.0, 2.0, 5.0))
+                .build();
+
+        assertEquals(2.0, clamped(instance).abilities().combust().minimumDamage());
+        assertEquals(2.0, clamped(instance).abilities().combust().baseDamage());
+        List<String> warnings = clampWarnings(instance);
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("minimumDamage"));
+    }
+
+    @Test
     void fractionsClampToZeroAndOneAndNaNRestoresDefault() {
         var outOfRange = InstanceBuilder.valid()
                 .thorns(new ModConfig.ThornsConfig(1.5))

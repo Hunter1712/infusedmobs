@@ -282,7 +282,12 @@ public final class InfusedMobsCommand {
         String message = add
                 ? "§eAdded §f" + worldId + " §eto the blacklist. The mod is now disabled there."
                 : "§eRemoved §f" + worldId + " §efrom the blacklist. The mod is now active there.";
-        return reportBlacklistEdit(source, "World", worldId, edited, message, current::withWorldBlacklist);
+        int result = reportBlacklistEdit(source, "World", worldId, edited, message, current::withWorldBlacklist);
+        // Ungating restores names in that dimension, same as the gamerule-on refresh.
+        if (!add && edited.outcome() == BlacklistEdit.Outcome.REMOVED) {
+            NametagPresentation.refresh(source.getServer(), ModConfig.get().effectiveNametagMode());
+        }
+        return result;
     }
 
     /**

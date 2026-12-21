@@ -28,11 +28,8 @@ public class LivingEntityMixin {
             Rolled roll = MobTierManager.rollOf(mob);
             MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier()
                     : roll instanceof Rolled.Split split ? split.tier() : null;
-            boolean splitCopy = roll instanceof Rolled.Split;
-            if (tier == null && !splitCopy) return;
-            // Split-copy Cinder treatment lives in InfusionStats with the
-            // assignment path, so pack-maker tier edits apply to XP too.
-            double multiplier = InfusionStats.xpMultiplier(tier, splitCopy, ModConfig.get());
+            if (tier == null) return;
+            double multiplier = InfusionStats.xpMultiplier(tier, ModConfig.get());
             cir.setReturnValue((int) Math.round(cir.getReturnValue() * multiplier));
         }
     }
