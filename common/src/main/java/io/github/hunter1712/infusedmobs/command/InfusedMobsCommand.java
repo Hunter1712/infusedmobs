@@ -222,7 +222,7 @@ public final class InfusedMobsCommand {
     /** Reports the current nametag mode. */
     private static int showNametagStatus(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        NametagMode mode = ModConfig.get().nametagModeValue();
+        NametagMode mode = ModConfig.get().effectiveNametagMode();
         source.sendSuccess(() -> Component.literal(
                 "§eNametag mode is currently §f" + modeColour(mode)
                         + mode.id().toUpperCase(Locale.ROOT)), false);
@@ -451,7 +451,7 @@ public final class InfusedMobsCommand {
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         ModConfig.ConfigOutcome outcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
-        NametagPresentation.refresh(source.getServer(), ModConfig.get().nametagModeValue());
+        NametagPresentation.refresh(source.getServer(), ModConfig.get().effectiveNametagMode());
         return report(source, outcome, outcome.message());
     }
 

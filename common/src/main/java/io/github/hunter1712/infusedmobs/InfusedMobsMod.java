@@ -41,7 +41,7 @@ public class InfusedMobsMod implements ModInitializer {
         if (!configOutcome.success()) LOGGER.warn("Config load: {}", configOutcome.message());
         ModGameRules.register();
         ModGameRules.onEnabledTurnedOn(server ->
-                NametagPresentation.refresh(server, ModConfig.get().nametagModeValue()));
+                NametagPresentation.refresh(server, ModConfig.get().effectiveNametagMode()));
         MobTickTrigger.register();
         MobHurtTrigger.register();
         MobDeathTrigger.register();

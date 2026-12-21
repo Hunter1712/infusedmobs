@@ -171,7 +171,7 @@ class ModConfigIoTest {
 
         assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
 
-        assertEquals(NametagMode.ON, ModConfig.get().nametagModeValue());
+        assertEquals(NametagMode.ON, ModConfig.get().effectiveNametagMode());
         String written = Files.readString(config);
         assertTrue(written.contains("\"nametagMode\": \"on\""), written);
         assertTrue(written.contains("\"configVersion\": 8"), written);

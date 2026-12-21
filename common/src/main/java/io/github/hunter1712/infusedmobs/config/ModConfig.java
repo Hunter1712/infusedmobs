@@ -904,7 +904,7 @@ public final class ModConfig {
          * boolean migrated, or — for a missing/unknown value that bypassed
          * clamping — the {@code hover} default. Never null.
          */
-        public NametagMode nametagModeValue() {
+        public NametagMode effectiveNametagMode() {
             NametagMode parsed = NametagMode.parse(resolvedNametagMode());
             return parsed != null ? parsed : NametagMode.HOVER;
         }
@@ -936,11 +936,6 @@ public final class ModConfig {
         /** Returns a copy with a new nametag mode. */
         public Instance withNametagMode(NametagMode mode) {
             return toBuilder().nametagMode(mode.id()).legacyShowNametags(null).build();
-        }
-
-        /** Returns a copy with a new raw nametag mode value. */
-        public Instance withNametagMode(String mode) {
-            return toBuilder().nametagMode(mode).legacyShowNametags(null).build();
         }
 
         /**

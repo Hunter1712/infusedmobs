@@ -35,10 +35,12 @@ public abstract class HoverNameTagMixin {
 
     private static final double HOVER_REACH = 32.0;
 
-    // One pick per eye/view/level: shouldShowName runs per mob per frame.
+    // One pick per eye/view/level/tick: shouldShowName runs per mob per
+    // frame, but mobs and blocks move per tick (vanilla's own pick cadence).
     private static Vec3 pickEye;
     private static Vec3 pickDir;
     private static Level pickLevel;
+    private static int pickTick;
     private static Mob pickMob;
 
     @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("RETURN"), cancellable = true)
@@ -55,12 +57,14 @@ public abstract class HoverNameTagMixin {
         LocalPlayer player = mc.player;
         Vec3 eye = player.getEyePosition();
         Vec3 dir = player.getViewVector(1.0f);
-        if (eye.equals(pickEye) && dir.equals(pickDir) && mc.level == pickLevel) {
+        if (eye.equals(pickEye) && dir.equals(pickDir) && mc.level == pickLevel
+                && player.tickCount == pickTick) {
             return pickMob == entity;
         }
         pickEye = eye;
         pickDir = dir;
         pickLevel = mc.level;
+        pickTick = player.tickCount;
         pickMob = hoveredMob(mc, player, eye, dir);
         return pickMob == entity;
     }

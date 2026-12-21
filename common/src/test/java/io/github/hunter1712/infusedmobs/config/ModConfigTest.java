@@ -81,7 +81,7 @@ class ModConfigTest {
     @Test
     void nametagModeDefaultsToHover() {
         assertEquals("hover", ModConfig.Instance.defaults().nametagMode());
-        assertEquals(NametagMode.HOVER, ModConfig.Instance.defaults().nametagModeValue());
+        assertEquals(NametagMode.HOVER, ModConfig.Instance.defaults().effectiveNametagMode());
         assertEquals(8, ModConfig.Instance.defaults().configVersion());
     }
 
