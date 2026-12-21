@@ -1,7 +1,6 @@
 package io.github.hunter1712.infusedmobs.mixin;
 
 import io.github.hunter1712.infusedmobs.config.ModConfig;
-import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.InfusionStats;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
@@ -33,8 +32,7 @@ public class LivingEntityMixin {
             if (tier == null && !splitCopy) return;
             // Split-copy Cinder treatment lives in InfusionStats with the
             // assignment path, so pack-maker tier edits apply to XP too.
-            double multiplier = InfusionStats.xpMultiplier(tier, splitCopy,
-                    InfusionGate.isActive(mob), ModConfig.get());
+            double multiplier = InfusionStats.xpMultiplier(tier, splitCopy, ModConfig.get());
             cir.setReturnValue((int) Math.round(cir.getReturnValue() * multiplier));
         }
     }

@@ -30,7 +30,7 @@ Sets the tier-nametag mode **globally** and persists the choice to `nametagMode`
 
 ## `/infusedmobs world add|remove <world>` and `world list`
 
-Manages the **World Blacklist** — dimensions where the mod is disabled: no new rolls or summon, no Ability firing, vanilla XP and no nametag writes. In a blacklisted dimension, mobs spawn vanilla (no tiers, abilities or nametags) and `/infusedmobs summon` is refused.
+Manages the **World Blacklist** — dimensions where the mod is disabled: no new rolls or summon, no Ability firing and no nametag writes; already-powered mobs keep their Tier XP. In a blacklisted dimension, mobs spawn vanilla (no tiers, abilities or nametags) and `/infusedmobs summon` is refused.
 
 - `<world>` is a dimension id such as `minecraft:overworld` or `minecraft:the_nether`. The `minecraft:` namespace may be omitted (`overworld` = `minecraft:overworld`).
 - To blacklist a mod's dimensions in bulk, pass a **namespace wildcard** such as `backrooms:*` — it matches every dimension under that namespace. `/infusedmobs world add backrooms:*` is equivalent to adding the config entry `"backrooms:*"`.
@@ -110,7 +110,7 @@ The mod ships one gamerule for per-world control at launch:
 |----------|---------|----------|----------|
 | `infusedmobs:enabled` | `true` | Mobs | In the world save |
 
-When set to `false`, the mod is **disabled in that world**: mobs spawn vanilla (new monster mobs are judged plain forever), existing powered mobs stop firing Abilities and pay vanilla XP, no nametags are written or refreshed, and `/infusedmobs summon` is refused. Existing mod-written nametags are left in place, player-given names are never touched, and boosted health bases stay in entity data — see [configuration.md](configuration.md#gating).
+When set to `false`, the mod is **disabled in that world**: mobs spawn vanilla (new monster mobs are judged plain forever), existing powered mobs stop firing Abilities, no nametags are written or refreshed, and `/infusedmobs summon` is refused. Existing mod-written nametags are left in place, player-given names are never touched, and boosted health bases stay in entity data — see [configuration.md](configuration.md#gating).
 
 ```mcfunction
 /gamerule infusedmobs:enabled false

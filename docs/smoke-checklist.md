@@ -1,6 +1,6 @@
 # Infused Mobs — In-Game Smoke Checklist
 
-Release gate: run once per supported version. Jars: `infusedmobs-2.12.0+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar`, `+26.3.jar` and `+26.4.jar`, each under its own `versions/<version>/build/libs/`.
+Release gate: run once per supported version. Jars: `infusedmobs-2.12.1+1.21.1.jar`, `+1.21.11.jar`, `+26.2.jar`, `+26.3.jar` and `+26.4.jar`, each under its own `versions/<version>/build/libs/`.
 Needs: fresh world, cheats on, op level 2. Report failures as: version + steps + what happened vs expected.
 
 ## Smoke test record
@@ -11,7 +11,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 | 1.21.11 | — | pending |
 | 26.2 | — | pending |
 | 26.3 | 2026-11-29 | pass — 2.11.3, full checklist incl. placement and warden regression |
-| 26.4 | — | pending — 2.12.0 jar builds; real-instance smoke pass not yet run |
+| 26.4 | — | pending — 2.12.1 jar builds; real-instance smoke pass not yet run |
 
 ## Setup
 
@@ -45,7 +45,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] `/infusedmobs world add not an id` -> clean invalid-id error, blacklist unchanged.
 - [ ] `/infusedmobs mob add minecraft:spider` -> spiders spawn vanilla; `mob list` shows it; `mob remove minecraft:spider` re-enables natural infusion.
 - [ ] `/gamerule infusedmobs:enabled false` disables the mod fully (vanilla spawns, summon refused); true re-enables. Blacklist + gamerule combine correctly.
-- [ ] While gated (`infusedmobs:enabled false`, or a World Blacklisted dimension): killing an already-powered mob pays vanilla XP (no tier multiplier), no new nametags are written and `/infusedmobs nametag on` refreshes nothing there, and an already-written mod nametag is left in place (not stripped) and a player-given name is never touched; reloading the chunk in the gated dimension restores the mob with no tag write; ungating resumes multiplied XP and nametag refresh.
+- [ ] While gated (`infusedmobs:enabled false`, or a World Blacklisted dimension): killing an already-powered mob still pays its Tier XP multiplier, no new nametags are written and `/infusedmobs nametag on` refreshes nothing there, and an already-written mod nametag is left in place (not stripped) and a player-given name is never touched; reloading the chunk in the gated dimension restores the mob with no tag write; ungating resumes nametag refresh.
 - [ ] `/infusedmobs ability disable combust` -> `ability list` shows it red, an unknown id is rejected with a hint, and `/infusedmobs summon doom zombie combust` still works (summon is explicit intent). `/infusedmobs ability enable combust` restores it.
 - [ ] Hand-edit `disabledAbilities: ["combust"]`, `/infusedmobs reload` -> natural and summon-random draws never contain Combust; a mob that already has it keeps firing it.
 - [ ] Hand-edit `worldChanceMultipliers: {"minecraft:overworld": 0.0}`, `/infusedmobs reload` -> wild overworld mobs spawn vanilla but `/infusedmobs summon` still works there; remove the entry and reload to restore. A malformed value is clamped with a console warning.
@@ -60,7 +60,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 - [ ] Fly far away and back (chunk unload/reload) -> mobs keep their tiers.
 - [ ] Hand-edit `config/infusedmobs.json`, run `/infusedmobs reload` -> changes apply without restart; a valid, current-version file is left untouched. Out-of-range or older-version values are normalised and written back by design (not a bug).
 - [ ] Add a typo to the config, run `/infusedmobs reload` -> command reports the file was invalid and defaults were restored; old file is at `config/infusedmobs.json.bak` (or `.bak.1` if that already existed).
-- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.12.0 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
+- [ ] Carry a 2.10.1-era config (version 5, no `disabledAbilities` or `worldChanceMultipliers`) into 2.12.1 -> on first load both fields appear empty, no warnings are logged, and existing tier/effect edits are preserved.
 - [ ] Upgrade a 1.21.x world into a 26.x version -> previously recorded mobs have no 26.x record and are judged fresh on first load; a mob previously boosted can show its health multiplier applied again to its already-boosted base (documented rough edge); plain-stamped mobs stay plain.
 
 ## Regression watch

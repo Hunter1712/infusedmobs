@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.12.1] - 2026-12-21
 
 ### Changed
 
@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Config version 6 → 7: per-Ability settings** — every Ability now has its own nested `abilities` section with only its own numbers (status durations/amplifiers, Hellfire fire seconds, Vitriol armour damage, Siphon heal fraction, Thorns reflect fraction, Combust power/radius factor/base/minimum damage, Rupture copy count, Bequest radius), plus global `tickIntervalTicks` (default 20) and `summonRangeBlocks` (default 10). The old shared `hurtEffectDuration`, `hurtEffectAmplifier`, `tickEffectDuration`, `tickEffectAmplifier`, `infernoFireSeconds`, `acidArmorDamage` and `combustExplosionPower` fields are **removed with no auto-migration** — their values are ignored and each Ability starts from its new default. Explicit `spawnChance: 0` now means a literal 0% instead of "missing"; health/XP multipliers floor at 1.0 and Ability counts at 1; wrong-typed and `NaN` numbers take the field default, out-of-rail values clamp to the nearest bound.
 - **Vitriol** now damages **one randomly chosen worn armour piece** for a default of **16** durability (was 4 to all four pieces).
 - **Judged once, forever** — the first evaluation of a monster mob permanently records either a powered Tiered roll (per-dimension store) or a plain verdict (invisible stamp in the mob's entity saved data). Failed rolls, Mob Blacklist matches, World Blacklisted dimensions and gamerule-off sightings all stamp plain forever; later config, gamerule or blacklist changes affect only newly evaluated mobs. The 50,000-entry cap and plain-outcome pruning are removed.
-- **Gate means off** — while gated (gamerule off or World Blacklisted dimension), powered mobs pay vanilla XP and receive no nametag writes or refreshes. Existing mod-written nametags and boosted health bases stay in entity data; player-given names are never touched.
+- **Gate means off** — while gated (gamerule off or World Blacklisted dimension), powered mobs receive no nametag writes or refreshes; already-powered mobs still pay their Tier XP. Existing mod-written nametags and boosted health bases stay in entity data; player-given names are never touched.
 - **Fixed DEATH order** — Combust fires first, then Rupture, then Bequest, regardless of stored roll order, so copies and converts spawn after the blast. Blast victims still fire their own DEATH Abilities (dominoes allowed).
 - **Split Copies match their parent** — each Rupture copy carries the parent Tier's health multiplier, spawns at full health, shows the parent Tier's colour, pays the parent Tier's XP, and gets one random Ability (never Rupture or Bequest; blacklist respected). Rupture fizzles when no Ability is eligible. Legacy split records without a Tier decode as Cinder.
 - **Tier rolls** now exclude any Tier whose `abilityCount` cannot be filled from the eligible Ability pool; over-100% configured chances are proportionally renormalised over eligible Tiers instead of truncating the common Tier.

@@ -56,7 +56,7 @@ Any of:
 - `/gamerule infusedmobs:enabled false` (per world save)
 - add the dimension to `worldBlacklist`
 
-While gated, new monsters are judged plain forever, existing powered mobs stop firing and pay vanilla XP, and no nametags are written. Existing mod-written names and boosted health bases remain in entity data.
+While gated, new monsters are judged plain forever, existing powered mobs stop firing, keep their Tier XP, and no nametags are written. Existing mod-written names and boosted health bases remain in entity data.
 
 **How do I disable one Tier?**
 Set that Tier's `spawnChance` to `0`. An explicit zero is a real 0% and the Tier never rolls naturally. Setting it back later affects only newly evaluated mobs; already-judged mobs keep their verdict.

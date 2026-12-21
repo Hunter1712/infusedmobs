@@ -37,7 +37,7 @@ _Avoid_: Event Type, Ability Type, Trigger
 ### Gating
 
 **World Blacklist**:
-A config list of dimension ids and namespace wildcards (e.g. `minecraft:overworld`, `backrooms:*`) where infusion is disabled for matching dimensions: no new rolls or summon, no Ability firing, vanilla XP and no nametag writes.
+A config list of dimension ids and namespace wildcards (e.g. `minecraft:overworld`, `backrooms:*`) where infusion is disabled for matching dimensions: no new rolls or summon, no Ability firing and no nametag writes; already-powered Mobs keep their Tier XP.
 _Avoid_: Dimension Blacklist, World Ban, Blacklisted World
 
 **Mob Blacklist**:
@@ -67,7 +67,7 @@ The newest version folder (`26.4`) whose shims and Minecraft API `common/` compi
 _Avoid_: Primary version, Default shim
 
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for published jars (`2.12.0+1.21.1`, `2.12.0+1.21.11`, `2.12.0+26.2`, `2.12.0+26.3`, `2.12.0+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
+The `+mc` qualifier appended to `mod_version` for published jars (`2.12.1+1.21.1`, `2.12.1+1.21.11`, `2.12.1+26.2`, `2.12.1+26.3`, `2.12.1+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
 _Avoid_: Version suffix, Build suffix
 
 **Release**:

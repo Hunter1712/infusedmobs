@@ -1,10 +1,10 @@
 ---
 number: 13
 title: "Verify and release 2.9.2"
-state: open
+state: closed
 labels: [ready-for-human]
 created: "2026-10-30T00:00:00Z"
-updated: "2026-10-30T12:00:00Z"
+updated: "2026-12-20T00:00:00Z"
 assignee: ""
 ---
 
@@ -31,3 +31,5 @@ Prove 2.9.2 is the release it claims to be, then publish it: three jars with exa
 ## Comments
 
 **2026-10-30 — agent:** Verification passed. `:common:test`, `build` and `bash scripts/check-docs.sh` are green; built jars are `infusedmobs-2.9.2+1.20.1.jar`, `+1.21.1.jar` and `+26.3.jar`, and each manifest claims exactly `1.20.1`, `1.21.1` or `26.3`. Maintainer smoke pass recorded for all three versions in `docs/smoke-checklist.md`. Remaining release-only steps: Modrinth game-version tags and the `v2.9.2` git tag.
+
+**2026-12-20 — triage:** Closed as released. 2.9.2 shipped on 2026-10-30 (see `CHANGELOG.md`). Note: there is no `v2.9.1` or `v2.9.2` git tag in this repo — tags exist for 2.9.0 and 2.10.0 onward — so the tag criterion was not met. Not reopening; flagging in case the tag was meant to be pushed.

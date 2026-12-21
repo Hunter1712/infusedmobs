@@ -157,7 +157,7 @@ While gated, the mod is off in every path that matters:
 - no new natural Tier rolls — a monster first seen while gated gets a **plain verdict** forever;
 - `/infusedmobs summon` is refused;
 - HURT, TICK and DEATH Abilities do not fire;
-- killed powered mobs pay **vanilla XP** (no Tier multiplier);
+- killed powered mobs still pay their **Tier XP** multiplier;
 - no nametag writes or refreshes — reloading a chunk or running `/infusedmobs nametag on` writes nothing there.
 
 Residues while gated, documented honestly:
@@ -273,7 +273,7 @@ If anything was repaired, the corrected file is **written back to disk**. A vali
 
 - `/infusedmobs reload` re-reads the file and refreshes nametags — no restart needed.
 - Ability effect values are read **at fire time**, so duration/amplifier changes apply to the next hit or tick.
-- World Blacklist and gamerule changes stop abilities (hurt, tick, and death) from firing right away, including for already-loaded mobs, and stop XP multipliers and nametag writes while gated.
+- World Blacklist and gamerule changes stop abilities (hurt, tick, and death) from firing right away, including for already-loaded mobs, and stop nametag writes while gated (already-powered mobs keep their Tier XP).
 - Mob Blacklist changes apply to future evaluations only; already-judged mobs keep their verdict.
 - Ability Blacklist changes apply to future draws; already-rolled mobs keep their ability.
 - Tier spawn chances apply to future evaluations; already-judged mobs keep their persisted roll or plain stamp.
