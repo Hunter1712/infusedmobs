@@ -87,7 +87,7 @@ class MobTierManagerTest {
         var zeroTier = new ModConfig.TierConfig(0.0, 1, 1.0, 1.0);
         ModConfig.Instance config = new ModConfig.Instance(
                 zeroTier, zeroTier, zeroTier, zeroTier,
-                ModConfig.AbilityConfigs.defaults(), 20, 10.0, true,
+                ModConfig.AbilityConfigs.defaults(), 20, 10.0, "on", null,
                 List.of(), List.of(), List.of(), java.util.Map.of(), 7);
 
         assertNull(MobTierManager.decideTier(0.0, 1.0, config, tier -> true));

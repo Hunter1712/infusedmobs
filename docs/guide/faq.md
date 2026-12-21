@@ -38,7 +38,7 @@ By design. Split copies carry their parent's Tier — health multiplier, full he
 Correct. Combust is a damage-and-sound effect only — no block damage and no particles. Raise `abilities.combust.explosionPower` (and/or `radiusFactor`) for a bigger radius, not for terrain damage.
 
 **I can't tell which abilities a mob has.**
-They're intentionally low-key: TICK buffs show no particles, and HURT abilities only reveal themselves when they hit you. Use nametags to see the ability names, or `/infusedmobs nametag on`.
+They're intentionally low-key: TICK buffs show no particles, and HURT abilities only reveal themselves when they hit you. Aim at the mob to see its tag (default hover mode), or use `/infusedmobs nametag on` to always show them.
 
 **Do mobs keep their tier across restart?**
 Yes — rolls are persisted by UUID and restored exactly, with no re-roll and no stat stacking. If a mob clearly loses or gains a tier across a restart, please report it (version + steps + expected vs actual).
@@ -84,7 +84,7 @@ Open an issue on the [GitHub issue tracker](https://github.com/hunter1712/infuse
 ## Known behaviour (not bugs)
 
 - Rupture copies match their parent Tier, spawn at full health, use the parent Tier's colour and XP, and never re-split.
-- Nametags use vanilla colour codes (Tier `§a`/`§e`/`§c`/`§5`, ability separator `§7`, mob name `§f`), so they're visible without any client mod. Only the first Ability name keeps the Tier colour; later names are grey.
+- Nametags use vanilla colour codes (Tier `§a`/`§e`/`§c`/`§5`, ability separator `§7`, mob name `§f`). In `on` mode they're visible without any client mod; the default `hover` mode is drawn by the modded client only under your crosshair. Only the first Ability name keeps the Tier colour; later names are grey.
 - Older config files are backfilled on load, preserving your tier settings; the removed shared effect fields are ignored (re-enter them per Ability).
 - Corrupted tier data in a save degrades that mob to vanilla instead of failing the world load.
 - Upgrading a world from 1.21.x judges old mobs fresh under the new rules; a mob boosted by the old version can have its health multiplier applied again to its already-boosted base.

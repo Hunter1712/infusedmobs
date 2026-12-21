@@ -3,6 +3,7 @@ package io.github.hunter1712.infusedmobs.command;
 import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
+import io.github.hunter1712.infusedmobs.config.NametagMode;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.platform.WorldIdArgument;
@@ -74,9 +75,11 @@ public final class InfusedMobsCommand {
                 // --- nametag ---
                 .then(Commands.literal("nametag")
                         .then(Commands.literal("on")
-                                .executes(ctx -> setNametags(ctx, true)))
+                                .executes(ctx -> setNametags(ctx, NametagMode.ON)))
                         .then(Commands.literal("off")
-                                .executes(ctx -> setNametags(ctx, false)))
+                                .executes(ctx -> setNametags(ctx, NametagMode.OFF)))
+                        .then(Commands.literal("hover")
+                                .executes(ctx -> setNametags(ctx, NametagMode.HOVER)))
                         .executes(InfusedMobsCommand::showNametagStatus))
 
                 // --- world ---
@@ -178,7 +181,7 @@ public final class InfusedMobsCommand {
         source.sendSystemMessage(Component.literal(
                 "§f/infusedmobs §7— show this help"));
         source.sendSystemMessage(Component.literal(
-                "§f/infusedmobs nametag [on|off] §7— show or set nametag visibility"));
+                "§f/infusedmobs nametag [on|off|hover] §7— show or set nametag mode"));
         source.sendSystemMessage(Component.literal(
                 "§f/infusedmobs world add|remove <world> §7— blacklist a world (disables the mod there)"));
         source.sendSystemMessage(Component.literal(
@@ -205,25 +208,35 @@ public final class InfusedMobsCommand {
     }
 
     // ========================================
-    // /infusedmobs nametag [on|off]
+    // /infusedmobs nametag [on|off|hover]
     // ========================================
 
-    /** Reports the current nametag visibility setting. */
+    private static String modeColour(NametagMode mode) {
+        return switch (mode) {
+            case ON -> "§a";
+            case OFF -> "§c";
+            case HOVER -> "§b";
+        };
+    }
+
+    /** Reports the current nametag mode. */
     private static int showNametagStatus(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        boolean current = ModConfig.get().showNametags();
+        NametagMode mode = ModConfig.get().nametagModeValue();
         source.sendSuccess(() -> Component.literal(
-                "§eNametags are currently §f" + (current ? "§aON" : "§cOFF")), false);
+                "§eNametag mode is currently §f" + modeColour(mode)
+                        + mode.id().toUpperCase(Locale.ROOT)), false);
         return 1;
     }
 
-    /** Sets nametag visibility and refreshes all loaded Infused Mobs. */
-    private static int setNametags(CommandContext<CommandSourceStack> ctx, boolean show) {
+    /** Sets the nametag mode and refreshes all loaded Infused Mobs. */
+    private static int setNametags(CommandContext<CommandSourceStack> ctx, NametagMode mode) {
         CommandSourceStack source = ctx.getSource();
-        ModConfig.Instance updated = ModConfig.get().withShowNametags(show);
+        ModConfig.Instance updated = ModConfig.get().withNametagMode(mode);
         ModConfig.ConfigOutcome outcome = ModConfig.swapInstance(updated);
-        NametagPresentation.refresh(source.getServer(), show);
-        return report(source, outcome, "§eNametags turned " + (show ? "§aON" : "§cOFF"));
+        NametagPresentation.refresh(source.getServer(), mode);
+        return report(source, outcome, "§eNametag mode set to §f" + modeColour(mode)
+                + mode.id().toUpperCase(Locale.ROOT));
     }
 
     /** One reporting seam for every config lifecycle action. */
@@ -438,7 +451,7 @@ public final class InfusedMobsCommand {
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         ModConfig.ConfigOutcome outcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
-        NametagPresentation.refresh(source.getServer(), ModConfig.get().showNametags());
+        NametagPresentation.refresh(source.getServer(), ModConfig.get().nametagModeValue());
         return report(source, outcome, outcome.message());
     }
 

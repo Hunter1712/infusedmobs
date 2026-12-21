@@ -110,6 +110,19 @@ public final class ModConfig {
                     return 0;
                 }
             })
+            // Non-string/literal-leftover tokens read as "" (= present but
+            // unknown) so an invalid `nametagMode` warns and falls back to
+            // "hover" in clamped() instead of discarding the whole file;
+            // a non-boolean legacy `showNametags` reads as null = missing.
+            .registerTypeAdapter(String.class, (JsonDeserializer<String>) (json, type, ctx) -> {
+                if (json.isJsonNull()) return null;
+                return json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()
+                        ? json.getAsString() : "";
+            })
+            .registerTypeAdapter(Boolean.class, (JsonDeserializer<Boolean>) (json, type, ctx) -> {
+                return json.isJsonPrimitive() && json.getAsJsonPrimitive().isBoolean()
+                        ? json.getAsBoolean() : null;
+            })
             // Non-numeric multiplier values become null, then clamped() drops
             // them with a warning — one bad number must not discard the file.
             .registerTypeAdapter(CHANCE_MULTIPLIER_MAP, (JsonDeserializer<Map<String, Double>>) (json, type, ctx) -> {
@@ -586,7 +599,10 @@ public final class ModConfig {
             AbilityConfigs abilities,
             Integer tickIntervalTicks,
             Double summonRangeBlocks,
-            boolean showNametags,
+            String nametagMode,
+            // Pre-v8 boolean spelling, read once for migration then nulled
+            // (Gson omits nulls, so persisted v8 files carry no trace).
+            @SerializedName("showNametags") Boolean legacyShowNametags,
             List<String> worldBlacklist,
             List<String> mobBlacklist,
             List<String> disabledAbilities,
@@ -607,7 +623,8 @@ public final class ModConfig {
             private AbilityConfigs abilities;
             private Integer tickIntervalTicks;
             private Double summonRangeBlocks;
-            private boolean showNametags;
+            private String nametagMode;
+            private Boolean legacyShowNametags;
             private List<String> worldBlacklist;
             private List<String> mobBlacklist;
             private List<String> disabledAbilities;
@@ -622,7 +639,8 @@ public final class ModConfig {
                 abilities = src.abilities;
                 tickIntervalTicks = src.tickIntervalTicks;
                 summonRangeBlocks = src.summonRangeBlocks;
-                showNametags = src.showNametags;
+                nametagMode = src.nametagMode;
+                legacyShowNametags = src.legacyShowNametags;
                 worldBlacklist = src.worldBlacklist;
                 mobBlacklist = src.mobBlacklist;
                 disabledAbilities = src.disabledAbilities;
@@ -637,7 +655,8 @@ public final class ModConfig {
             Builder abilities(AbilityConfigs value) { abilities = value; return this; }
             Builder tickIntervalTicks(Integer value) { tickIntervalTicks = value; return this; }
             Builder summonRangeBlocks(Double value) { summonRangeBlocks = value; return this; }
-            Builder showNametags(boolean value) { showNametags = value; return this; }
+            Builder nametagMode(String value) { nametagMode = value; return this; }
+            Builder legacyShowNametags(Boolean value) { legacyShowNametags = value; return this; }
             Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
             Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
             Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
@@ -646,7 +665,7 @@ public final class ModConfig {
 
             Instance build() {
                 return new Instance(cinder, shade, doom, voidTier,
-                        abilities, tickIntervalTicks, summonRangeBlocks, showNametags,
+                        abilities, tickIntervalTicks, summonRangeBlocks, nametagMode, legacyShowNametags,
                         worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion);
             }
         }
@@ -657,7 +676,7 @@ public final class ModConfig {
         }
 
         /** Bump when config fields change so {@link #backfillFromDefaults()} knows what to fill. */
-        private static final int CURRENT_CONFIG_VERSION = 7;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers, v7 = per-Ability sections + tick interval/summon range (shared fields dropped, spawnChance 0 literal)
+        private static final int CURRENT_CONFIG_VERSION = 8;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers, v7 = per-Ability sections + tick interval/summon range (shared fields dropped, spawnChance 0 literal), v8 = nametagMode replaces showNametags (legacy boolean migrates true->on, false->off)
 
         /**
          * Returns true if {@code id} is a usable blacklist entry: an exact
@@ -760,6 +779,8 @@ public final class ModConfig {
                     .tickIntervalTicks(clampInt("tickIntervalTicks", tickIntervalTicks, 1, MAX_TICK_INTERVAL, 20, warnings))
                     .summonRangeBlocks(clampDouble("summonRangeBlocks", summonRangeBlocks,
                             MIN_SUMMON_RANGE, MAX_SUMMON_RANGE, 10.0, warnings))
+                    .nametagMode(clampedNametagMode(warnings))
+                    .legacyShowNametags(null)
                     .worldBlacklist(clampedBlacklist("worldBlacklist", worldBlacklist, warnings))
                     .mobBlacklist(clampedBlacklist("mobBlacklist", mobBlacklist, warnings))
                     .disabledAbilities(clampedAbilities(knownAbilityIds, warnings))
@@ -878,9 +899,48 @@ public final class ModConfig {
             return Collections.unmodifiableMap(kept);
         }
 
-        /** Returns a copy with a new showNametags value. */
-        public Instance withShowNametags(boolean show) {
-            return toBuilder().showNametags(show).build();
+        /**
+         * The mode this Instance acts on: the configured value, the legacy
+         * boolean migrated, or — for a missing/unknown value that bypassed
+         * clamping — the {@code hover} default. Never null.
+         */
+        public NametagMode nametagModeValue() {
+            NametagMode parsed = NametagMode.parse(resolvedNametagMode());
+            return parsed != null ? parsed : NametagMode.HOVER;
+        }
+
+        /** Raw mode before validation: legacy boolean migrates, missing defaults to hover. */
+        private String resolvedNametagMode() {
+            if (nametagMode != null) return nametagMode;
+            if (legacyShowNametags != null) {
+                return legacyShowNametags ? NametagMode.ON.id() : NametagMode.OFF.id();
+            }
+            return NametagMode.HOVER.id();
+        }
+
+        /** Validates the mode: migration is silent, missing/unknown warns and takes hover. */
+        private String clampedNametagMode(List<String> warnings) {
+            if (nametagMode == null && legacyShowNametags == null) {
+                warnings.add("Config field 'nametagMode' is missing — using default \"hover\".");
+                return NametagMode.HOVER.id();
+            }
+            NametagMode parsed = NametagMode.parse(resolvedNametagMode());
+            if (parsed == null) {
+                warnings.add("Config field 'nametagMode' has unknown value \"" + nametagMode
+                        + "\" — using default \"hover\" (legal values: \"off\", \"on\", \"hover\").");
+                return NametagMode.HOVER.id();
+            }
+            return parsed.id();
+        }
+
+        /** Returns a copy with a new nametag mode. */
+        public Instance withNametagMode(NametagMode mode) {
+            return toBuilder().nametagMode(mode.id()).legacyShowNametags(null).build();
+        }
+
+        /** Returns a copy with a new raw nametag mode value. */
+        public Instance withNametagMode(String mode) {
+            return toBuilder().nametagMode(mode).legacyShowNametags(null).build();
         }
 
         /**
@@ -986,7 +1046,8 @@ public final class ModConfig {
                     AbilityConfigs.defaults(),
                     20,    // tickIntervalTicks — the shared TICK clock, 1s
                     10.0,  // summonRangeBlocks
-                    false,   // showNametags
+                    NametagMode.HOVER.id(),  // nametagMode
+                    null,   // legacyShowNametags — no pre-v8 boolean to migrate
                     List.of(),// worldBlacklist — empty by default (mod active everywhere)
                     List.of(),// mobBlacklist — empty by default (every hostile mob can infuse)
                     List.of(),// disabledAbilities — empty by default (every ability can be drawn)
@@ -1006,7 +1067,10 @@ public final class ModConfig {
          * filled here; an explicit 0 is a real value (e.g. a disabled Tier's
          * {@code spawnChance: 0}) and survives for clamping. Unknown fields
          * from older files (the removed shared hurt/tick fields included)
-         * are dropped by Gson — no auto-migration of their values.
+         * are dropped by Gson — no auto-migration of their values, except
+         * the pre-v8 {@code showNametags} boolean, which becomes
+         * {@code nametagMode} ({@code true} to {@code "on"}, {@code false}
+         * to {@code "off"}) when no mode is present.
          */
         Instance backfillFromDefaults() {
             Instance defaults = defaults();
@@ -1021,6 +1085,8 @@ public final class ModConfig {
                             : defaults.tickIntervalTicks())
                     .summonRangeBlocks(summonRangeBlocks != null ? summonRangeBlocks
                             : defaults.summonRangeBlocks())
+                    .nametagMode(resolvedNametagMode())
+                    .legacyShowNametags(null)
                     .worldBlacklist(worldBlacklist == null ? List.of() : worldBlacklist)
                     .mobBlacklist(mobBlacklist == null ? List.of() : mobBlacklist)
                     .disabledAbilities(disabledAbilities == null ? List.of() : disabledAbilities)

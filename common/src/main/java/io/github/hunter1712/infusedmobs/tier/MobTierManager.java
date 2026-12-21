@@ -363,7 +363,7 @@ public final class MobTierManager {
         List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
         NametagPresentation.setNametag(mob, NametagPresentation.text(rolled,
                 NametagPresentation.abilityNames(abilities), NametagPresentation.entityTypeName(mob)),
-                config.showNametags());
+                config.nametagModeValue());
     }
 
     /**

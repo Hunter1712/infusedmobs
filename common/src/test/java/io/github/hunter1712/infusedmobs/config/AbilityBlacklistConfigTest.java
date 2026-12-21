@@ -40,7 +40,7 @@ class AbilityBlacklistConfigTest {
         ModConfig.Instance defaults = ModConfig.Instance.defaults();
         assertTrue(defaults.disabledAbilities().isEmpty());
         assertTrue(defaults.worldChanceMultipliers().isEmpty());
-        assertEquals(7, defaults.configVersion());
+        assertEquals(8, defaults.configVersion());
     }
 
     @Test
@@ -52,7 +52,7 @@ class AbilityBlacklistConfigTest {
                 .build(), warnings).backfillFromDefaults();
 
         assertTrue(warnings.isEmpty());
-        assertEquals(7, upgraded.configVersion());
+        assertEquals(8, upgraded.configVersion());
         assertTrue(upgraded.disabledAbilities().isEmpty());
         assertTrue(upgraded.worldChanceMultipliers().isEmpty());
         assertEquals(List.of("minecraft:overworld"), upgraded.worldBlacklist());

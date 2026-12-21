@@ -28,7 +28,7 @@ One project page covers all five exact versions. Download the jar whose `+<mc>` 
 - **Doom** — 5% · 3 abilities · 3× HP/XP · red
 - **Void** — 2.5% · 4 abilities · 4× HP/XP · purple
 
-Tiers roll as a single uniform decision, so the effective shares equal the configured chances and about **62.5% of hostile mobs stay vanilla** at defaults. Tier nametags are off by default — `showNametags` / `/infusedmobs nametag on` shows them.
+Tiers roll as a single uniform decision, so the effective shares equal the configured chances and about **62.5% of hostile mobs stay vanilla** at defaults. Tier nametags default to **hover** — shown only under your crosshair, up to 32 blocks away; `nametagMode` / `/infusedmobs nametag on|off|hover` controls them.
 
 ## Documentation
 

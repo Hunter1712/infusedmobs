@@ -19,7 +19,7 @@ public final class InstanceBuilder {
     /** Filler Instance the copy-builder is seeded from (see {@link #valid()}). */
     private static final ModConfig.Instance FILLER = ModConfig.Instance.defaults().toBuilder()
             .cinder(VALID_TIER).shade(VALID_TIER).doom(VALID_TIER).voidTier(VALID_TIER)
-            .showNametags(true)
+            .nametagMode("on")
             .configVersion(4)
             .build();
 
@@ -181,6 +181,11 @@ public final class InstanceBuilder {
 
     public InstanceBuilder multipliers(Map<String, Double> multipliers) {
         builder.worldChanceMultipliers(multipliers);
+        return this;
+    }
+
+    public InstanceBuilder nametagMode(String mode) {
+        builder.nametagMode(mode);
         return this;
     }
 

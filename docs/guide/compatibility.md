@@ -29,7 +29,7 @@ The Fabric API numbers are the versions the mod was **built and tested against**
 | Side | Required | Why |
 |------|----------|-----|
 | Server | **Yes** | All logic — rolls, abilities, persistence, gating — runs server-side |
-| Client | **Yes** (supported configuration) | The mod ships `environment: "*"` and is installed on both sides; tier nametags are sent as vanilla custom names |
+| Client | **Yes** (supported configuration) | The mod ships `environment: "*"` and is installed on both sides; tier nametags are sent as vanilla custom names (hover-mode tags are drawn only by a modded client) |
 
 ## What it does **not** add
 

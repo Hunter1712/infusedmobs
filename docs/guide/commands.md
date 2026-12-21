@@ -5,7 +5,7 @@ All `/infusedmobs` subcommands require **gamemaster permission (operator level 2
 | Command | What it does |
 |---------|--------------|
 | `/infusedmobs help` | List every subcommand |
-| `/infusedmobs nametag [on\|off]` | Show or set tier-nametag visibility (persisted to config) |
+| `/infusedmobs nametag [on\|off\|hover]` | Show or set the tier-nametag mode (persisted to config) |
 | `/infusedmobs world add\|remove <world>` | Add/remove a dimension (or `namespace:*` wildcard) on the **World Blacklist** |
 | `/infusedmobs world list` | Show the World Blacklist |
 | `/infusedmobs mob add\|remove <entity>` | Add/remove a type on the **Mob Blacklist** |
@@ -19,12 +19,14 @@ All `/infusedmobs` subcommands require **gamemaster permission (operator level 2
 
 ---
 
-## `/infusedmobs nametag [on|off]`
+## `/infusedmobs nametag [on|off|hover]`
 
-Turns tier nametags on or off **globally** and persists the choice to `showNametags` in the config. With no argument it just reports the current state. Changing it instantly refreshes every loaded Infused Mob — except in gated dimensions, where nothing is written or stripped.
+Sets the tier-nametag mode **globally** and persists the choice to `nametagMode` in the config. With no argument it just reports the current mode. Changing it instantly refreshes every loaded Infused Mob — except in gated dimensions, where nothing is written or stripped.
 
+- `on` shows tags always, rendered by vanilla (including on unmodded clients).
+- `hover` (the default) shows a tag only while your crosshair is on the mob, up to 32 blocks away and never through a wall. This needs a modded client; unmodded clients see no tag in hover mode.
 - `off` hides all tier tags. Abilities **still fire** — you simply can't see the tag.
-- This is the same setting as the config field `showNametags`; use whichever you prefer.
+- This is the same setting as the config field `nametagMode`; use whichever you prefer.
 
 ## `/infusedmobs world add|remove <world>` and `world list`
 

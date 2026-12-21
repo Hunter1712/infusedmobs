@@ -6,6 +6,9 @@
         "EntityRemoveMixin",
         "LivingEntityMixin"
     ],
+    "client": [
+        "HoverNameTagMixin"
+    ],
     "injectors": {
         "defaultRequire": 1
     }

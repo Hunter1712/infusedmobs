@@ -79,18 +79,74 @@ class ModConfigTest {
     }
 
     @Test
-    void showNametagsDefaultsToFalse() {
-        assertFalse(ModConfig.Instance.defaults().showNametags());
+    void nametagModeDefaultsToHover() {
+        assertEquals("hover", ModConfig.Instance.defaults().nametagMode());
+        assertEquals(NametagMode.HOVER, ModConfig.Instance.defaults().nametagModeValue());
+        assertEquals(8, ModConfig.Instance.defaults().configVersion());
     }
 
     @Test
-    void withShowNametagsCreatesCopy() {
+    void withNametagModeCreatesCopy() {
         ModConfig.Instance original = ModConfig.Instance.defaults();
-        assertFalse(original.showNametags());
 
-        ModConfig.Instance toggled = original.withShowNametags(true);
-        assertTrue(toggled.showNametags());
+        ModConfig.Instance toggled = original.withNametagMode(NametagMode.ON);
+        assertEquals("on", toggled.nametagMode());
+        assertEquals("hover", original.nametagMode());
         assertEquals(original.cinder(), toggled.cinder());
+    }
+
+    @Test
+    void legacyShowNametagsMigratesToMode() {
+        var on = ModConfig.parseOrNull("{\"showNametags\": true, \"configVersion\": 7}")
+                .backfillFromDefaults();
+        var off = ModConfig.parseOrNull("{\"showNametags\": false, \"configVersion\": 7}")
+                .backfillFromDefaults();
+
+        assertEquals("on", on.nametagMode());
+        assertEquals("off", off.nametagMode());
+        assertEquals(8, on.configVersion());
+        assertNull(on.legacyShowNametags());
+        String json = ModConfig.toJson(on);
+        assertTrue(json.contains("\"nametagMode\": \"on\""), json);
+        assertFalse(json.contains("showNametags"), json);
+    }
+
+    @Test
+    void presentModeWinsOverLegacyShowNametags() {
+        var migrated = ModConfig.parseOrNull(
+                "{\"showNametags\": false, \"nametagMode\": \"on\"}").backfillFromDefaults();
+
+        assertEquals("on", migrated.nametagMode());
+        assertNull(migrated.legacyShowNametags());
+    }
+
+    @Test
+    void missingModeBackfillsHoverWithoutWarning() {
+        var warnings = new java.util.ArrayList<String>();
+        var fixed = ModConfig.parseOrNull("{}").backfillFromDefaults()
+                .clamped(15, List.of("bane"), warnings);
+
+        assertEquals("hover", fixed.nametagMode());
+        assertTrue(warnings.stream().noneMatch(w -> w.contains("nametagMode")), warnings.toString());
+    }
+
+    @Test
+    void unknownOrMistypedModeResolvesHoverWithWarning() {
+        for (String json : List.of("{\"nametagMode\": \"banana\"}",
+                "{\"nametagMode\": 123}", "{\"nametagMode\": true}")) {
+            var warnings = new java.util.ArrayList<String>();
+            var fixed = ModConfig.parseOrNull(json).backfillFromDefaults()
+                    .clamped(15, List.of("bane"), warnings);
+
+            assertEquals("hover", fixed.nametagMode(), json);
+            assertTrue(warnings.stream().anyMatch(w -> w.contains("nametagMode")), json + warnings);
+        }
+    }
+
+    @Test
+    void nametagModeJsonRoundTrips() {
+        var defaults = ModConfig.Instance.defaults();
+        assertEquals(defaults, ModConfig.parseOrNull(ModConfig.toJson(defaults)));
     }
 
     // ========================================
@@ -156,7 +212,7 @@ class ModConfigTest {
         ModConfig.Instance original = ModConfig.Instance.defaults();
         ModConfig.Instance updated = original.withWorldBlacklist(List.of("minecraft:overworld"));
         assertEquals(original.cinder(), updated.cinder());
-        assertEquals(original.showNametags(), updated.showNametags());
+        assertEquals(original.nametagMode(), updated.nametagMode());
     }
 
     @Test
@@ -314,7 +370,7 @@ class ModConfigTest {
         assertTrue(upgraded.disabledAbilities().isEmpty());
         assertNotNull(upgraded.worldChanceMultipliers());
         assertTrue(upgraded.worldChanceMultipliers().isEmpty());
-        assertEquals(7, upgraded.configVersion());
+        assertEquals(8, upgraded.configVersion());
         // Tier settings preserved; the new void tier is filled from defaults
         assertEquals(VALID_TIER, upgraded.cinder());
         assertNotNull(upgraded.voidTier());
@@ -328,7 +384,7 @@ class ModConfigTest {
 
         ModConfig.Instance backfilled = current.backfillFromDefaults();
         assertEquals(List.of("minecraft:overworld"), backfilled.worldBlacklist());
-        assertEquals(7, backfilled.configVersion());
+        assertEquals(8, backfilled.configVersion());
     }
 
     @Test

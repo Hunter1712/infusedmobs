@@ -19,8 +19,11 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 
 ## Core loop
 
-- [ ] Wild hostile mobs spawn infused with NO nametags by default; roughly 62.5% stay vanilla at defaults (single-roll 20%/10%/5%/2.5% shares).
-- [ ] `/infusedmobs nametag on` shows green (Cinder) / yellow (Shade) / red (Doom) / purple (Void) tags; `/infusedmobs summon void zombie` (no specific abilities — random draw) or any Void spawn shows purple.
+- [ ] Wild hostile mobs spawn infused with no always-on tags (default `hover`); roughly 62.5% stay vanilla at defaults (single-roll 20%/10%/5%/2.5% shares).
+- [ ] Hover (default): aiming the crosshair at an Infused Mob within 32 blocks shows its green/yellow/red/purple tag in vanilla nameplate style; looking away hides it; aiming through a wall shows nothing; aiming past a nearer mob at a farther Infused Mob shows no tag for the farther one. On an unmodded client no tag shows in hover mode.
+- [ ] Bare `/infusedmobs nametag` reports the current mode; `/infusedmobs nametag hover` restores hover.
+- [ ] `/infusedmobs nametag on` shows green (Cinder) / yellow (Shade) / red (Doom) / purple (Void) tags always, including on an unmodded client; `/infusedmobs summon void zombie` (no specific abilities — random draw) or any Void spawn shows purple.
+- [ ] Migration: an old config with `showNametags: true` still shows tags always after upgrade (now `"on"`, config version 8); `false` starts `"off"`; a fresh config defaults to `hover`.
 - [ ] Bare `/infusedmobs` shows the help text (same as `/infusedmobs help`).
 - [ ] `/infusedmobs summon doom zombie bane thorns` spawns a red-tagged zombie at your crosshair (abilities require an entity argument).
 - [ ] Summon with a typo (e.g. `banne`) prints an unknown-ID message with a "did you mean" hint and the valid ID list.
@@ -35,7 +38,7 @@ Needs: fresh world, cheats on, op level 2. Report failures as: version + steps +
 
 ## Config + gating
 
-- [ ] `/infusedmobs nametag off` hides ALL tier tags (abilities still fire); `/infusedmobs nametag on` restores them.
+- [ ] `/infusedmobs nametag off` hides ALL tier tags and clears the mod tag (abilities still fire); a player-given Name Tag name stays visible; `/infusedmobs nametag on` restores tags always-visible; `/infusedmobs nametag hover` makes them crosshair-only again. Status is queryable with bare `/infusedmobs nametag`.
 - [ ] `/infusedmobs world add minecraft:the_nether` -> nether mobs spawn vanilla and summon is refused there with a clear message.
 - [ ] `/infusedmobs world list` shows the entry; `/infusedmobs world remove minecraft:the_nether` re-enables the mod there.
 - [ ] `/infusedmobs world add minecraft:*` -> mobs spawn vanilla everywhere and summon is refused (wildcard match); `world remove minecraft:*` restores.

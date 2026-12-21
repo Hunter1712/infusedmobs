@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Config version 7 → 8: nametag modes** — `showNametags` is replaced by `nametagMode` (`"off"` / `"on"` / `"hover"`), defaulting to `"hover"`: the mod tag is written hidden and drawn by a modded client in vanilla nameplate style only while your crosshair ray (up to 32 blocks, stopped by the first solid block) is on the mob. `"on"` keeps today's always-visible vanilla tags (visible on unmodded clients too); `"off"` writes no tag. A legacy `showNametags: true` migrates to `"on"` and `false` to `"off"`, persisted as version 8; a missing value backfills to `"hover"` and an unknown or wrong-typed value resolves to `"hover"` with a warning. `/infusedmobs nametag [on|off|hover]` sets the mode live (no argument reports it).
+
 ## [2.12.0] - 2026-12-20
 
 ### Changed

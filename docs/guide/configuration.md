@@ -62,12 +62,12 @@ Structural rules are **not** configurable: pool membership (the 15 Abilities), r
   },
   "tickIntervalTicks": 20,
   "summonRangeBlocks": 10.0,
-  "showNametags": false,
+  "nametagMode": "hover",
   "worldBlacklist": [],
   "mobBlacklist": [],
   "disabledAbilities": [],
   "worldChanceMultipliers": {},
-  "configVersion": 7
+  "configVersion": 8
 }
 ```
 
@@ -122,16 +122,17 @@ Notes:
 |-------|------|---------|-------------|------------|
 | `tickIntervalTicks` | integer (ticks) | `20` | `1 … 1200` | Shared TICK clock |
 | `summonRangeBlocks` | number (blocks) | `10.0` | `1 … 100` | `/infusedmobs summon` raycast reach |
-| `showNametags` | boolean | `false` | `true`/`false` | Tier nametag visibility |
+| `nametagMode` | string | `"hover"` | `"off"` / `"on"` / `"hover"` | Tier nametag visibility (see notes) |
 | `worldBlacklist` | list of strings | `[]` | `namespace:path`, `namespace:*`, `*` | Gating (below) |
 | `mobBlacklist` | list of strings | `[]` | `namespace:path`, `namespace:*`, `*` | First evaluation (below) |
 | `disabledAbilities` | list of strings | `[]` | registered Ability ids | Future acquisition (below) |
 | `worldChanceMultipliers` | object | `{}` | dimension id → `0.0 … 10.0` | Infusion rate (below) |
-| `configVersion` | integer | `7` | — | Internal; **do not edit** |
+| `configVersion` | integer | `8` | — | Internal; **do not edit** |
 
 Notes:
 
-- `showNametags` is the same setting toggled by `/infusedmobs nametag` — the command rewrites this field.
+- `nametagMode` is the same setting toggled by `/infusedmobs nametag` — the command rewrites this field. `"off"` writes no tag, `"on"` writes it always-visible (vanilla renders it, including on unmodded clients), and `"hover"` (the default) writes it hidden so a modded client draws it only under your crosshair, up to 32 blocks away and never through a wall.
+- Pre-v8 configs migrate on first load: `showNametags: true` becomes `"on"` and `false` becomes `"off"`, persisted as config version 8. A missing `nametagMode` backfills to `"hover"` silently; an unknown or wrong-typed value resolves to `"hover"` with a warning, keeping the rest of the file.
 - `tickIntervalTicks` is the one clock all TICK Abilities share; `20` means once per second.
 
 ## Gating
@@ -262,9 +263,9 @@ On load (at startup and on `/infusedmobs reload`) the config is **repaired rathe
 
 If anything was repaired, the corrected file is **written back to disk**. A valid, in-range, current-version config is left untouched.
 
-> This corrects a common misconception: it isn't only malformed JSON that gets rewritten. A config missing newer fields, or holding any out-of-range value, is normalised and saved. See `configVersion` in the file — `7` is current, and older versions are backfilled.
+> This corrects a common misconception: it isn't only malformed JSON that gets rewritten. A config missing newer fields, or holding any out-of-range value, is normalised and saved. See `configVersion` in the file — `8` is current, and older versions are backfilled.
 
-`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier, `v6` = 2.11.0 added `disabledAbilities` and `worldChanceMultipliers`, `v7` = current, added nested `abilities` sections and the global `tickIntervalTicks` / `summonRangeBlocks`). Leave it alone.
+`configVersion` is internal bookkeeping (`v1` = 2.6.0, `v2` = 2.7.0 added `worldBlacklist`, `v3` = announcements removed, `v4` = 2.8.0 added `mobBlacklist`, `v5` = 2.10.0 added the `void` tier, `v6` = 2.11.0 added `disabledAbilities` and `worldChanceMultipliers`, `v7` = 2.12.0 added nested `abilities` sections and the global `tickIntervalTicks` / `summonRangeBlocks`, `v8` = current, replaced `showNametags` with `nametagMode`). Leave it alone.
 
 **Upgrading from v6 or earlier:** the shared `hurtEffectDuration`, `hurtEffectAmplifier`, `tickEffectDuration`, `tickEffectAmplifier`, `infernoFireSeconds`, `acidArmorDamage` and `combustExplosionPower` fields are **not migrated**. Their values are ignored; every Ability starts from its own default. Re-enter any custom effects under the matching `abilities` section.
 

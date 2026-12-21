@@ -92,6 +92,6 @@ Each Infused Mob gets a coloured nametag showing its ability names and its vanil
 - The mob's **vanilla name** is white at the end.
 - A player-given custom name is never overwritten or stripped.
 
-Nametags can be hidden globally with the `showNametags` config field or `/infusedmobs nametag off` — abilities still fire, you just don't see the tag. While gated, no nametag is written or refreshed; an existing mod-written tag is left in place.
+Nametag visibility is global, via the `nametagMode` config field or `/infusedmobs nametag on|off|hover`: `off` writes no tag, `on` shows it always (vanilla renders it, also on unmodded clients), and `hover` — the default — shows it only under your crosshair, up to 32 blocks away and never through a wall (modded client required). Abilities fire the same in every mode. While gated, no nametag is written or refreshed; an existing mod-written tag is left in place.
 
 **Rupture split copies** (see [abilities.md](abilities.md#rupture)) carry their parent's Tier, so they show the **parent Tier's colour** and grant the parent Tier's XP multiplier.

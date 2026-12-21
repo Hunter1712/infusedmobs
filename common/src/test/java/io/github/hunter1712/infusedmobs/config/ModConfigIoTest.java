@@ -161,7 +161,21 @@ class ModConfigIoTest {
 
         assertEquals(Integer.valueOf(60), ModConfig.get().abilities().bane().durationTicks());
         assertEquals(Integer.valueOf(5), ModConfig.get().abilities().hellfire().fireSeconds());
-        assertEquals(7, ModConfig.get().configVersion());
+        assertEquals(8, ModConfig.get().configVersion());
+    }
+
+    @Test
+    void legacyShowNametagsIsMigratedAndPersistedAsVersion8(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        Files.writeString(config, "{\"showNametags\":true,\"configVersion\":7}");
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
+
+        assertEquals(NametagMode.ON, ModConfig.get().nametagModeValue());
+        String written = Files.readString(config);
+        assertTrue(written.contains("\"nametagMode\": \"on\""), written);
+        assertTrue(written.contains("\"configVersion\": 8"), written);
+        assertFalse(written.contains("showNametags"), written);
     }
 
     @Test

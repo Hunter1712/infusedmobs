@@ -38,7 +38,7 @@ Put an edited `config/infusedmobs.json` in your pack's overrides so every instan
 | Make them weaker | Lower `healthMultiplier` / `xpMultiplier`; lower each Ability's `amplifier` (`abilities.bane.amplifier`, …) |
 | Make abilities shorter | Lower each Ability's `durationTicks` (`abilities.bane.durationTicks`, `abilities.ward.durationTicks`, …) |
 | Tame death explosions | Lower `abilities.combust.explosionPower` (range `0.5 … 10`) and/or `abilities.combust.radiusFactor` (range `0.1 … 10`) |
-| Hide tier tags | `showNametags: false` |
+| Hide tier tags | `nametagMode: "off"` (or `"hover"` for crosshair-only tags) |
 | Keep specific mobs vanilla | Add them to `mobBlacklist` |
 | Disable a mod's dimensions in bulk | Add `modid:*` to `worldBlacklist` (e.g. `backrooms:*`) |
 

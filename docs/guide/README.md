@@ -12,7 +12,7 @@ This guide is the detailed reference. The one-screen pitch and download links li
 2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** matching your game version.
 3. Drop the jar matching your game version into your `mods/` folder.
 4. Launch. The mod generates `config/infusedmobs.json` on first run.
-5. Hostile mobs now spawn infused. Tier nametags are **off by default** — set `showNametags` to `true` (or run `/infusedmobs nametag on`) to show green/yellow/red/purple Tier tags.
+5. Hostile mobs now spawn infused. Tier nametags default to **hover** — they appear only under your crosshair (up to 32 blocks, never through walls). Set `nametagMode` to `"on"`/`"off"`/`"hover"` or run `/infusedmobs nametag on|off|hover` to change that.
 
 Pick your version:
 
