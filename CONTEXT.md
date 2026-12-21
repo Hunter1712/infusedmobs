@@ -45,7 +45,7 @@ A config list of entity type ids and namespace wildcards (e.g. `minecraft:spider
 _Avoid_: Entity Blacklist, Mob Ban
 
 **Gamerule Gate**:
-A per-save boolean gamerule `infusedmobs:enabled` combined per dimension with the World Blacklist; infusion is active in a dimension only if that dimension matches no blacklist entry (exact or wildcard) and the gamerule is true. While gated, no nametag writes or refreshes into the current Nametag Mode occur; existing mod-written nametags are left in place (not stripped) and boosted health bases remain in entity data.
+A per-save boolean gamerule `infusedmobs:enabled` combined per dimension with the World Blacklist; infusion is active in a dimension only if that dimension matches no blacklist entry (exact or wildcard) and the gamerule is true. While gated, no nametag writes or refreshes into the current Nametag Mode occur; already-powered Mobs keep their Tier XP, existing mod-written nametags are left in place (not stripped) and boosted health bases remain in entity data.
 _Avoid_: Enabled Flag, Global Toggle
 
 **Nametag Mode**:
