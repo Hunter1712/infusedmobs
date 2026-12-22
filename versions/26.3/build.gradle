@@ -38,6 +38,11 @@ sourceSets {
             // version's own resources is already src/main/resources; common has only assets now
         }
     }
+    client {
+        java {
+            srcDir "${rootProject.projectDir}/common/src/client/java"
+        }
+    }
 }
 
 processResources {

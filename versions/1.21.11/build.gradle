@@ -37,6 +37,11 @@ sourceSets {
             srcDir "${rootProject.projectDir}/common/src/main/resources"
         }
     }
+    client {
+        java {
+            srcDir "${rootProject.projectDir}/common/src/client/java"
+        }
+    }
 }
 
 processResources {

@@ -1,18 +1,14 @@
 package io.github.hunter1712.infusedmobs.tier;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import net.minecraft.core.UUIDUtil;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -22,56 +18,16 @@ import java.util.UUID;
  * <p>
  * Stored per-world in {@code data/infusedmobs_tiers.dat} and loaded
  * on demand via {@link net.minecraft.world.level.storage.SavedDataStorage#computeIfAbsent(SavedDataType)}.
+ * The DTO and codecs live once in {@link RolledCodecs}; this Shim keeps
+ * only the saved-data type registration and its strict store decoding.
  */
 public final class TierSavedData extends SavedData {
 
-    /**
-     * DTO bridging the shared {@link Rolled} model to a flat serialisable
-     * record ({@code kind} discriminates the variants). The Tier name rides
-     * as plain text and resolves once in {@link Rolled#decode} — the single
-     * lenient Tier parsing path, so unknown or missing tiers degrade to an
-     * empty roll exactly like the NBT adapters.
-     */
-    record DTO(String kind, String tierName, List<String> abilityIds) {
+    /** Codec for a single roll, via the shared DTO bridge. */
+    public static final Codec<Rolled> ROLLED_CODEC = RolledCodecs.ROLLED_CODEC;
 
-        static DTO fromRolled(Rolled rolled) {
-            return new DTO(rolled.kind(), rolled.tierName(), rolled.abilityIds());
-        }
-
-        Rolled toRolled() {
-            // A split copy without a tier defaults to Cinder; other null or
-            // unknown tiers degrade to Nothing inside Rolled.decode rather
-            // than crashing or NPE-ing later.
-            return Rolled.decode(kind, tierName, abilityIds);
-        }
-    }
-
-    /** Codec for a single roll, via the DTO bridge. */
-    public static final Codec<Rolled> ROLLED_CODEC = RecordCodecBuilder.<DTO>create(instance -> instance.group(
-                // Lenient: missing kind defaults to "nothing" (matching the NBT
-                // adapters, where a missing kind also decodes to Nothing).
-                // Unknown kind maps to Nothing via Rolled.decode, so corrupted
-                // saves never fail world load.
-                Codec.STRING.optionalFieldOf("kind", "nothing").forGetter(DTO::kind),
-                // Lenient tier: decoded as raw string then resolved once in
-                // Rolled.decode, so an unknown tier name falls back to
-                // Nothing. Resolving here as well would parse every Tier
-                // name twice on each roll load for no benefit.
-                Codec.STRING.optionalFieldOf("tier").forGetter(dto ->
-                        Optional.ofNullable(dto.tierName())),
-                Codec.STRING.listOf().optionalFieldOf("abilityIds", List.of()).forGetter(DTO::abilityIds)
-        ).apply(instance, (kind, tierName, abilityIds) -> new DTO(kind, tierName.orElse(null), abilityIds))
-        ).xmap(DTO::toRolled, DTO::fromRolled);
-
-    static final Codec<TierSavedData> CODEC = RecordCodecBuilder.<TierSavedData>create(instance ->
-            instance.group(
-                    // Lenient: missing rolls defaults to empty (matches NBT shims which
-                    // return an empty store when the tag is absent, e.g. fresh worlds).
-                    Codec.unboundedMap(UUIDUtil.STRING_CODEC, ROLLED_CODEC)
-                            .optionalFieldOf("rolls", Map.of())
-                            .forGetter(savedData -> savedData.store.snapshot())
-            ).apply(instance, TierSavedData::new)
-    );
+    static final Codec<TierSavedData> CODEC = RolledCodecs.strictStoreCodec(
+            TierSavedData::new, data -> data.store.snapshot());
 
     public static final SavedDataType<TierSavedData> TYPE = new SavedDataType<>(
             "infusedmobs_tiers",

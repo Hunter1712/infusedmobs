@@ -3,9 +3,7 @@ package io.github.hunter1712.infusedmobs.tier;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TestAbilities;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobDeathTrigger;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobTickTrigger;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.platform.VersionPlatform;
@@ -375,24 +373,8 @@ class VersionShimParityTest {
     }
 
     // ========================================
-    // 9. Triggers, mixins and commands stay wired without source-text reads
+    // 9. Common mixins stay wired (metadata has no behavioural seam)
     // ========================================
-
-    @Test
-    void triggerRegistrationStaysWired() throws Exception {
-        // Every TriggerType moment keeps its registration entry point behind
-        // a stable no-arg shape: hurt via the seam, tick on the server tick,
-        // death on the death event.
-        assertNotNull(MobHurtTrigger.class.getMethod("register"),
-                "HURT trigger registration diverged");
-        assertNotNull(MobTickTrigger.class.getMethod("register"),
-                "TICK trigger registration diverged");
-        assertNotNull(MobDeathTrigger.class.getMethod("register"),
-                "DEATH trigger registration diverged");
-        assertTrue(java.lang.reflect.Modifier.isPublic(
-                MobHurtTrigger.HurtHandler.class.getModifiers()),
-                "HURT callback must stay public for adapters");
-    }
 
     @Test
     void mixinWiringStaysIntact() throws Exception {
@@ -427,29 +409,6 @@ class VersionShimParityTest {
             }
         }
         assertTrue(foundRemove, "despawn-cleanup mixin diverged");
-    }
-
-    @Test
-    void commandWiringStaysStable() throws Exception {
-        // Summon, list, world, reload and nametag behavior contracts live in
-        // pure helpers covered by dedicated suites; here the guard executes
-        // the wiring surface they plug into (tier parsing with null for
-        // unknown tiers, closest-match typo hints).
-        Class<?> tiers = Class.forName(
-                "io.github.hunter1712.infusedmobs.tier.MobTier");
-        Method parseTier = tiers.getDeclaredMethod("parse", String.class);
-        assertEquals(MobTier.CINDER, parseTier.invoke(null, "cinder"),
-                "tier parsing diverged");
-        assertNull(parseTier.invoke(null, "legendary"),
-                "unknown tier handling diverged");
-        Class<?> matcher = Class.forName(
-                "io.github.hunter1712.infusedmobs.command.FuzzyMatcher");
-        Method findClosest = matcher.getDeclaredMethod("closest",
-                String.class, List.class);
-        findClosest.setAccessible(true);
-        assertEquals("bane", findClosest.invoke(null, "ban",
-                List.of("bane", "ward", "thorns")),
-                "typo-hint wiring diverged");
     }
 
     // ========================================

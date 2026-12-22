@@ -12,8 +12,12 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -177,6 +181,17 @@ public final class FakePlatform implements PlatformHooks {
     }
 
     @Override
+    public Holder<MobEffect> effectHolder(String id) {
+        // Unreachable: the fake overrides effectToken() with recording tokens.
+        return null;
+    }
+
+    @Override
+    public void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
+        // Unreachable: the fake overrides reflectThorns()/hurtFromExplosion() to record calls.
+    }
+
+    @Override
     public void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
         damageArmorCalls++;
     }
@@ -226,6 +241,12 @@ public final class FakePlatform implements PlatformHooks {
     @Override
     public void clearRoll(ServerLevel level, UUID uuid) {
         rolls.remove(uuid);
+    }
+
+    @Override
+    public AttachmentType<Boolean> plainStampType() {
+        // Unreachable: the fake owns its stamp set below instead of attached data.
+        return null;
     }
 
     @Override

@@ -111,6 +111,14 @@ class MobTierTest {
     }
 
     @Test
+    void parseKnownTierByNameCaseInsensitivelyAndNullForUnknown() {
+        assertEquals(MobTier.CINDER, MobTier.parse("cinder"));
+        assertEquals(MobTier.DOOM, MobTier.parse("Doom"));
+        assertNull(MobTier.parse("legendary"));
+        assertNull(MobTier.parse(null));
+    }
+
+    @Test
     void splitCopiesCarryCinderXpTreatment() {
         // Split copies have no Tier but carry full Cinder stats, so they
         // grant the documented Cinder experience treatment (see LivingEntityMixin).

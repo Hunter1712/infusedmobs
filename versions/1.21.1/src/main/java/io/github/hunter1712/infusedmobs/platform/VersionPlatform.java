@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.platform;
 
-import io.github.hunter1712.infusedmobs.ability.EffectToken;
 import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -14,11 +13,13 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -38,11 +39,11 @@ import java.util.function.Predicate;
  * Duplication across versions is inherent — Mojang/Fabric APIs diverge
  * (Identifier versus ResourceLocation, Holder versus raw effects,
  * AFTER_DAMAGE versus ALLOW_DAMAGE, reasoned versus plain spawns,
- * hurtServer versus hurt, SavedDataType versus Factory/Function). Version-invariant bodies (armor loop, trigger
- * registrations, roll bridge, world-id expansion) live as PlatformHooks
- * defaults in common/; only divergent lines remain here. The TierSavedData
- * shim stays per-version (its codec diverges; the 26.x copies are identical
- * by the ADR-0007 copy policy).
+ * hurtServer versus hurt, SavedDataType versus Factory/Function). Version-invariant bodies (armor loop, effect-token skeleton, ignite,
+ * thorns/explosion, plain-stamp boilerplate, trigger registrations,
+ * roll bridge, world-id expansion) live as PlatformHooks defaults in
+ * common/; only divergent lines remain here. The TierSavedData shim
+ * keeps only its type registration (its DTO/codecs live in RolledCodecs).
  */
 public final class VersionPlatform implements PlatformHooks {
 
@@ -132,33 +133,23 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
-    public EffectToken effectToken(String id) {
+    public Holder<MobEffect> effectHolder(String id) {
         return switch (id) {
-            case "slowness" -> new HolderToken(MobEffects.MOVEMENT_SLOWDOWN);
-            case "resistance" -> new HolderToken(MobEffects.DAMAGE_RESISTANCE);
-            case "strength" -> new HolderToken(MobEffects.DAMAGE_BOOST);
-            case "speed" -> new HolderToken(MobEffects.MOVEMENT_SPEED);
-            case "poison" -> new HolderToken(MobEffects.POISON);
-            case "wither" -> new HolderToken(MobEffects.WITHER);
-            case "weakness" -> new HolderToken(MobEffects.WEAKNESS);
-            case "regeneration" -> new HolderToken(MobEffects.REGENERATION);
+            case "slowness" -> MobEffects.MOVEMENT_SLOWDOWN;
+            case "resistance" -> MobEffects.DAMAGE_RESISTANCE;
+            case "strength" -> MobEffects.DAMAGE_BOOST;
+            case "speed" -> MobEffects.MOVEMENT_SPEED;
+            case "poison" -> MobEffects.POISON;
+            case "wither" -> MobEffects.WITHER;
+            case "weakness" -> MobEffects.WEAKNESS;
+            case "regeneration" -> MobEffects.REGENERATION;
             case null, default -> throw new IllegalArgumentException("Unknown effect id: '" + id + "'");
         };
     }
 
     @Override
-    public void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
-        attacker.hurt(attacker.damageSources().thorns(mob), reflected);
-    }
-
-    @Override
-    public void hurtFromExplosion(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
+    public void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
         living.hurt(source, amount);
-    }
-
-    @Override
-    public void ignite(LivingEntity target, int seconds) {
-        target.igniteForSeconds(seconds);
     }
 
     @Override
@@ -167,18 +158,8 @@ public final class VersionPlatform implements PlatformHooks {
     }
 
     @Override
-    public boolean hasPlainStamp(Mob mob) {
-        return PlainStamp.isPlain(mob.getAttachedOrElse(PlainStampAttachment.TYPE, Boolean.FALSE));
-    }
-
-    @Override
-    public void markPlain(Mob mob) {
-        mob.setAttached(PlainStampAttachment.TYPE, PlainStamp.MARKER);
-    }
-
-    @Override
-    public void clearPlainStamp(Mob mob) {
-        mob.removeAttached(PlainStampAttachment.TYPE);
+    public AttachmentType<Boolean> plainStampType() {
+        return PlainStampAttachment.TYPE;
     }
 
 }

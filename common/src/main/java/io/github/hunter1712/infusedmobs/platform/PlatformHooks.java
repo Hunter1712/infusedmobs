@@ -3,8 +3,11 @@ package io.github.hunter1712.infusedmobs.platform;
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
 import io.github.hunter1712.infusedmobs.ability.effect.VitriolEffect;
 import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
+import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierSavedData;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -18,10 +21,12 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.ResourceArgument;
+import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -175,8 +180,20 @@ public interface PlatformHooks {
      * {@code "poison"}, {@code "wither"}, {@code "weakness"} or
      * {@code "regeneration"}. Fails fast on unknown ids — registration keys
      * are static, so a typo is a dev error, not a runtime condition.
+     * <p>
+     * Shared default: adapters supply only the constant mapping via
+     * {@link #effectHolder}; the token wrapping lives here once.
      */
-    EffectToken effectToken(String id);
+    default EffectToken effectToken(String id) {
+        return new HolderToken(effectHolder(id));
+    }
+
+    /**
+     * The version's holder for a known effect id (see {@link #effectToken}).
+     * Only the constant names diverge per version; adapters fail fast on
+     * unknown ids exactly like {@code effectToken} documents.
+     */
+    Holder<MobEffect> effectHolder(String id);
 
     // ---- Combat ----
 
@@ -196,14 +213,28 @@ public interface PlatformHooks {
         }
     }
 
-    /** Reflects Thorns damage back at the attacker. */
-    void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level);
+    /**
+     * Hurts a living entity from the given source. The one genuinely
+     * divergent line behind thorns and explosions: modern versions hurt
+     * through {@code hurtServer(level, ...)}, 1.21.1 through
+     * {@code hurt(...)} — adapters implement only this.
+     */
+    void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount);
 
-    /** Hurts a living entity from an explosion source. */
-    void hurtFromExplosion(LivingEntity living, ServerLevel level, DamageSource source, float amount);
+    /** Reflects Thorns damage back at the attacker. Shared default via {@link #hurtEntity}. */
+    default void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
+        hurtEntity(attacker, level, attacker.damageSources().thorns(mob), reflected);
+    }
 
-    /** Ignites the target for the given seconds. */
-    void ignite(LivingEntity target, int seconds);
+    /** Hurts a living entity from an explosion source. Shared default via {@link #hurtEntity}. */
+    default void hurtFromExplosion(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
+        hurtEntity(living, level, source, amount);
+    }
+
+    /** Ignites the target for the given seconds. Shared default: the call is version-stable. */
+    default void ignite(LivingEntity target, int seconds) {
+        target.igniteForSeconds(seconds);
+    }
 
     /**
      * Registers the HURT trigger against the version's damage event.
@@ -270,12 +301,25 @@ public interface PlatformHooks {
      */
     default void registerAttachments() {}
 
+    /**
+     * The adapter's persistent plain-stamp attachment type. Shared defaults
+     * below own the read/write/clear boilerplate; only the type creation
+     * (identifier class differs per version) stays in each adapter.
+     */
+    AttachmentType<Boolean> plainStampType();
+
     /** True when the mob carries the invisible plain stamp in its entity data. */
-    boolean hasPlainStamp(Mob mob);
+    default boolean hasPlainStamp(Mob mob) {
+        return PlainStamp.isPlain(mob.getAttachedOrElse(plainStampType(), Boolean.FALSE));
+    }
 
     /** Writes the invisible plain stamp into the mob's entity saved data. */
-    void markPlain(Mob mob);
+    default void markPlain(Mob mob) {
+        mob.setAttached(plainStampType(), PlainStamp.MARKER);
+    }
 
     /** Clears the plain stamp when a powered assignment converts the mob. */
-    void clearPlainStamp(Mob mob);
+    default void clearPlainStamp(Mob mob) {
+        mob.removeAttached(plainStampType());
+    }
 }
