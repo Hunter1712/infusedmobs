@@ -6,6 +6,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 
@@ -226,12 +228,48 @@ public final class ModConfig {
     static Instance parseOrNull(String json) {
         if (json == null) return null;
         try {
-            return GSON.fromJson(json, Instance.class);
+            JsonElement root = JsonParser.parseString(json);
+            if (!root.isJsonObject()) return null;
+            JsonObject object = root.getAsJsonObject();
+            // Per-field salvage: a wrong-typed section or list inside an
+            // otherwise valid object reads as missing (backfill + clamp give
+            // it the default) instead of discarding the whole file. Only
+            // unparseable JSON and non-object roots take the repair path.
+            salvageSections(object, "cinder", "shade", "doom", "void", "abilities");
+            salvageLists(object, "worldBlacklist", "mobBlacklist", "disabledAbilities");
+            JsonElement abilities = object.get("abilities");
+            if (abilities != null && abilities.isJsonObject()) {
+                salvageSections(abilities.getAsJsonObject(),
+                        "bane", "chill", "decay", "hex", "hellfire", "vitriol", "siphon",
+                        "thorns", "ward", "frenzy", "wraith", "blight", "rupture",
+                        "combust", "bequest");
+            }
+            return GSON.fromJson(object, Instance.class);
         } catch (RuntimeException malformed) {
             // RuntimeException covers parsers that escape Gson's own wrapping
             // (e.g. NumberFormatException from a numeric field) — a corrupt
             // file must take the repair path, never crash the caller.
             return null;
+        }
+    }
+
+    /** Removes wrong-typed section values so they read as missing sections. */
+    private static void salvageSections(JsonObject object, String... keys) {
+        for (String key : keys) {
+            JsonElement value = object.get(key);
+            if (value != null && !value.isJsonNull() && !value.isJsonObject()) {
+                object.remove(key);
+            }
+        }
+    }
+
+    /** Removes wrong-typed list values so they read as missing lists. */
+    private static void salvageLists(JsonObject object, String... keys) {
+        for (String key : keys) {
+            JsonElement value = object.get(key);
+            if (value != null && !value.isJsonNull() && !value.isJsonArray()) {
+                object.remove(key);
+            }
         }
     }
 
@@ -703,23 +741,29 @@ public final class ModConfig {
             String trimmed = trimmedEntry(id);
             if (trimmed == null) return false;
             if (trimmed.equals("*")) return true;
-            // Ids never contain whitespace — a greedy command remainder with
-            // spaces (e.g. `backrooms:* junk`) is a typo, not an id.
-            for (int i = 0; i < trimmed.length(); i++) {
-                if (Character.isWhitespace(trimmed.charAt(i))) return false;
-            }
-            // Exact ids keep the historical rule — one colon with non-empty
-            // halves — plus a star check so partial wildcards
-            // (e.g. `backrooms:level*`, `*:overworld`) are dropped.
-            // Extra colons (e.g. `a:b:c`) are dropped too: no real dimension
-            // or entity id contains them, so they could never match.
+            // One colon with non-empty halves (extra colons never match a
+            // real id), and both halves in the lowercase resource-id
+            // charset — ids are lowercase and matching is case-sensitive,
+            // so `Minecraft:Overworld` or `minecraft:overworld!` could
+            // never match and must be refused instead of saved inert.
             int colon = trimmed.indexOf(':');
             if (colon <= 0 || colon >= trimmed.length() - 1) return false;
             if (trimmed.indexOf(':', colon + 1) != -1) return false;
             String namespace = trimmed.substring(0, colon);
             String path = trimmed.substring(colon + 1);
-            if (namespace.contains("*")) return false;
-            return path.equals("*") || !path.contains("*");
+            if (!isResourceIdPart(namespace, false)) return false;
+            return path.equals("*") || isResourceIdPart(path, true);
+        }
+
+        /** Lowercase resource-id charset: namespace {@code [a-z0-9_.-]}, path also {@code /}. */
+        private static boolean isResourceIdPart(String part, boolean path) {
+            for (int i = 0; i < part.length(); i++) {
+                char c = part.charAt(i);
+                boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                        || c == '_' || c == '-' || c == '.' || (path && c == '/');
+                if (!ok) return false;
+            }
+            return !part.isEmpty();
         }
 
         /** Health/XP multiplier ceiling — far above any sane tuning, low enough to avoid overflow. */

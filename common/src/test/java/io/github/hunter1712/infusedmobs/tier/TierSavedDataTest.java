@@ -207,6 +207,90 @@ class TierSavedDataTest {
                 "missing rolls must decode to empty store");
     }
 
+    // ========================================
+    // Per-entry leniency: one corrupt entry loses only itself
+    // ========================================
+
+    private static JsonObject rollJson(String kind, String tier, String... abilityIds) {
+        JsonObject json = new JsonObject();
+        json.addProperty("kind", kind);
+        if (tier != null) {
+            json.addProperty("tier", tier);
+        }
+        JsonArray ids = new JsonArray();
+        for (String id : abilityIds) {
+            ids.add(id);
+        }
+        json.add("abilityIds", ids);
+        return json;
+    }
+
+    private static TierSavedData decodeStore(JsonObject rolls) {
+        JsonObject json = new JsonObject();
+        json.add("rolls", rolls);
+        return TierSavedData.CODEC.decode(JsonOps.INSTANCE, json).getOrThrow().getFirst();
+    }
+
+    @Test
+    void badUuidKeyLosesOnlyItsEntry() {
+        java.util.UUID goodId = java.util.UUID.randomUUID();
+        JsonObject rolls = new JsonObject();
+        rolls.add("not-a-uuid", rollJson("tiered", "DOOM", "bane"));
+        rolls.add(goodId.toString(), rollJson("tiered", "SHADE", "hex"));
+
+        TierSavedData decoded = decodeStore(rolls);
+
+        assertEquals(new Rolled.Tiered(MobTier.SHADE, List.of("hex")), decoded.getRolled(goodId));
+    }
+
+    @Test
+    void numericAbilityIdLosesOnlyItsEntry() {
+        java.util.UUID badId = java.util.UUID.randomUUID();
+        java.util.UUID goodId = java.util.UUID.randomUUID();
+        JsonObject badEntry = rollJson("tiered", "DOOM");
+        badEntry.getAsJsonArray("abilityIds").add(42);
+        JsonObject rolls = new JsonObject();
+        rolls.add(badId.toString(), badEntry);
+        rolls.add(goodId.toString(), rollJson("split", "CINDER", "ward"));
+
+        TierSavedData decoded = decodeStore(rolls);
+
+        assertEquals(null, decoded.getRolled(badId));
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("ward")), decoded.getRolled(goodId));
+    }
+
+    @Test
+    void nonStringKindLosesOnlyItsEntry() {
+        java.util.UUID badId = java.util.UUID.randomUUID();
+        java.util.UUID goodId = java.util.UUID.randomUUID();
+        JsonObject badEntry = rollJson("tiered", "DOOM", "bane");
+        badEntry.addProperty("kind", 42);
+        JsonObject rolls = new JsonObject();
+        rolls.add(badId.toString(), badEntry);
+        rolls.add(goodId.toString(), rollJson("tiered", "SHADE", "hex"));
+
+        TierSavedData decoded = decodeStore(rolls);
+
+        assertEquals(null, decoded.getRolled(badId));
+        assertEquals(new Rolled.Tiered(MobTier.SHADE, List.of("hex")), decoded.getRolled(goodId));
+    }
+
+    @Test
+    void nonStringTierLosesOnlyItsEntry() {
+        java.util.UUID badId = java.util.UUID.randomUUID();
+        java.util.UUID goodId = java.util.UUID.randomUUID();
+        JsonObject badEntry = rollJson("tiered", "DOOM", "bane");
+        badEntry.addProperty("tier", 42);
+        JsonObject rolls = new JsonObject();
+        rolls.add(badId.toString(), badEntry);
+        rolls.add(goodId.toString(), rollJson("tiered", "SHADE", "hex"));
+
+        TierSavedData decoded = decodeStore(rolls);
+
+        assertEquals(null, decoded.getRolled(badId));
+        assertEquals(new Rolled.Tiered(MobTier.SHADE, List.of("hex")), decoded.getRolled(goodId));
+    }
+
     @Test
     void splitCopyKeepsParentTierButNeverBecomesTieredAfterReload() {
         java.util.UUID id = java.util.UUID.randomUUID();

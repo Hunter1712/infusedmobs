@@ -265,6 +265,21 @@ class ModConfigClampTest {
     }
 
     @Test
+    void uppercaseAndBadCharEntriesAreDroppedWithWarnings() {
+        var instance = InstanceBuilder.valid()
+                .blacklist(List.of("Minecraft:Overworld", "minecraft:the_end"))
+                .mobBlacklist(List.of("minecraft:spider!", "minecraft:spider"))
+                .multipliers(java.util.Map.of("Minecraft:Overworld", 2.0, "minecraft:the_nether", 1.5))
+                .build();
+
+        ModConfig.Instance fixed = clamped(instance);
+        assertEquals(List.of("minecraft:the_end"), fixed.worldBlacklist());
+        assertEquals(List.of("minecraft:spider"), fixed.mobBlacklist());
+        assertEquals(java.util.Map.of("minecraft:the_nether", 1.5), fixed.worldChanceMultipliers());
+        assertEquals(3, clampWarnings(instance).size());
+    }
+
+    @Test
     void validValuesPassThroughUntouched() {
         ModConfig.Instance defaults = ModConfig.Instance.defaults();
 

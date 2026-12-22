@@ -333,6 +333,14 @@ class ModConfigTest {
         assertFalse(ModConfig.Instance.isValidBlacklistEntry("back rooms:level"));
         assertFalse(ModConfig.Instance.isValidBlacklistEntry(""));
         assertFalse(ModConfig.Instance.isValidBlacklistEntry(null));
+        // Resource ids are lowercase-only; an uppercase or bad-character entry
+        // can never match a real dimension/entity id (matching is
+        // case-sensitive), so it must be refused at validation.
+        assertFalse(ModConfig.Instance.isValidBlacklistEntry("Minecraft:Overworld"));
+        assertFalse(ModConfig.Instance.isValidBlacklistEntry("minecraft:Overworld"));
+        assertFalse(ModConfig.Instance.isValidBlacklistEntry("minecraft:overworld!"));
+        assertFalse(ModConfig.Instance.isValidBlacklistEntry("MINECRAFT:*"));
+        assertTrue(ModConfig.Instance.isValidBlacklistEntry("my_mod-1.2:path/with-dash_1"));
     }
 
     @Test

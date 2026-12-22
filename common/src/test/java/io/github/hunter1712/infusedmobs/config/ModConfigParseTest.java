@@ -75,6 +75,65 @@ class ModConfigParseTest {
     }
 
     @Test
+    void wrongTypedSectionSalvagesRestOfFileWithFieldNull() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"cinder\":42,"
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
+
+        assertNotNull(parsed);
+        assertNull(parsed.cinder());
+        assertEquals(Integer.valueOf(42), parsed.abilities().bane().durationTicks());
+    }
+
+    @Test
+    void wrongTypedAbilitiesSectionSalvagesRestOfFileWithFieldNull() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"abilities\":\"oops\","
+                        + "\"cinder\":{\"spawnChance\":0.5}}");
+
+        assertNotNull(parsed);
+        assertNull(parsed.abilities());
+        assertEquals(0.5, parsed.cinder().spawnChance());
+    }
+
+    @Test
+    void wrongTypedAbilitySubsectionSalvagesRestOfFileWithFieldNull() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"abilities\":{\"bane\":42,"
+                        + "\"ward\":{\"durationTicks\":7}}}");
+
+        assertNotNull(parsed);
+        assertNull(parsed.abilities().bane());
+        assertEquals(Integer.valueOf(7), parsed.abilities().ward().durationTicks());
+    }
+
+    @Test
+    void wrongTypedListSalvagesRestOfFileWithFieldNull() {
+        ModConfig.Instance parsed = ModConfig.parseOrNull(
+                "{\"worldBlacklist\":\"minecraft:overworld\","
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
+
+        assertNotNull(parsed);
+        assertNull(parsed.worldBlacklist());
+        assertEquals(Integer.valueOf(42), parsed.abilities().bane().durationTicks());
+
+        ModConfig.Instance parsedObjectList = ModConfig.parseOrNull(
+                "{\"mobBlacklist\":{\"id\":\"minecraft:spider\"},"
+                        + "\"abilities\":{\"bane\":{\"durationTicks\":42}}}");
+
+        assertNotNull(parsedObjectList);
+        assertNull(parsedObjectList.mobBlacklist());
+        assertEquals(Integer.valueOf(42), parsedObjectList.abilities().bane().durationTicks());
+    }
+
+    @Test
+    void nonObjectRootsParseToNull() {
+        assertNull(ModConfig.parseOrNull("[]"));
+        assertNull(ModConfig.parseOrNull("42"));
+        assertNull(ModConfig.parseOrNull("\"text\""));
+    }
+
+    @Test
     void stringInCombustFieldFallsBackToNullInsteadOfThrowing() {
         ModConfig.Instance parsed = ModConfig.parseOrNull(
                 "{\"abilities\":{\"combust\":{\"explosionPower\":\"boom\",\"baseDamage\":2.0}}}");

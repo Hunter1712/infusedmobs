@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameRules;
 
+import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 
 /**
@@ -52,19 +53,25 @@ public final class ModGameRules {
         }
     }
 
-    /** Runs the callback when the master switch is turned on; polls because this version has no game-rule event. */
+    /**
+     * Runs the callback when the master switch is turned on; polls because
+     * this version has no game-rule event. The previous server is held
+     * weakly: this callback is registered for the life of the process, so a
+     * strong reference would pin an exited singleplayer world in memory.
+     */
     public static void onEnabledTurnedOn(Consumer<MinecraftServer> callback) {
         class Previous {
-            MinecraftServer server;
+            WeakReference<MinecraftServer> server;
             boolean enabled;
         }
         Previous previous = new Previous();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             boolean enabled = isEnabled(server);
-            if (previous.server == server && enabled && !previous.enabled) {
+            MinecraftServer previousServer = previous.server == null ? null : previous.server.get();
+            if (previousServer == server && enabled && !previous.enabled) {
                 callback.accept(server);
             }
-            previous.server = server;
+            previous.server = new WeakReference<>(server);
             previous.enabled = enabled;
         });
     }

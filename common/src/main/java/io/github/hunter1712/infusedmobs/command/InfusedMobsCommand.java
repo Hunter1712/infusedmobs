@@ -347,6 +347,14 @@ public final class InfusedMobsCommand {
             source.sendFailure(Component.literal("§cThat entity type is not registered."));
             return 0;
         }
+        // Adding a non-monster type would persist a forever-inert entry:
+        // natural infusion never evaluates non-MONSTER categories. Removal
+        // stays allowed so inert entries already on disk can be cleared.
+        if (add && !isNaturalMonster(entityType.getCategory())) {
+            source.sendFailure(Component.literal(
+                    "§c" + entityId + " is not a monster type — only monster types can be added to the Mob Blacklist."));
+            return 0;
+        }
 
         ModConfig.Instance current = ModConfig.get();
         BlacklistEdit.Result edited = BlacklistEdit.edit(current.mobBlacklist(), entityId, add);

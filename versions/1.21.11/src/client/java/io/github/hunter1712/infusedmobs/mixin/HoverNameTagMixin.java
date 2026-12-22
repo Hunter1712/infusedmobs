@@ -36,10 +36,9 @@ public abstract class HoverNameTagMixin {
 
     private static final double HOVER_REACH = 32.0;
 
-    // One pick per eye/view/level/tick: shouldShowName runs per mob per
-    // frame, but mobs and blocks move per tick (vanilla's own pick cadence).
-    private static Vec3 pickEye;
-    private static Vec3 pickDir;
+    // One pick per level/tick: shouldShowName runs per mob per frame, but
+    // mobs and blocks move per tick (vanilla's own pick cadence), so camera
+    // panning within a tick reuses the pick instead of rescanning.
     // Weak: a strong level/mob here would pin the last world after disconnect.
     private static WeakReference<Level> pickLevel;
     private static int pickTick;
@@ -57,16 +56,13 @@ public abstract class HoverNameTagMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.level == null) return false;
         LocalPlayer player = mc.player;
-        Vec3 eye = player.getEyePosition();
-        Vec3 dir = player.getViewVector(1.0f);
         Level pickedLevel = pickLevel == null ? null : pickLevel.get();
         Mob pickedMob = pickMob == null ? null : pickMob.get();
-        if (eye.equals(pickEye) && dir.equals(pickDir) && mc.level == pickedLevel
-                && player.tickCount == pickTick) {
+        if (mc.level == pickedLevel && player.tickCount == pickTick) {
             return pickedMob == entity;
         }
-        pickEye = eye;
-        pickDir = dir;
+        Vec3 eye = player.getEyePosition();
+        Vec3 dir = player.getViewVector(1.0f);
         pickLevel = new WeakReference<>(mc.level);
         pickTick = player.tickCount;
         pickMob = new WeakReference<>(hoveredMob(mc, player, eye, dir));

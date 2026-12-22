@@ -42,6 +42,7 @@ Manages the **World Blacklist** — dimensions where the mod is disabled: no new
 Manages the **Mob Blacklist** — entity types excluded from *natural* infusion. Blacklisted types always spawn vanilla.
 
 - `<entity>` is an entity type id such as `minecraft:spider`; tab-completion offers infusable hostile types. Namespace wildcards (`spiders:*`) are config-file only — the command accepts exact ids.
+- `mob add` refuses non-monster types (such as a villager): natural infusion only ever evaluates monster-category types, so a blacklist entry for one could never take effect. `mob remove` accepts any type, so stale entries can still be cleared.
 - **`/infusedmobs summon` bypasses this list** — it is explicit operator intent, so you can still summon a blacklisted type as an Infused Mob.
 - Changes are persisted to `mobBlacklist` in the config immediately. No restart is needed. Like the World Blacklist, this applies on first evaluation only: mobs already judged keep their verdict and keep firing, and newly spawned mobs of that type are judged plain forever.
 

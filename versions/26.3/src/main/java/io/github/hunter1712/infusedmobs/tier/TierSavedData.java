@@ -1,6 +1,9 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.UUIDUtil;
@@ -11,6 +14,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 import net.minecraft.server.level.ServerLevel;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,15 +68,57 @@ public final class TierSavedData extends SavedData {
         ).apply(instance, (kind, tierName, abilityIds) -> new DTO(kind, tierName.orElse(null), abilityIds))
         ).xmap(DTO::toRolled, DTO::fromRolled);
 
-    static final Codec<TierSavedData> CODEC = RecordCodecBuilder.<TierSavedData>create(instance ->
+    /**
+     * Strict map codec, kept for encoding (encoding never fails). Decoding
+     * goes through {@link #CODEC} instead so one corrupt entry cannot lose
+     * every roll in the dimension.
+     */
+    private static final Codec<TierSavedData> STRICT_CODEC = RecordCodecBuilder.<TierSavedData>create(instance ->
             instance.group(
-                    // Lenient: missing rolls defaults to empty (matches NBT shims which
-                    // return an empty store when the tag is absent, e.g. fresh worlds).
                     Codec.unboundedMap(UUIDUtil.STRING_CODEC, ROLLED_CODEC)
                             .optionalFieldOf("rolls", Map.of())
                             .forGetter(savedData -> savedData.store.snapshot())
             ).apply(instance, TierSavedData::new)
     );
+
+    /**
+     * Store codec with per-entry lenient decoding, mirroring the 1.21.1 NBT
+     * loader: the rolls map is read loosely and converted entry by entry —
+     * an unparseable UUID key or a wrongly-typed entry (numeric ability id,
+     * non-string kind/tier) loses only its own roll, while every other
+     * entry decodes exactly as before (unknown kind/tier still degrades
+     * inside {@link Rolled#decode}). Missing or non-map rolls decode to an
+     * empty store. Encoding delegates to {@link #STRICT_CODEC}.
+     */
+    static final Codec<TierSavedData> CODEC = new Codec<>() {
+
+        @Override
+        public <T> DataResult<Pair<TierSavedData, T>> decode(DynamicOps<T> ops, T input) {
+            Map<UUID, Rolled> rolls = new LinkedHashMap<>();
+            ops.getMap(input).result().ifPresent(root -> {
+                T rollsValue = root.get("rolls");
+                if (rollsValue == null) return;
+                ops.getMap(rollsValue).result().ifPresent(entries -> entries.entries().forEach(entry -> {
+                    String key = ops.getStringValue(entry.getFirst()).result().orElse(null);
+                    if (key == null) return;
+                    UUID uuid;
+                    try {
+                        uuid = UUID.fromString(key);
+                    } catch (IllegalArgumentException badKey) {
+                        return;
+                    }
+                    ROLLED_CODEC.decode(ops, entry.getSecond()).result()
+                            .ifPresent(pair -> rolls.put(uuid, pair.getFirst()));
+                }));
+            });
+            return DataResult.success(Pair.of(new TierSavedData(rolls), input));
+        }
+
+        @Override
+        public <T> DataResult<T> encode(TierSavedData input, DynamicOps<T> ops, T prefix) {
+            return STRICT_CODEC.encode(input, ops, prefix);
+        }
+    };
 
     public static final SavedDataType<TierSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath("infusedmobs", "tiers"),

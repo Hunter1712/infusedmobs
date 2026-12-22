@@ -207,7 +207,7 @@ Entity type ids that are judged plain on **first evaluation** only.
 
 The same wildcard shapes work here (`spiders:*` covers every type under that namespace), set via the config file.
 
-Both lists accept vanilla or modded ids. Entries are trimmed, blanks are dropped, duplicates are collapsed (first occurrence kept), and ids that aren't shaped `namespace:path`, `namespace:*` or `*` — including partial patterns (`backrooms:level*`), extra colons (`a:b:c`) and entries with spaces — are dropped with a warning.
+Both lists accept vanilla or modded ids. Entries are trimmed, blanks are dropped, duplicates are collapsed (first occurrence kept), and ids that aren't shaped `namespace:path`, `namespace:*` or `*` — including partial patterns (`backrooms:level*`), extra colons (`a:b:c`), entries with spaces, and anything outside the lowercase resource-id charset (letters `a–z`, digits, `_`, `-`, `.` in the namespace, also `/` in the path; e.g. `Minecraft:Overworld` or `minecraft:overworld!` can never match a real id) — are dropped with a warning. Matching is case-sensitive, so uppercase entries are always refused rather than saved inert.
 
 ## Ability Blacklist
 
@@ -249,14 +249,15 @@ Ability ids excluded from **future acquisition**. A disabled ability is never dr
 
 On load (at startup and on `/infusedmobs reload`) the config is **repaired rather than discarded**:
 
-1. **Malformed JSON** (unparseable) → the file is moved to `infusedmobs.json.bak` and a fresh default file is written; an existing backup is never overwritten, so the next one becomes `infusedmobs.json.bak.1`, then `.bak.2`, and so on. A file that cannot be read (I/O error) is left untouched and defaults are used in memory; config-changing commands will not write to disk until a load succeeds.
+1. **Malformed JSON** (unparseable) → the file is moved to `infusedmobs.json.bak` and a fresh default file is written; an existing backup is never overwritten, so the next one becomes `infusedmobs.json.bak.1`, then `.bak.2`, and so on. A non-object root (a bare array, number or string instead of a JSON object) takes this same backup path. A file that cannot be read (I/O error) is left untouched and defaults are used in memory; config-changing commands will not write to disk until a load succeeds.
 2. **Valid JSON** → every out-of-range value is **clamped to its nearest bound**, with one warning per fix in the log. For example:
    - `spawnChance` above `1` clamps to `1.0`; a negative value clamps to `0.0`; missing, `NaN` or a wrong type falls back to that tier's default chance. An explicit `0` stays `0` and disables that Tier.
    - `abilityCount` clamps into `1 … 15`.
    - multipliers below `1.0` clamp to `1.0`; above `1000` (including infinity) clamp to `1000`.
    - per-Ability numbers clamp to their own rails (see the tables above); `tickIntervalTicks` to `1 … 1200`, `summonRangeBlocks` to `1 … 100`.
    - A number written with the wrong type (for example `"spawnChance": "high"`) reads as missing and takes that field's default; the rest of the file is kept.
-   - malformed blacklist ids are dropped (anything not shaped `namespace:path`, `namespace:*` or `*`).
+   - A whole section or list written with the wrong type (for example `"cinder": 42`, `"abilities": "oops"` or `"worldBlacklist": "minecraft:overworld"`) also reads as missing and takes that field's default — one mistyped section never discards the rest of the file. Only unparseable JSON and non-object roots (see 1 above) replace the whole file.
+   - malformed blacklist ids are dropped (anything not shaped `namespace:path`, `namespace:*` or `*` in the lowercase resource-id charset).
    - `disabledAbilities` ids not registered in the live Ability pool are dropped with a warning; valid ids are kept.
    - `worldChanceMultipliers` drops malformed dimension ids and non-numeric values, clamps each value into `0.0 … 10.0`, and treats `NaN` as the neutral `1.0`.
 3. **Missing fields** (e.g. an older config) are **backfilled from defaults**, so your existing tier edits survive an upgrade. Unknown or removed fields (such as the old shared `hurtEffectDuration` / `tickEffectDuration` fields and `showAnnouncements`) are ignored.
