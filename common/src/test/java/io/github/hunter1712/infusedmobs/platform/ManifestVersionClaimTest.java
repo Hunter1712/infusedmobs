@@ -37,27 +37,22 @@ class ManifestVersionClaimTest {
     private static final String MAIN_JAVA = "src/main/java/io/github/hunter1712/infusedmobs/";
     private static final String CLIENT_JAVA = "src/client/java/io/github/hunter1712/infusedmobs/";
 
+    /** One byte-identical copy group: a path inside each folder, and the folders holding it. */
+    private record CopyGroup(String path, List<String> generations) {}
+
     /**
      * Byte-identical copy groups: copies of one Shim must stay copies
      * (ADR-0007), so a fix landing in only some folders fails here.
      * Deliberate divergence means editing this list — the intended friction.
      */
-    private static final List<List<String>> IDENTICAL_COPIES = List.of(
-            List.of("26.2", "26.3"),
-            List.of("26.2", "26.3", "26.4"),
-            List.of("26.2", "26.3"),
-            List.of("1.21.11", "26.2", "26.3", "26.4"),
-            List.of("1.21.1", "1.21.11"),
-            List.of("26.2", "26.3", "26.4"));
-
-    /** Relative path inside each folder for the group at the same index in {@link #IDENTICAL_COPIES}. */
-    private static final List<String> IDENTICAL_COPY_PATHS = List.of(
-            MAIN_JAVA + "platform/VersionPlatform.java",
-            MAIN_JAVA + "tier/TierSavedData.java",
-            MAIN_JAVA + "gamerules/ModGameRules.java",
-            CLIENT_JAVA + "mixin/HoverNameTagMixin.java",
-            "build.gradle",
-            "build.gradle");
+    private static final List<CopyGroup> IDENTICAL_COPIES = List.of(
+            new CopyGroup(MAIN_JAVA + "platform/VersionPlatform.java", List.of("26.2", "26.3")),
+            new CopyGroup(MAIN_JAVA + "tier/TierSavedData.java", List.of("26.2", "26.3", "26.4")),
+            new CopyGroup(MAIN_JAVA + "gamerules/ModGameRules.java", List.of("26.2", "26.3")),
+            new CopyGroup(CLIENT_JAVA + "mixin/HoverNameTagMixin.java",
+                    List.of("1.21.11", "26.2", "26.3", "26.4")),
+            new CopyGroup("build.gradle", List.of("1.21.1", "1.21.11")),
+            new CopyGroup("build.gradle", List.of("26.2", "26.3", "26.4")));
 
     /** Versioned Source Sets live under this folder; the folder name is the game version. */
     private static final String VERSIONED_ROOT = "versions";
@@ -141,8 +136,7 @@ class ManifestVersionClaimTest {
                     COMPATIBILITY_LEVEL);
             String javaClaim = captureOrNullFile(subproject.resolve("src/main/resources/fabric.mod.json"),
                     JAVA_CLAIM);
-            if ((release != null || compat != null || javaClaim != null)
-                    && !(release != null && release.equals(compat) && release.equals(javaClaim))) {
+            if (!(release != null && release.equals(compat) && release.equals(javaClaim))) {
                 drift.add(generation + ": Java level drift — build.gradle release '" + release
                         + "', mixins compatibilityLevel 'JAVA_" + compat
                         + "', manifest java claim '>=" + javaClaim + "' must all agree");
@@ -159,18 +153,10 @@ class ManifestVersionClaimTest {
             }
             // The matrix JDK must match the generation's compile release:
             // too old cannot compile it, too new smokes a different runtime.
-            String release = captureOrNullFile(root.resolve(VERSIONED_ROOT).resolve(generation)
-                    .resolve("build.gradle"), JAVA_RELEASE);
-            if (release != null) {
-                Pattern matrixJdk = Pattern.compile("(?m)^\\s*-\\s*project:\\s*"
-                        + Pattern.quote(generation) + "\\s*\\n\\s*java:\\s*(\\d+)");
-                String ciJdk = captureOrNull(ci, matrixJdk);
-                if (!release.equals(ciJdk)) {
-                    drift.add(generation + ": CI matrix must run JDK " + release
-                            + " (build.gradle release) but declares '" + ciJdk + "'");
-                }
-            }
+            checkMatrixJdk(ci, drift, generation, root.resolve(VERSIONED_ROOT).resolve(generation)
+                    .resolve("build.gradle"));
         }
+        checkMatrixJdk(ci, drift, "common", root.resolve("common/build.gradle"));
 
         // settings.gradle must map each project onto its own folder; a swap
         // silently builds one version's sources under another's name.
@@ -194,40 +180,57 @@ class ManifestVersionClaimTest {
         // minecraft/fabric-api versions there.
         Path commonBuild = root.resolve("common/build.gradle");
         Path rootProperties = root.resolve("gradle.properties");
-        if (Files.isRegularFile(commonBuild) && Files.isRegularFile(rootProperties)) {
-            String reference = captureOrNull(Files.readString(commonBuild), REFERENCE_SHIM);
-            if (reference != null) {
-                Path referenceProperties = root.resolve(VERSIONED_ROOT).resolve(reference)
-                        .resolve("gradle.properties");
-                if (Files.isRegularFile(referenceProperties)) {
-                    Properties rootProps = loadProperties(rootProperties);
-                    Properties referenceProps = loadProperties(referenceProperties);
-                    for (String key : referenceProps.stringPropertyNames()) {
-                        if (!referenceProps.getProperty(key).equals(rootProps.getProperty(key))) {
-                            drift.add(reference + ": root gradle.properties '" + key + "' ('"
-                                    + rootProps.getProperty(key) + "') must equal the Reference Shim folder's '"
-                                    + referenceProps.getProperty(key) + "'");
-                        }
-                    }
+        String reference = captureOrNullFile(commonBuild, REFERENCE_SHIM);
+        Path referenceProperties = reference == null ? null : root.resolve(VERSIONED_ROOT).resolve(reference)
+                .resolve("gradle.properties");
+        if (reference == null || !Files.isRegularFile(rootProperties)
+                || !Files.isRegularFile(referenceProperties)) {
+            drift.add("root gradle.properties must equal the Reference Shim folder's properties"
+                    + " (common must name its Reference Shim folder and both property files must exist)");
+        } else {
+            Properties rootProps = loadProperties(rootProperties);
+            Properties referenceProps = loadProperties(referenceProperties);
+            for (String key : referenceProps.stringPropertyNames()) {
+                if (!referenceProps.getProperty(key).equals(rootProps.getProperty(key))) {
+                    drift.add(reference + ": root gradle.properties '" + key + "' ('"
+                            + rootProps.getProperty(key) + "') must equal the Reference Shim folder's '"
+                            + referenceProps.getProperty(key) + "'");
                 }
             }
         }
 
         // Byte-identical Shim copies and build files must not drift apart.
-        for (int group = 0; group < IDENTICAL_COPIES.size(); group++) {
-            checkIdenticalCopies(root, drift, IDENTICAL_COPY_PATHS.get(group), IDENTICAL_COPIES.get(group));
+        for (CopyGroup group : IDENTICAL_COPIES) {
+            checkIdenticalCopies(root, drift, group.path(), group.generations());
         }
         checkHoverDescriptor(root, drift);
         return drift;
     }
 
-    /** Flags every copy that differs from the group's first copy; skips incomplete groups. */
+    /** The CI matrix JDK for one project must equal its build.gradle compile release. */
+    private static void checkMatrixJdk(String ci, List<String> drift, String project,
+                                       Path buildGradle) throws IOException {
+        String release = captureOrNullFile(buildGradle, JAVA_RELEASE);
+        Pattern matrixJdk = Pattern.compile("(?m)^\\s*-\\s*project:\\s*"
+                + Pattern.quote(project) + "\\s*\\n\\s*java:\\s*(\\d+)");
+        String ciJdk = captureOrNull(ci, matrixJdk);
+        if (release == null || !release.equals(ciJdk)) {
+            drift.add(project + ": CI matrix must run JDK " + release
+                    + " (build.gradle release) but declares '" + ciJdk + "'");
+        }
+    }
+
+    /** Flags missing copies and every copy that differs from the group's first copy. */
     private static void checkIdenticalCopies(Path root, List<String> drift, String relativePath,
                                              List<String> generations) throws IOException {
         List<byte[]> copies = new ArrayList<>();
         for (String generation : generations) {
             Path file = root.resolve(VERSIONED_ROOT).resolve(generation).resolve(relativePath);
-            if (!Files.isRegularFile(file)) return;
+            if (!Files.isRegularFile(file)) {
+                drift.add(relativePath + ": copy missing in " + generation
+                        + "; identical copies must exist in every folder of the group " + generations);
+                return;
+            }
             copies.add(Files.readAllBytes(file));
         }
         for (int i = 1; i < generations.size(); i++) {
@@ -250,7 +253,10 @@ class ManifestVersionClaimTest {
         String relativePath = CLIENT_JAVA + "mixin/HoverNameTagMixin.java";
         Path legacy = root.resolve(VERSIONED_ROOT).resolve("1.21.1").resolve(relativePath);
         Path modern = root.resolve(VERSIONED_ROOT).resolve("26.4").resolve(relativePath);
-        if (!Files.isRegularFile(legacy) || !Files.isRegularFile(modern)) return;
+        if (!Files.isRegularFile(legacy) || !Files.isRegularFile(modern)) {
+            drift.add(relativePath + ": hover copies must exist in both 1.21.1 and 26.4");
+            return;
+        }
         String legacyText = Files.readString(legacy);
         String modernText = Files.readString(modern);
         if (!normalizeHoverDescriptor(legacyText).equals(normalizeHoverDescriptor(modernText))) {

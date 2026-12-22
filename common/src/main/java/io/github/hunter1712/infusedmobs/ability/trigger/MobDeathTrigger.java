@@ -85,6 +85,7 @@ public final class MobDeathTrigger {
         }
         if (failure instanceof RuntimeException runtime) throw runtime;
         if (failure instanceof Error error) throw error;
+        if (failure != null) throw new RuntimeException(failure);
     }
 
     /** One death's fire-plus-cleanup unit, gate decision captured at death time. */
@@ -93,17 +94,16 @@ public final class MobDeathTrigger {
         /** Runs fire (when gated on) then always cleanup; returns the first failure, or null. */
         Throwable run() {
             Throwable failure = null;
-            if (gateActive) {
-                try {
-                    fireDeath.run();
-                } catch (RuntimeException | Error thrown) {
-                    failure = thrown;
-                }
-            }
             try {
-                cleanup.run();
-            } catch (RuntimeException | Error thrown) {
-                if (failure == null) failure = thrown;
+                if (gateActive) fireDeath.run();
+            } catch (Throwable thrown) {
+                failure = thrown;
+            } finally {
+                try {
+                    cleanup.run();
+                } catch (Throwable thrown) {
+                    if (failure == null) failure = thrown;
+                }
             }
             return failure;
         }

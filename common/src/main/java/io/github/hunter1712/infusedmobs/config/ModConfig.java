@@ -22,12 +22,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * JSON-driven config loaded from {@code config/infusedmobs.json}.
@@ -235,14 +237,18 @@ public final class ModConfig {
             // otherwise valid object reads as missing (backfill + clamp give
             // it the default) instead of discarding the whole file. Only
             // unparseable JSON and non-object roots take the repair path.
-            salvageSections(object, "cinder", "shade", "doom", "void", "abilities");
-            salvageLists(object, "worldBlacklist", "mobBlacklist", "disabledAbilities");
+            salvageWrongTyped(object, JsonElement::isJsonObject,
+                    "cinder", "shade", "doom", "void", "abilities");
+            salvageWrongTyped(object, JsonElement::isJsonArray,
+                    "worldBlacklist", "mobBlacklist", "disabledAbilities");
             JsonElement abilities = object.get("abilities");
             if (abilities != null && abilities.isJsonObject()) {
-                salvageSections(abilities.getAsJsonObject(),
-                        "bane", "chill", "decay", "hex", "hellfire", "vitriol", "siphon",
-                        "thorns", "ward", "frenzy", "wraith", "blight", "rupture",
-                        "combust", "bequest");
+                // Section names derive from the AbilityConfigs record so a
+                // new Ability section is salvaged without a second list here.
+                String[] abilitySections = Arrays.stream(AbilityConfigs.class.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getName)
+                        .toArray(String[]::new);
+                salvageWrongTyped(abilities.getAsJsonObject(), JsonElement::isJsonObject, abilitySections);
             }
             return GSON.fromJson(object, Instance.class);
         } catch (RuntimeException malformed) {
@@ -253,21 +259,11 @@ public final class ModConfig {
         }
     }
 
-    /** Removes wrong-typed section values so they read as missing sections. */
-    private static void salvageSections(JsonObject object, String... keys) {
+    /** Removes values whose shape is wrong for their field, so they read as missing. */
+    private static void salvageWrongTyped(JsonObject object, Predicate<JsonElement> validShape, String... keys) {
         for (String key : keys) {
             JsonElement value = object.get(key);
-            if (value != null && !value.isJsonNull() && !value.isJsonObject()) {
-                object.remove(key);
-            }
-        }
-    }
-
-    /** Removes wrong-typed list values so they read as missing lists. */
-    private static void salvageLists(JsonObject object, String... keys) {
-        for (String key : keys) {
-            JsonElement value = object.get(key);
-            if (value != null && !value.isJsonNull() && !value.isJsonArray()) {
+            if (value != null && !value.isJsonNull() && !validShape.test(value)) {
                 object.remove(key);
             }
         }
