@@ -55,7 +55,7 @@ _Avoid_: showNametags, Nametag Toggle
 ### Versioning
 
 **Versioned Source Set**:
-A per-generation Gradle subproject (`1.21.1`, `1.21.11`, `26.2`, `26.3`, `26.4`) plus `common` that holds shared code; each version compiles `common/src/main/java` plus its own shims and `fabric.mod.json`. The folder is named for the exact game version it builds and is smoke-tested against, and its jar loads only on that version via its `minecraft` predicate.
+A per-generation Gradle subproject (`1.21.1`, `1.21.11`, `26.2`, `26.3`, `26.4`) plus `common` that holds shared code; each version compiles `common/src/main/java` (and `common/src/client/java` into its client source set) plus its own shims and `fabric.mod.json`. The folder is named for the exact game version it builds and is smoke-tested against, and its jar loads only on that version via its `minecraft` predicate.
 _Avoid_: Version overlay, Chiseled source set
 
 **Shim**:

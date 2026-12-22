@@ -99,3 +99,17 @@ Player-visible behaviour on every supported version is unchanged.
   `VersionShimParityTest` replaced by direct seam tests
   (`TriggerRegistrationTest`, `MobTierTest.parse`, new `FuzzyMatcherTest`);
   the common-mixin metadata check stays (no behavioural seam replaces it).
+
+- 2026-12-22 (agent, post-review correction): Two-axis review findings
+  addressed in a follow-up commit — FakePlatform's new-primitive stubs now
+  fail fast instead of returning null/no-op, and the glossary's Versioned
+  Source Set entry names `common/src/client/java`. Accepted as-is: the
+  effect-id switch mapping stays per version (only the token wrapping is
+  shared; constant names diverge and common compiles against every
+  version), the recording overrides in FakePlatform stay (the new defaults
+  need live entities and remain compile-checked per version, as before),
+  and `mixinWiringStaysIntact` keeps its metadata reflection (no
+  behavioural seam replaces it). The trigger-registration coverage cited
+  above pre-dates this commit (`TriggerRegistrationTest` TICK/DEATH, the
+  parity suite's own HURT blocked test); this commit reused it rather
+  than adding it.

@@ -183,12 +183,13 @@ public final class FakePlatform implements PlatformHooks {
     @Override
     public Holder<MobEffect> effectHolder(String id) {
         // Unreachable: the fake overrides effectToken() with recording tokens.
-        return null;
+        throw new UnsupportedOperationException("fake overrides effectToken()");
     }
 
     @Override
     public void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
         // Unreachable: the fake overrides reflectThorns()/hurtFromExplosion() to record calls.
+        throw new UnsupportedOperationException("fake overrides reflectThorns()/hurtFromExplosion()");
     }
 
     @Override
@@ -246,7 +247,7 @@ public final class FakePlatform implements PlatformHooks {
     @Override
     public AttachmentType<Boolean> plainStampType() {
         // Unreachable: the fake owns its stamp set below instead of attached data.
-        return null;
+        throw new UnsupportedOperationException("fake overrides the plain-stamp operations");
     }
 
     @Override
