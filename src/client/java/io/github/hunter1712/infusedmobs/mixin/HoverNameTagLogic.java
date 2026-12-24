@@ -45,7 +45,8 @@ public final class HoverNameTagLogic {
      */
     public static Boolean hoverOverride(Entity entity) {
         if (entity instanceof Mob mob && mob.getCustomName() != null
-                && !mob.isCustomNameVisible()) {
+                && !mob.isCustomNameVisible()
+                && NametagPresentation.isModTag(mob.getCustomName().getString())) {
             return isHovered(entity);
         }
         return null;

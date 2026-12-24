@@ -468,22 +468,38 @@ public final class ModConfig {
                 statusSection("decay", AbilityConfigs::decay),
                 statusSection("hex", AbilityConfigs::hex),
                 new Section<>("hellfire", AbilityConfigs::hellfire, HELLFIRE_DEFAULT,
-                        AbilityConfigs::clampedHellfire,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.hellfire", HELLFIRE_DEFAULT, warnings)
+                                : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
+                                        section.fireSeconds(), 1, MAX_FIRE_SECONDS,
+                                        HELLFIRE_DEFAULT.fireSeconds(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new HellfireConfig(section.fireSeconds() != null
                                         ? section.fireSeconds() : fallback.fireSeconds())),
                 new Section<>("vitriol", AbilityConfigs::vitriol, VITRIOL_DEFAULT,
-                        AbilityConfigs::clampedVitriol,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.vitriol", VITRIOL_DEFAULT, warnings)
+                                : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
+                                        section.armorDamage(), 1, MAX_ARMOR_DAMAGE,
+                                        VITRIOL_DEFAULT.armorDamage(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new VitriolConfig(section.armorDamage() != null
                                         ? section.armorDamage() : fallback.armorDamage())),
                 new Section<>("siphon", AbilityConfigs::siphon, SIPHON_DEFAULT,
-                        AbilityConfigs::clampedSiphon,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.siphon", SIPHON_DEFAULT, warnings)
+                                : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
+                                        section.healFraction(), 0.0, 1.0,
+                                        SIPHON_DEFAULT.healFraction(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new SiphonConfig(section.healFraction() != null
                                         ? section.healFraction() : fallback.healFraction())),
                 new Section<>("thorns", AbilityConfigs::thorns, THORNS_DEFAULT,
-                        AbilityConfigs::clampedThorns,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.thorns", THORNS_DEFAULT, warnings)
+                                : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
+                                        section.reflectFraction(), 0.0, 1.0,
+                                        THORNS_DEFAULT.reflectFraction(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new ThornsConfig(section.reflectFraction() != null
                                         ? section.reflectFraction() : fallback.reflectFraction())),
@@ -492,7 +508,11 @@ public final class ModConfig {
                 statusSection("wraith", AbilityConfigs::wraith),
                 statusSection("blight", AbilityConfigs::blight),
                 new Section<>("rupture", AbilityConfigs::rupture, RUPTURE_DEFAULT,
-                        AbilityConfigs::clampedRupture,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.rupture", RUPTURE_DEFAULT, warnings)
+                                : new RuptureConfig(clampInt("abilities.rupture.copyCount",
+                                        section.copyCount(), 1, MAX_COPY_COUNT,
+                                        RUPTURE_DEFAULT.copyCount(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new RuptureConfig(section.copyCount() != null
                                         ? section.copyCount() : fallback.copyCount())),
@@ -502,7 +522,11 @@ public final class ModConfig {
                                 : clampedCombust(section, COMBUST_DEFAULT, warnings),
                         AbilityConfigs::filledCombust),
                 new Section<>("bequest", AbilityConfigs::bequest, BEQUEST_DEFAULT,
-                        AbilityConfigs::clampedBequest,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.bequest", BEQUEST_DEFAULT, warnings)
+                                : new BequestConfig(clampDouble("abilities.bequest.radius",
+                                        section.radius(), MIN_RADIUS, MAX_RADIUS,
+                                        BEQUEST_DEFAULT.radius(), warnings)),
                         (section, fallback) -> section == null ? fallback
                                 : new BequestConfig(section.radius() != null
                                         ? section.radius() : fallback.radius())));
@@ -595,54 +619,6 @@ public final class ModConfig {
         @SuppressWarnings("unchecked")
         private static <T> T clampSection(Section<T> spec, Object section, List<String> warnings) {
             return spec.clamp().apply((T) section, warnings);
-        }
-
-        private static HellfireConfig clampedHellfire(HellfireConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.hellfire", HELLFIRE_DEFAULT, warnings)
-                    : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
-                            section.fireSeconds(), 1, MAX_FIRE_SECONDS,
-                            HELLFIRE_DEFAULT.fireSeconds(), warnings));
-        }
-
-        private static VitriolConfig clampedVitriol(VitriolConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.vitriol", VITRIOL_DEFAULT, warnings)
-                    : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
-                            section.armorDamage(), 1, MAX_ARMOR_DAMAGE,
-                            VITRIOL_DEFAULT.armorDamage(), warnings));
-        }
-
-        private static SiphonConfig clampedSiphon(SiphonConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.siphon", SIPHON_DEFAULT, warnings)
-                    : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
-                            section.healFraction(), 0.0, 1.0,
-                            SIPHON_DEFAULT.healFraction(), warnings));
-        }
-
-        private static ThornsConfig clampedThorns(ThornsConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.thorns", THORNS_DEFAULT, warnings)
-                    : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
-                            section.reflectFraction(), 0.0, 1.0,
-                            THORNS_DEFAULT.reflectFraction(), warnings));
-        }
-
-        private static RuptureConfig clampedRupture(RuptureConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.rupture", RUPTURE_DEFAULT, warnings)
-                    : new RuptureConfig(clampInt("abilities.rupture.copyCount",
-                            section.copyCount(), 1, MAX_COPY_COUNT,
-                            RUPTURE_DEFAULT.copyCount(), warnings));
-        }
-
-        private static BequestConfig clampedBequest(BequestConfig section, List<String> warnings) {
-            return section == null
-                    ? missingSection("abilities.bequest", BEQUEST_DEFAULT, warnings)
-                    : new BequestConfig(clampDouble("abilities.bequest.radius",
-                            section.radius(), MIN_RADIUS, MAX_RADIUS,
-                            BEQUEST_DEFAULT.radius(), warnings));
         }
 
         /** Rim damage never exceeds point-blank damage, or the falloff goes flat. */

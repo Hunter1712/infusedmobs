@@ -78,6 +78,19 @@ public final class NametagPresentation {
         setNametag(mob, textFor(mob, rolled), ModConfig.get().effectiveNametagMode());
     }
 
+    /**
+     * True when a name carries this mod's tier colour prefix — the mark the
+     * client hover pick uses to tell mod-written tags from other hidden
+     * names. Colour codes come from the Tier enum, so they cannot drift.
+     */
+    public static boolean isModTag(String name) {
+        if (name == null) return false;
+        for (MobTier tier : MobTier.values()) {
+            if (name.startsWith(tier.colourCode())) return true;
+        }
+        return false;
+    }
+
     /** Composed tag text for one mob's roll. */
     private static String textFor(Mob mob, Rolled rolled) {
         List<String> names = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds()).stream()

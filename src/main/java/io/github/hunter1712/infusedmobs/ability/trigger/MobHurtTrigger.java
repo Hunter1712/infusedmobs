@@ -51,13 +51,21 @@ public final class MobHurtTrigger {
             LivingEntity entity, DamageSource source,
             float baseDamageTaken /* unused */, float damageTaken, boolean blocked
     ) {
-        if (blocked) return;            // Shield block negates abilities
-        if (source.is(DamageTypes.THORNS)) return;  // Reflection damage — never re-trigger abilities
+        if (skipsDamage(blocked, source != null && source.is(DamageTypes.THORNS))) return;
         if (entity instanceof Mob mob) {
             onMobDamagedByPlayer(mob, source, damageTaken);
         } else if (entity instanceof Player player) {
             onPlayerDamagedByMob(player, source, damageTaken);
         }
+    }
+
+    /**
+     * The two loop guards in front of every firing, on plain booleans: a
+     * shield-blocked hit negates abilities, and reflection (Thorns-type)
+     * damage never re-triggers them — deleting either re-opens the loop.
+     */
+    static boolean skipsDamage(boolean blocked, boolean thornsDamage) {
+        return blocked || thornsDamage;
     }
 
     /** Player hit an Infused Mob — fire its Thorns Ability exactly once if present. */

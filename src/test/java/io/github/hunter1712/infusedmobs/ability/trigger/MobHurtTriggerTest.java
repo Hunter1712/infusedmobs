@@ -1,7 +1,13 @@
 package io.github.hunter1712.infusedmobs.ability.trigger;
 
-import org.junit.jupiter.api.Test;
+import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.test.FakePlatform;
+import io.github.hunter1712.infusedmobs.test.IsolatedState;
 
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * mob-owned projectiles count as Infused Mob attacks; anything else does
  * not. Runs on the pure boolean seam — no entities, no bootstrap.
  */
+@ExtendWith(IsolatedState.class)
 class MobHurtTriggerTest {
 
     @Test
@@ -57,5 +64,33 @@ class MobHurtTriggerTest {
     @Test
     void nullAttackerDoesNotCountForThorns() {
         assertFalse(MobHurtTrigger.isPlayerAttack(false, false, false));
+    }
+
+    // ---- skipsDamage — the loop guards in front of every HURT firing ----
+
+    @Test
+    void blockedHitIsSkipped() {
+        assertTrue(MobHurtTrigger.skipsDamage(true, false));
+    }
+
+    @Test
+    void thornsDamageIsSkipped() {
+        assertTrue(MobHurtTrigger.skipsDamage(false, true));
+    }
+
+    @Test
+    void ordinaryHitIsNotSkipped() {
+        assertFalse(MobHurtTrigger.skipsDamage(false, false));
+    }
+
+    @Test
+    void blockedHitFiresNothingThroughTheHandler() {
+        FakePlatform fake = new FakePlatform();
+        Platform.setProvider(fake);
+
+        MobHurtTrigger.onAfterDamage(null, null, 0f, 0f, true);
+
+        assertEquals(0, fake.hurtApplications + fake.tickApplications
+                + fake.damageArmorCalls + fake.reflectThornsCalls + fake.explosionCalls);
     }
 }

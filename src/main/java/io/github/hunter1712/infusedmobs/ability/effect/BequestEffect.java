@@ -54,13 +54,17 @@ public final class BequestEffect {
         List<String> deadIds = MobTierManager.abilityIdsOf(mob);
 
         double heirRadius = ModConfig.get().abilities().bequest().radius();
-        List<Mob> allies = new ArrayList<>();
+        record Scored(Mob mob, double dist) {}
+        List<Scored> scored = new ArrayList<>();
         for (var entity : level.getEntities(mob, mob.getBoundingBox().inflate(heirRadius))) {
             if (!(entity instanceof Mob ally) || ally == mob || !ally.isAlive()) continue;
-            if (ally.distanceTo(mob) > heirRadius) continue;
-            allies.add(ally);
+            double dist = ally.distanceTo(mob);
+            if (dist > heirRadius) continue;
+            if (!CombustEffect.lineOfSight(level, mob.getEyePosition(), ally.getEyePosition(), mob)) continue;
+            scored.add(new Scored(ally, dist));
         }
-        allies.sort(Comparator.comparingDouble(a -> a.distanceTo(mob)));
+        scored.sort(Comparator.comparingDouble(Scored::dist));
+        List<Mob> allies = scored.stream().map(Scored::mob).toList();
 
         ModConfig.Instance config = ModConfig.get();
         List<MobCandidate> candidates = new ArrayList<>();

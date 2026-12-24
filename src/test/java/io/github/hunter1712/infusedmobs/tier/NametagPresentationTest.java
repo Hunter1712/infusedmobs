@@ -151,4 +151,22 @@ class NametagPresentationTest {
                 "an unscaled direction must not stretch the 32-block reach");
     }
 
+    // ---- isModTag — the client hover shows only tags this mod wrote ----
+
+    @Test
+    void tierColourPrefixMarksAModTag() {
+        assertTrue(NametagPresentation.isModTag("§aZombie"));
+        assertTrue(NametagPresentation.isModTag("§eZombie"));
+        assertTrue(NametagPresentation.isModTag("§cBane §fZombie"));
+        assertTrue(NametagPresentation.isModTag("§5Ward §fZombie"));
+    }
+
+    @Test
+    void plainOrOtherColourNamesAreNotModTags() {
+        assertFalse(NametagPresentation.isModTag("Fluffy"));
+        assertFalse(NametagPresentation.isModTag("§bFluffy"));
+        assertFalse(NametagPresentation.isModTag(""));
+        assertFalse(NametagPresentation.isModTag(null));
+    }
+
 }
