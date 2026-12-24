@@ -21,7 +21,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.function.ToIntFunction;
 
 /**
  * Rolls Tiers for hostile mobs and restores persisted rolls on reload.
@@ -45,6 +44,9 @@ import java.util.function.ToIntFunction;
 public final class MobTierManager {
 
     private static final InfusedRegistry SHARED = new InfusedRegistry();
+
+    /** The First Evaluation judgement module over the shared live registry. */
+    private static final FirstEvaluation EVALUATION = new FirstEvaluation(SHARED);
 
     private MobTierManager() {}
 
@@ -77,24 +79,28 @@ public final class MobTierManager {
         if (!(mob.level() instanceof ServerLevel serverLevel)) return;
 
         UUID uuid = mob.getUUID();
-        boolean stamped = Platform.hooks().hasPlainStamp(mob);
-        Rolled live = SHARED.get(uuid);
+        ModConfig.Instance config = ModConfig.get();
         Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
-        // Category and Mob Blacklist gate fresh rolls only: a summoned mob
+        // Production adapter: gather the judgement facts from the mob, the
+        // platform hooks and the one config snapshot, then apply the outcome.
+        // Category and Mob Blacklist gate fresh rolls only — a summoned mob
         // carries a saved roll, and restoring it must depend on neither.
-        RollDecision decision = decideRoll(live, persisted,
-                isMobBlacklisted(mob), InfusionGate.status(serverLevel),
-                mob.getType().getCategory() == MobCategory.MONSTER, stamped);
+        FirstEvaluation.Judgement judgement = EVALUATION.evaluate(new FirstEvaluation.Input(
+                uuid, persisted, Platform.hooks().hasPlainStamp(mob), isMobBlacklisted(mob),
+                mob.getType().getCategory() == MobCategory.MONSTER, InfusionGate.status(serverLevel),
+                Platform.hooks().dimensionId(serverLevel), mob.getRandom()::nextDouble, config,
+                recipient -> AbilityRegistry.eligibleCount(recipient, config),
+                MobTierManager::drawTierAbilities));
 
         // Dimension change: the live roll is authoritative, so carry it into
         // the destination level even when infusion is gated there. This also
         // replaces a stale roll from an earlier visit.
-        if (decision.carryLive()) {
-            Platform.hooks().storeRoll(serverLevel, uuid, live);
+        if (judgement.carryLive()) {
+            Platform.hooks().storeRoll(serverLevel, uuid, SHARED.get(uuid));
         }
 
-        TrackAction action = decision.action();
-        if (action == TrackAction.STAMP_PLAIN) {
+        FirstEvaluation.Action action = judgement.action();
+        if (action == FirstEvaluation.Action.STAMP_PLAIN) {
             Platform.hooks().markPlain(mob);
             if (persisted instanceof Rolled.Nothing) {
                 // Legacy central plain outcome: migrate it onto the mob once.
@@ -104,7 +110,6 @@ public final class MobTierManager {
         }
         if (!action.register()) return;  // Already live-tracked — prevents stacking
 
-        ModConfig.Instance config = ModConfig.get();
         if (!action.applyStats()) {
             if (action.quiet()) {
                 // Gated load: track the roll so it survives the next hop,
@@ -118,14 +123,10 @@ public final class MobTierManager {
             return;
         }
 
-        double chanceMultiplier = config.chanceMultiplier(Platform.hooks().dimensionId(serverLevel));
-        MobTier tier = decideTier(mob.getRandom().nextDouble(), chanceMultiplier, config,
-                naturalTierEligibility(config,
-                        recipient -> AbilityRegistry.eligibleCount(recipient, config)));
+        MobTier tier = judgement.tier();
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
-            List<Ability> abilities = drawTierAbilities(tier, tierConfig.abilityCount(), config);
-            Platform.hooks().storeRoll(serverLevel, uuid, track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
+            Platform.hooks().storeRoll(serverLevel, uuid, track(mob, judgement.rolled(),
                     tierConfig.healthMultiplier(), 1.0, config));
             return;
         }
@@ -135,122 +136,17 @@ public final class MobTierManager {
     }
 
     /**
-     * What a Tier assignment does: register the roll and/or apply stats.
-     * Restore registers but never applies stats — the entity save already
-     * carries the boosted attribute bases. RESTORE_QUIET is the gated-load
-     * restore: tracked live (so the roll can carry onward) but with no
-     * nametag, because abilities must not fire while gated.
-     */
-    enum TrackAction {
-        SKIP(false, false, false),
-        RESTORE(true, false, false),
-        RESTORE_QUIET(true, false, true),
-        ROLL(true, true, false),
-        STAMP_PLAIN(false, false, false);
-
-        private final boolean register;
-        private final boolean applyStats;
-        private final boolean quiet;
-
-        TrackAction(boolean register, boolean applyStats, boolean quiet) {
-            this.register = register;
-            this.applyStats = applyStats;
-            this.quiet = quiet;
-        }
-
-        boolean register() {
-            return register;
-        }
-
-        boolean applyStats() {
-            return applyStats;
-        }
-
-        /** True for the gated-load restore: track live, write no nametag. */
-        boolean quiet() {
-            return quiet;
-        }
-    }
-
-    /** Carry flag and registration decision behind {@link #assignTier}. */
-    record RollDecision(boolean carryLive, TrackAction action) {}
-
-    /**
-     * Pure carry + gate ordering behind {@link #assignTier}. A plain stamp
-     * short-circuits every later evaluation before any roll. The live roll
-     * is carried across a dimension change before the gate decides — so a
-     * gated destination still keeps its copy, and the live entry is never
-     * dropped: triggers check the gate per fire instead. A persisted powered
-     * roll loading into a gated level registers quietly, so its next hop
-     * onward carries rather than re-rolls.
-     * <p>
-     * Fresh MONSTER mobs roll only in an active, non-blacklisted level;
-     * every other first evaluation (failed roll handled after {@code ROLL},
-     * Mob Blacklist, World Blacklist, gamerule off) stamps plain forever.
-     * A legacy persisted plain outcome migrates to that stamp once. Non-
-     * MONSTER mobs are never evaluated or stamped; persisted powered rolls
-     * still restore and live rolls still carry.
-     */
-    static RollDecision decideRoll(Rolled live, Rolled persisted, boolean blacklisted,
-                                   InfusionGate.Status gate, boolean monsterCategory,
-                                   boolean stamped) {
-        if (stamped) {
-            // Already judged plain: never roll again; drop a legacy plain
-            // entry if a save interrupted its cleanup after writing the stamp.
-            return new RollDecision(false, persisted instanceof Rolled.Nothing
-                    ? TrackAction.STAMP_PLAIN : TrackAction.SKIP);
-        }
-
-        boolean carryLive = live != null && !live.equals(persisted);
-        boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);
-
-        if (live == null && persisted instanceof Rolled.Nothing) {
-            return new RollDecision(false,
-                    monsterCategory ? TrackAction.STAMP_PLAIN : TrackAction.SKIP);
-        }
-
-        if (gate != InfusionGate.Status.ACTIVE) {
-            TrackAction gated;
-            if (live != null) {
-                gated = TrackAction.SKIP;
-            } else if (realPersisted) {
-                gated = TrackAction.RESTORE_QUIET;
-            } else if (monsterCategory) {
-                gated = TrackAction.STAMP_PLAIN;
-            } else {
-                gated = TrackAction.SKIP;
-            }
-            return new RollDecision(carryLive, gated);
-        }
-
-        if (live != null) return new RollDecision(carryLive, TrackAction.SKIP);
-        if (realPersisted) return new RollDecision(false, TrackAction.RESTORE);
-        if (!monsterCategory) return new RollDecision(false, TrackAction.SKIP);
-        if (blacklisted) return new RollDecision(false, TrackAction.STAMP_PLAIN);
-        return new RollDecision(false, TrackAction.ROLL);
-    }
-
-    /**
-     * The roll a query should see: live state wins, the persisted roll fills
-     * in when the mob is not live-tracked (e.g. it loaded while gated off).
-     * Pure core behind {@link #rollOf}.
-     */
-    static Rolled effectiveRoll(Rolled live, Rolled persisted) {
-        return live != null ? live : persisted;
-    }
-
-    /**
      * The effective roll for a mob — live state wins, persisted fills in
      * when not live-tracked — or null when untracked. Callers answering
-     * "what is this mob?" ask once here and discriminate on the result,
-     * instead of composing the per-kind queries.
+     * "what is this mob?" ask once here ({@link FirstEvaluation#rollWithPersistedFallback})
+     * and discriminate on the result, instead of composing the per-kind queries.
      */
     public static Rolled rollOf(Mob mob) {
-        Rolled live = SHARED.get(mob.getUUID());
-        Rolled persisted = live == null && mob.level() instanceof ServerLevel level
+        Rolled persisted = EVALUATION.liveRoll(mob.getUUID()) == null
+                && mob.level() instanceof ServerLevel level
                 ? Platform.hooks().loadRoll(level, mob.getUUID())
                 : null;
-        return effectiveRoll(live, persisted);
+        return EVALUATION.rollWithPersistedFallback(mob.getUUID(), persisted);
     }
 
     /**
@@ -280,68 +176,6 @@ public final class MobTierManager {
         if (mob.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, mob.getUUID(), rolled);
         }
-    }
-
-    /**
-     * Pure natural-Tier eligibility rule: a Tier is rollable only when the
-     * recipient pool (after recipient exclusions and the Ability Blacklist)
-     * can supply its configured Ability count, so every rolled Tier is
-     * filled in full and always has at least one Ability. Cinder draws from
-     * {@code NATURAL_CINDER}; the higher Tiers draw from
-     * {@code NATURAL_HIGHER}.
-     */
-    static Predicate<MobTier> naturalTierEligibility(
-            ModConfig.Instance config,
-            ToIntFunction<AbilityRegistry.Recipient> eligibleCount) {
-        return tier -> {
-            AbilityRegistry.Recipient recipient = tier == MobTier.CINDER
-                    ? AbilityRegistry.Recipient.NATURAL_CINDER
-                    : AbilityRegistry.Recipient.NATURAL_HIGHER;
-            return eligibleCount.applyAsInt(recipient) >= config.forTier(tier).abilityCount();
-        };
-    }
-
-    /**
-     * Pure Tier-roll decision behind {@link #assignTier}: one uniform roll in
-     * {@code [0,1)} is compared against disjoint intervals sized by each
-     * eligible Tier's configured spawn chance, so the effective share of each
-     * eligible Tier equals its configured chance and the remainder rolls
-     * nothing. Ineligible Tiers get a zero interval and are excluded from the
-     * total, so scaling and renormalisation operate only over the remaining
-     * Tiers. Rarest first (Void, Doom, Shade, then Cinder).
-     * <p>
-     * The caller's dimension chance multiplier scales every interval
-     * together, so the Tier ratios stay intact. When the scaled total would
-     * pass 100% the intervals are proportionally renormalised to total
-     * exactly 100%; a multiplier of {@code 1.0} leaves the distribution
-     * untouched.
-     *
-     * @param chanceMultiplier the dimension's configured multiplier
-     * @param eligible         which Tiers have enough eligible Abilities
-     * @return the rolled Tier, or null for nothing
-     */
-    static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config,
-                              Predicate<MobTier> eligible) {
-        double voidChance = eligible.test(MobTier.VOID)
-                ? config.forTier(MobTier.VOID).spawnChance() : 0.0;
-        double doom = eligible.test(MobTier.DOOM)
-                ? config.forTier(MobTier.DOOM).spawnChance() : 0.0;
-        double shade = eligible.test(MobTier.SHADE)
-                ? config.forTier(MobTier.SHADE).spawnChance() : 0.0;
-        double cinder = eligible.test(MobTier.CINDER)
-                ? config.forTier(MobTier.CINDER).spawnChance() : 0.0;
-        double total = voidChance + doom + shade + cinder;
-        double scale = chanceMultiplier;
-        if (total > 0.0 && total * scale > 1.0) scale = 1.0 / total;
-        voidChance *= scale;
-        doom *= scale;
-        shade *= scale;
-        cinder *= scale;
-        if (roll < voidChance) return MobTier.VOID;
-        if (roll < voidChance + doom) return MobTier.DOOM;
-        if (roll < voidChance + doom + shade) return MobTier.SHADE;
-        if (roll < voidChance + doom + shade + cinder) return MobTier.CINDER;
-        return null;
     }
 
     /**
@@ -388,10 +222,9 @@ public final class MobTierManager {
 
     /**
      * Pure Mob Blacklist decision behind {@link #isMobBlacklisted(Mob)}: the
-     * entity-key lookup and config read stay in the caller, so unit tests pin
-     * the match matrix without Minecraft bootstrap.
+     * entity-key lookup stays in the caller; the match itself is the config's.
      */
-    static boolean isMobBlacklisted(String entityKey, ModConfig.Instance config) {
+    private static boolean isMobBlacklisted(String entityKey, ModConfig.Instance config) {
         return entityKey != null && config.isMobBlacklisted(entityKey);
     }
 
@@ -502,49 +335,10 @@ public final class MobTierManager {
         applyRemoval(mob, Entity.RemovalReason.DISCARDED);
     }
 
-    /** What a removal reason clears from the live and persisted stores. */
-    record RemovalPlan(boolean clearLive, boolean clearPersisted) {}
-
-    /**
-     * Pure removal policy behind {@link #applyRemoval}. Chunk/player unloads
-     * clear live state only; despawn and kill clear both (/kill removes with
-     * KILLED without firing death, so it cannot wait for that path); a
-     * dimension change clears the origin level's saved copy only — the live
-     * roll carries into the destination level and is stored there on load.
-     */
-    static RemovalPlan removalPlan(Entity.RemovalReason reason) {
-        if (reason == null) return new RemovalPlan(true, false);
-        return switch (reason) {
-            case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> new RemovalPlan(true, false);
-            case DISCARDED, KILLED -> new RemovalPlan(true, true);
-            case CHANGED_DIMENSION -> new RemovalPlan(false, true);
-        };
-    }
-
-    /**
-     * The roll-tracking seam: one removal decision applied to both stores.
-     * Package-private so tests drive reason → live + persisted through the
-     * same interface production uses. Lifetimes stay separate per ADR-0003.
-     */
-    static void applyRemoval(Entity.RemovalReason reason, UUID uuid,
-                             InfusedRegistry live, Consumer<UUID> clearPersisted,
-                             Consumer<UUID> forgetNametag) {
-        RemovalPlan plan = removalPlan(reason);
-        if (plan.clearLive()) {
-            live.remove(uuid);
-            // Live removal (unload or terminal) drops the nametag record.
-            // A dimension change keeps live state, so its record stays.
-            forgetNametag.accept(uuid);
-        }
-        if (plan.clearPersisted()) {
-            clearPersisted.accept(uuid);
-        }
-    }
-
-    /** Applies the removal policy for a mob leaving a level. */
+    /** Applies the First Evaluation removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
-        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob,
-                mob.level() instanceof ServerLevel level ? level : null), NametagPresentation::forget);
+        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob,
+                mob.level() instanceof ServerLevel level ? level : null));
     }
 
     /**
@@ -554,7 +348,7 @@ public final class MobTierManager {
      * from the remove mixin.
      */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason, ServerLevel level) {
-        applyRemoval(reason, mob.getUUID(), SHARED, persistedClear(mob, level), NametagPresentation::forget);
+        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob, level));
     }
 
     /** Production adapter for the persisted half of removal. */
@@ -637,7 +431,11 @@ public final class MobTierManager {
         return null;
     }
 
-    /** Clears all tracking. Test-only — live code untracks per mob. */
+    /**
+     * Clears all tracking. Test-only — live code untracks per mob.
+     * shortcut: shared-instance reset retained for legacy suites that still
+     * cross the static facade; upgrade to per-instance seams when they migrate.
+     */
     public static void clearForTests() {
         clearLiveState();
     }

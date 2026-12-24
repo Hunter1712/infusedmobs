@@ -1,7 +1,7 @@
 ---
 number: 29
 title: "Make First Evaluation's interface the test surface"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -80,3 +80,7 @@ local-substitutable stand-ins. Player-visible behaviour is unchanged.
 
 - Sequencing: independent of the Shim collapse; either order works, but the Shim spec first means fewer files touched here.
 - The deletion test is the acceptance spirit: after this spec, deleting the module must visibly scatter First Evaluation across callers, and deleting any remaining helper must not.
+
+## Comments
+
+- 2026-12-24: Implemented. New `FirstEvaluation` module owns the whole judgement behind one interface: `evaluate(Input) -> Judgement` (eligibility, tier roll or Plain Verdict, carry-before-gate ordering, stamp migration), `remove(uuid, reason, clearPersisted)` through the production reason path (five-argument test entry deleted), and both queries with semantics named (`rollWithPersistedFallback` live-with-persisted vs `liveRoll` live-only). `decideRoll`/`decideTier`/`naturalTierEligibility`/`effectiveRoll`/`removalPlan` are now private internals; roll stays a lazy supplier so non-roll paths consume no RNG. `MobTierManager.assignTier` is a thin mob adapter gathering facts (one config snapshot) and applying the judgement; `assignSpecificTier`/`applySplitCopyTier` behaviour unchanged (summon blacklist bypass and split inheritance pinned at the seam). Tests rewritten to drive evaluate/remove/queries with stand-in stores; `preservedFraction` kept package-private (health share reachable only via a live Mob) and `clearForTests` retained with a `shortcut:` note for legacy suites. ADR-0003 twin lifetimes untouched. Full `:common:test` green.

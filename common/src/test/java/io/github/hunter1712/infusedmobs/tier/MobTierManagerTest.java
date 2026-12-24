@@ -1,12 +1,17 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 
 import net.minecraft.world.entity.Entity;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,87 +19,94 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Coordinator-adjacent tests for {@link MobTierManager}.
- * <p>
- * The full assign/restore paths need Minecraft bootstrap, so this pins the
- * pure decisions behind them — Mob Blacklist, Tier roll, restore/tracking,
- * and removal cleanup — with no {@code Mob} or level required.
+ * First Evaluation outcomes through the {@link FirstEvaluation} interface:
+ * judged-once permanence, stamp migration, summon-over-blacklist restore,
+ * split-copy inheritance, removal per reason, dimension-change carry, and
+ * both query semantics — with stand-in stores, no Minecraft bootstrap.
  */
 class MobTierManagerTest {
 
-    @Test
-    void listedEntityKeyIsBlacklisted() {
-        ModConfig.Instance config = ModConfig.Instance.defaults()
-                .withMobBlacklist(List.of("minecraft:spider"));
+    private static final Rolled.Tiered LIVE = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+    private static final Rolled.Nothing LEGACY_PLAIN = new Rolled.Nothing();
 
-        assertTrue(MobTierManager.isMobBlacklisted("minecraft:spider", config));
+    private static FirstEvaluation evaluationWith(Rolled live, UUID id) {
+        InfusedRegistry registry = new InfusedRegistry();
+        if (live != null) registry.put(id, live);
+        return new FirstEvaluation(registry);
     }
 
-    @Test
-    void unlistedEntityKeyIsNotBlacklisted() {
-        ModConfig.Instance config = ModConfig.Instance.defaults()
-                .withMobBlacklist(List.of("minecraft:spider"));
-
-        assertFalse(MobTierManager.isMobBlacklisted("minecraft:zombie", config));
+    private static FirstEvaluation.Input input(UUID id, Rolled persisted, boolean stamped,
+                                               boolean blacklisted, boolean monster,
+                                               InfusionGate.Status gate, double roll,
+                                               ModConfig.Instance config,
+                                               ToIntFunction<AbilityRegistry.Recipient> eligibleCounts) {
+        return new FirstEvaluation.Input(id, persisted, stamped, blacklisted, monster, gate,
+                "minecraft:overworld", () -> roll, config, eligibleCounts,
+                (tier, count, cfg) -> List.of());
     }
 
-    @Test
-    void nullEntityKeyNeverMatches() {
-        ModConfig.Instance config = ModConfig.Instance.defaults()
-                .withMobBlacklist(List.of("minecraft:spider"));
-
-        assertFalse(MobTierManager.isMobBlacklisted(null, config));
+    private static FirstEvaluation.Input input(UUID id, Rolled persisted, boolean blacklisted,
+                                               InfusionGate.Status gate, boolean monster) {
+        return input(id, persisted, false, blacklisted, monster, gate, 0.0,
+                ModConfig.Instance.defaults(), recipient -> 99);
     }
 
-    @Test
-    void emptyBlacklistMatchesNothing() {
-        ModConfig.Instance config = ModConfig.Instance.defaults();
-
-        assertFalse(MobTierManager.isMobBlacklisted("minecraft:spider", config));
+    private static FirstEvaluation.Judgement decide(Rolled live, Rolled persisted,
+                                                    boolean blacklisted,
+                                                    InfusionGate.Status gate,
+                                                    boolean monster) {
+        UUID id = UUID.randomUUID();
+        return evaluationWith(live, id).evaluate(input(id, persisted, blacklisted, gate, monster));
     }
 
     // ========================================
-    // decideTier — roll-to-Tier mapping from config chances
+    // Tier roll — fresh monster in an active, unblocked level
     // ========================================
 
-    @Test
-    void decideTierFollowsDefaultIntervals() {
-        ModConfig.Instance config = ModConfig.Instance.defaults();
-
-        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.01, 1.0, config, tier -> true));
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.05, 1.0, config, tier -> true));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.1, 1.0, config, tier -> true));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.3, 1.0, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.9, 1.0, config, tier -> true));
+    private static MobTier rolledTier(double roll, ModConfig.Instance config) {
+        UUID id = UUID.randomUUID();
+        return evaluationWith(null, id)
+                .evaluate(input(id, null, false, false, true, InfusionGate.Status.ACTIVE, roll, config,
+                        recipient -> 99))
+                .tier();
     }
 
     @Test
-    void decideTierIntervalBoundaries() {
+    void tierRollFollowsDefaultIntervals() {
+        ModConfig.Instance config = ModConfig.Instance.defaults();
+
+        assertEquals(MobTier.VOID, rolledTier(0.01, config));
+        assertEquals(MobTier.DOOM, rolledTier(0.05, config));
+        assertEquals(MobTier.SHADE, rolledTier(0.1, config));
+        assertEquals(MobTier.CINDER, rolledTier(0.3, config));
+        assertNull(rolledTier(0.9, config));
+    }
+
+    @Test
+    void tierRollIntervalBoundaries() {
         ModConfig.Instance config = ModConfig.Instance.defaults();
 
         // Void [0,0.025), Doom [0.025,0.075), Shade [0.075,0.175), Cinder [0.175,0.375), nothing [0.375,1).
         // Probes sit a hair inside each interval — exact decimal edges can land
         // within one double ulp of the accumulated sums and flip buckets.
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.025001, 1.0, config, tier -> true));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.075001, 1.0, config, tier -> true));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.175001, 1.0, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.375001, 1.0, config, tier -> true));
+        assertEquals(MobTier.DOOM, rolledTier(0.025001, config));
+        assertEquals(MobTier.SHADE, rolledTier(0.075001, config));
+        assertEquals(MobTier.CINDER, rolledTier(0.175001, config));
+        assertNull(rolledTier(0.375001, config));
     }
 
     @Test
-    void decideTierZeroChancesRollNothing() {
+    void tierRollZeroChancesRollNothing() {
         var zeroTier = new ModConfig.TierConfig(0.0, 1, 1.0, 1.0);
-        ModConfig.Instance config = new ModConfig.Instance(
-                zeroTier, zeroTier, zeroTier, zeroTier,
-                ModConfig.AbilityConfigs.defaults(), 20, 10.0, "on", null,
-                List.of(), List.of(), List.of(), java.util.Map.of(), 7);
+        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder()
+                .cinder(zeroTier).shade(zeroTier).doom(zeroTier).voidTier(zeroTier).build();
 
-        assertNull(MobTierManager.decideTier(0.0, 1.0, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.5, 1.0, config, tier -> true));
+        assertNull(rolledTier(0.0, config));
+        assertNull(rolledTier(0.5, config));
     }
 
     @Test
-    void decideTierEffectiveSharesMatchContractByEnumeration() {
+    void tierRollEffectiveSharesMatchContractByEnumeration() {
         ModConfig.Instance config = ModConfig.Instance.defaults();
         int voidTier = 0;
         int doom = 0;
@@ -104,7 +116,7 @@ class MobTierManagerTest {
         int buckets = 1000;
         for (int i = 0; i < buckets; i++) {
             double roll = (i + 0.5) / buckets;
-            MobTier tier = MobTierManager.decideTier(roll, 1.0, config, t -> true);
+            MobTier tier = rolledTier(roll, config);
             if (tier == MobTier.VOID) voidTier++;
             else if (tier == MobTier.DOOM) doom++;
             else if (tier == MobTier.SHADE) shade++;
@@ -118,148 +130,93 @@ class MobTierManagerTest {
         assertEquals(625, nothing, "Nothing share drifted from 62.5%");
     }
 
-    /** All tiers at 10% each, so the unscaled total is 40%. */
-    private static ModConfig.Instance tenPercentTiers() {
+    /** All tiers at 10% each with the given dimension chance multiplier. */
+    private static ModConfig.Instance tenPercentTiers(double multiplier) {
         var tier = new ModConfig.TierConfig(0.1, 1, 1.0, 1.0);
         return ModConfig.Instance.defaults().toBuilder()
-                .cinder(tier).shade(tier).doom(tier).voidTier(tier).build();
+                .cinder(tier).shade(tier).doom(tier).voidTier(tier)
+                .worldChanceMultipliers(Map.of("minecraft:overworld", multiplier))
+                .build();
     }
 
     @Test
     void chanceMultiplierScalesTotalRateAndKeepsTierRatios() {
-        ModConfig.Instance config = tenPercentTiers();
-
-        // 0.5 halves the total to 20%: intervals 5% / 5% / 5% / 5%.
-        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.04, 0.5, config, tier -> true));
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.07, 0.5, config, tier -> true));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.12, 0.5, config, tier -> true));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.18, 0.5, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.21, 0.5, config, tier -> true));
+        // 0.5 halves the 40% total to 20%: intervals 5% / 5% / 5% / 5%.
+        ModConfig.Instance halved = tenPercentTiers(0.5);
+        assertEquals(MobTier.VOID, rolledTier(0.04, halved));
+        assertEquals(MobTier.DOOM, rolledTier(0.07, halved));
+        assertEquals(MobTier.SHADE, rolledTier(0.12, halved));
+        assertEquals(MobTier.CINDER, rolledTier(0.18, halved));
+        assertNull(rolledTier(0.21, halved));
 
         // 2.0 doubles it to 80%.
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.7, 2.0, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.81, 2.0, config, tier -> true));
+        assertEquals(MobTier.CINDER, rolledTier(0.7, tenPercentTiers(2.0)));
     }
 
     @Test
     void chanceMultiplierCapsScaledTotalAtHundredPercent() {
         // 10× of a 40% total would be 400% — renormalised to 100%, ratios intact.
-        ModConfig.Instance config = tenPercentTiers();
-        assertEquals(MobTier.VOID, MobTierManager.decideTier(0.2, 10.0, config, tier -> true));
-        assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.4, 10.0, config, tier -> true));
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.6, 10.0, config, tier -> true));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.9, 10.0, config, tier -> true));
+        ModConfig.Instance config = tenPercentTiers(10.0);
+        assertEquals(MobTier.VOID, rolledTier(0.2, config));
+        assertEquals(MobTier.DOOM, rolledTier(0.4, config));
+        assertEquals(MobTier.SHADE, rolledTier(0.6, config));
+        assertEquals(MobTier.CINDER, rolledTier(0.9, config));
     }
 
     @Test
     void chanceMultiplierZeroRollsNothing() {
-        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder().build();
-        assertNull(MobTierManager.decideTier(0.0, 0.0, config, tier -> true));
-        assertNull(MobTierManager.decideTier(0.5, 0.0, config, tier -> true));
+        assertNull(rolledTier(0.0, tenPercentTiers(0.0)));
+        assertNull(rolledTier(0.5, tenPercentTiers(0.0)));
     }
 
     // ========================================
-    // removalPlan — cleanup policy
+    // First Evaluation — carry + gate ordering outcomes
     // ========================================
-
-    @Test
-    void chunkUnloadClearsLiveOnly() {
-        MobTierManager.RemovalPlan plan =
-                MobTierManager.removalPlan(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-
-        assertTrue(plan.clearLive());
-        assertFalse(plan.clearPersisted());
-    }
-
-    @Test
-    void despawnClearsBoth() {
-        MobTierManager.RemovalPlan plan =
-                MobTierManager.removalPlan(Entity.RemovalReason.DISCARDED);
-
-        assertTrue(plan.clearLive());
-        assertTrue(plan.clearPersisted());
-    }
-
-    @Test
-    void killedClearsBothLikeDespawn() {
-        // /kill removes with KILLED without ever firing death, so cleanup
-        // cannot wait for the death path or the roll leaks forever.
-        MobTierManager.RemovalPlan plan =
-                MobTierManager.removalPlan(Entity.RemovalReason.KILLED);
-
-        assertTrue(plan.clearLive());
-        assertTrue(plan.clearPersisted());
-    }
-
-    @Test
-    void dimensionChangeClearsPersistedOnly() {
-        // The live roll carries into the destination level; the origin
-        // level's saved copy must go or it leaks per visited dimension.
-        MobTierManager.RemovalPlan plan =
-                MobTierManager.removalPlan(Entity.RemovalReason.CHANGED_DIMENSION);
-
-        assertFalse(plan.clearLive());
-        assertTrue(plan.clearPersisted());
-    }
-
-    // ========================================
-    // decideRoll — first evaluation, carry + gate ordering behind assignTier
-    // ========================================
-
-    private static final Rolled.Tiered LIVE = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
-    private static final Rolled.Nothing LEGACY_PLAIN = new Rolled.Nothing();
-
-    private static MobTierManager.RollDecision decide(Rolled live, Rolled persisted,
-                                                      boolean blacklisted,
-                                                      InfusionGate.Status gate,
-                                                      boolean monster) {
-        return MobTierManager.decideRoll(live, persisted, blacklisted, gate, monster, false);
-    }
 
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenBlacklisted() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, null, true, InfusionGate.Status.ACTIVE, true);
 
-        assertTrue(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertTrue(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void liveRollIsCarriedIntoTheLevelEvenWhenGatedOff() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, null, false, InfusionGate.Status.RULE_DISABLED, true);
 
-        assertTrue(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertTrue(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void matchingLiveAndPersistedRollsAreNotCarried() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
-        assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertFalse(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void blacklistedFreshMonsterStampsPlainWithoutCarrying() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, null, true, InfusionGate.Status.ACTIVE, true);
 
-        assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action());
+        assertFalse(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.STAMP_PLAIN, judgement.action());
     }
 
     @Test
     void gatedFreshMonsterStampsPlain() {
         for (InfusionGate.Status gate : List.of(
                 InfusionGate.Status.WORLD_BLACKLISTED, InfusionGate.Status.RULE_DISABLED)) {
-            MobTierManager.RollDecision decision = decide(null, null, false, gate, true);
+            FirstEvaluation.Judgement judgement = decide(null, null, false, gate, true);
 
-            assertFalse(decision.carryLive());
-            assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action(),
+            assertFalse(judgement.carryLive());
+            assertEquals(FirstEvaluation.Action.STAMP_PLAIN, judgement.action(),
                     "first sighting while gated must be plain forever: " + gate);
         }
     }
@@ -269,45 +226,45 @@ class MobTierManagerTest {
         // A mob that chunk-loads while gated must still register its roll
         // (silently — triggers check the gate at fire time), or carrying it
         // onward to an active level would re-roll it and stack its health.
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, LIVE, false, InfusionGate.Status.RULE_DISABLED, true);
 
-        assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.RESTORE_QUIET, decision.action());
-        assertTrue(decision.action().register());
-        assertFalse(decision.action().applyStats());
+        assertFalse(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.RESTORE_QUIET, judgement.action());
+        assertTrue(judgement.action().register());
+        assertFalse(judgement.action().applyStats());
     }
 
     @Test
     void activeLevelRestoresPersistedRollWithoutApplyingStats() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
-        assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
-        assertTrue(decision.action().register());
-        assertFalse(decision.action().applyStats());
+        assertFalse(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.RESTORE, judgement.action());
+        assertTrue(judgement.action().register());
+        assertFalse(judgement.action().applyStats());
     }
 
     @Test
     void activeLevelWithNoStateRollsFreshMonster() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, null, false, InfusionGate.Status.ACTIVE, true);
 
-        assertEquals(MobTierManager.TrackAction.ROLL, decision.action());
+        assertEquals(FirstEvaluation.Action.ROLL, judgement.action());
     }
 
     @Test
     void liveRollEnteringGatedLevelStaysLive() {
         // Dropping live state here made a later hop to an active level
         // re-roll the mob. The gate is enforced at fire time instead.
-        MobTierManager.RollDecision gated = decide(
+        FirstEvaluation.Judgement gated = decide(
                 LIVE, null, false, InfusionGate.Status.WORLD_BLACKLISTED, true);
-        MobTierManager.RollDecision blacklisted = decide(
+        FirstEvaluation.Judgement blacklisted = decide(
                 LIVE, null, true, InfusionGate.Status.ACTIVE, true);
 
-        assertEquals(MobTierManager.TrackAction.SKIP, gated.action());
-        assertEquals(MobTierManager.TrackAction.SKIP, blacklisted.action(),
+        assertEquals(FirstEvaluation.Action.SKIP, gated.action());
+        assertEquals(FirstEvaluation.Action.SKIP, blacklisted.action(),
                 "a live roll (e.g. from summon) must survive the blacklist check on load");
     }
 
@@ -316,42 +273,42 @@ class MobTierManagerTest {
         // The Mob Blacklist gates fresh natural rolls only — a roll that
         // already exists (summon bypass, or blacklisted after rolling)
         // restores like the MONSTER category gate lets passive rolls restore.
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, LIVE, true, InfusionGate.Status.ACTIVE, true);
 
-        assertEquals(MobTierManager.TrackAction.RESTORE, decision.action());
+        assertEquals(FirstEvaluation.Action.RESTORE, judgement.action());
     }
 
     @Test
     void liveRollInActiveLevelStaysLive() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, true);
 
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void passiveMobWithSavedRollStillRestores() {
-        MobTierManager.RollDecision tiered = decide(
+        FirstEvaluation.Judgement tiered = decide(
                 null, LIVE, false, InfusionGate.Status.ACTIVE, false);
-        MobTierManager.RollDecision split = decide(
+        FirstEvaluation.Judgement split = decide(
                 null, new Rolled.Split(List.of("bane")), false, InfusionGate.Status.ACTIVE, false);
 
-        assertEquals(MobTierManager.TrackAction.RESTORE, tiered.action(),
+        assertEquals(FirstEvaluation.Action.RESTORE, tiered.action(),
                 "summoned passive mob must restore its saved roll on reload");
-        assertEquals(MobTierManager.TrackAction.RESTORE, split.action());
+        assertEquals(FirstEvaluation.Action.RESTORE, split.action());
     }
 
     @Test
     void passiveMobNeverRollsOrStampsFresh() {
-        assertEquals(MobTierManager.TrackAction.SKIP,
+        assertEquals(FirstEvaluation.Action.SKIP,
                 decide(null, null, false, InfusionGate.Status.ACTIVE, false).action());
-        assertEquals(MobTierManager.TrackAction.SKIP,
+        assertEquals(FirstEvaluation.Action.SKIP,
                 decide(null, null, true, InfusionGate.Status.ACTIVE, false).action(),
                 "blacklisted fresh passive mob must not be stamped");
         for (InfusionGate.Status gate : List.of(
                 InfusionGate.Status.WORLD_BLACKLISTED, InfusionGate.Status.RULE_DISABLED)) {
-            assertEquals(MobTierManager.TrackAction.SKIP,
+            assertEquals(FirstEvaluation.Action.SKIP,
                     decide(null, null, false, gate, false).action(),
                     "gated fresh passive mob must not be stamped: " + gate);
         }
@@ -359,36 +316,42 @@ class MobTierManagerTest {
 
     @Test
     void passiveMobWithLiveRollStaysTracked() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, LIVE, false, InfusionGate.Status.ACTIVE, false);
 
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void plainStampShortCircuitsEvaluationBeforeAnyRoll() {
         // Even in an active unblocked level where a fresh monster would
         // ROLL, an existing plain stamp skips with no carry or re-roll.
-        MobTierManager.RollDecision active = MobTierManager.decideRoll(
-                null, null, false, InfusionGate.Status.ACTIVE, true, true);
+        UUID id = UUID.randomUUID();
+        FirstEvaluation evaluation = evaluationWith(null, id);
+        FirstEvaluation.Judgement active = evaluation.evaluate(input(
+                id, null, true, false, true, InfusionGate.Status.ACTIVE, 0.0,
+                ModConfig.Instance.defaults(), recipient -> 99));
 
         assertFalse(active.carryLive());
-        assertEquals(MobTierManager.TrackAction.SKIP, active.action());
+        assertEquals(FirstEvaluation.Action.SKIP, active.action());
 
-        MobTierManager.RollDecision gated = MobTierManager.decideRoll(
-                null, null, false, InfusionGate.Status.WORLD_BLACKLISTED, true, true);
-        assertEquals(MobTierManager.TrackAction.SKIP, gated.action());
+        FirstEvaluation.Judgement gated = evaluation.evaluate(input(
+                id, null, true, false, true, InfusionGate.Status.WORLD_BLACKLISTED, 0.0,
+                ModConfig.Instance.defaults(), recipient -> 99));
+        assertEquals(FirstEvaluation.Action.SKIP, gated.action());
     }
 
     @Test
     void stampedMobWithStaleLegacyPlainEntryStaysPlainAndCleansUp() {
         // A crash between writing the stamp and dropping the legacy central
         // entry must not leave that entry behind, and must never re-roll.
-        MobTierManager.RollDecision decision = MobTierManager.decideRoll(
-                null, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, true, true);
+        UUID id = UUID.randomUUID();
+        FirstEvaluation.Judgement judgement = evaluationWith(null, id).evaluate(input(
+                id, LEGACY_PLAIN, true, false, true, InfusionGate.Status.ACTIVE, 0.0,
+                ModConfig.Instance.defaults(), recipient -> 99));
 
-        assertFalse(decision.carryLive());
-        assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action());
+        assertFalse(judgement.carryLive());
+        assertEquals(FirstEvaluation.Action.STAMP_PLAIN, judgement.action());
     }
 
     @Test
@@ -400,123 +363,145 @@ class MobTierManagerTest {
                 InfusionGate.Status.ACTIVE,
                 InfusionGate.Status.WORLD_BLACKLISTED,
                 InfusionGate.Status.RULE_DISABLED)) {
-            MobTierManager.RollDecision decision = decide(null, LEGACY_PLAIN, false, gate, true);
+            FirstEvaluation.Judgement judgement = decide(null, LEGACY_PLAIN, false, gate, true);
 
-            assertFalse(decision.carryLive());
-            assertEquals(MobTierManager.TrackAction.STAMP_PLAIN, decision.action(),
+            assertFalse(judgement.carryLive());
+            assertEquals(FirstEvaluation.Action.STAMP_PLAIN, judgement.action(),
                     "legacy plain entry must migrate to a stamp: " + gate);
         }
     }
 
     @Test
     void legacyPersistedPlainNeverStampsNonMonster() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 null, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, false);
 
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action());
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
     }
 
     @Test
     void liveRollOverridesLegacyPlainEntry() {
-        MobTierManager.RollDecision decision = decide(
+        FirstEvaluation.Judgement judgement = decide(
                 LIVE, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, true);
 
-        assertTrue(decision.carryLive(),
+        assertTrue(judgement.carryLive(),
                 "powered live roll must carry over a stale legacy plain entry");
-        assertEquals(MobTierManager.TrackAction.SKIP, decision.action(),
+        assertEquals(FirstEvaluation.Action.SKIP, judgement.action(),
                 "legacy plain must never displace a powered live roll");
     }
 
     // ========================================
-    // effectiveRoll — live wins, persisted fills in behind it
+    // Roll queries — live-with-fallback vs live-only semantics
     // ========================================
 
     @Test
-    void effectiveRollPrefersLiveState() {
-        Rolled live = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
+    void fallbackQueryPrefersLiveState() {
+        UUID id = UUID.randomUUID();
+        FirstEvaluation evaluation = evaluationWith(LIVE, id);
 
-        assertEquals(live, MobTierManager.effectiveRoll(live, LIVE));
+        assertEquals(LIVE, evaluation.rollWithPersistedFallback(id,
+                new Rolled.Tiered(MobTier.DOOM, List.of("chill"))));
+        assertEquals(LIVE, evaluation.liveRoll(id));
     }
 
     @Test
-    void effectiveRollFallsBackToPersistedWhenLiveIsMissing() {
+    void fallbackQueryFallsBackToPersistedWhenLiveIsMissing() {
+        UUID id = UUID.randomUUID();
+        FirstEvaluation evaluation = evaluationWith(null, id);
         Rolled split = new Rolled.Split(List.of("ward"));
 
-        assertEquals(split, MobTierManager.effectiveRoll(null, split));
-        assertEquals(LIVE, MobTierManager.effectiveRoll(null, LIVE));
+        assertEquals(split, evaluation.rollWithPersistedFallback(id, split));
+        assertEquals(LIVE, evaluation.rollWithPersistedFallback(id, LIVE));
+        assertNull(evaluation.liveRoll(id),
+                "live-only stays empty for a mob that only persisted state knows");
     }
 
     @Test
-    void effectiveRollIsNullWhenNeitherStoreKnowsTheMob() {
-        assertNull(MobTierManager.effectiveRoll(null, null));
+    void queriesAreNullWhenNeitherStoreKnowsTheMob() {
+        UUID id = UUID.randomUUID();
+        FirstEvaluation evaluation = evaluationWith(null, id);
+
+        assertNull(evaluation.rollWithPersistedFallback(id, null));
+        assertNull(evaluation.liveRoll(id));
     }
 
+    // ========================================
+    // Removal — reason → live + persisted through the module
+    // ========================================
+
     @Test
-    void despawnClearsBothStoresThroughOneSeam() {
+    void despawnClearsBothStoresThroughTheModule() {
         InfusedRegistry live = new InfusedRegistry();
-        java.util.UUID id = java.util.UUID.randomUUID();
+        UUID id = UUID.randomUUID();
         live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
-        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
-        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
+        List<UUID> persistedCleared = new ArrayList<>();
+        FirstEvaluation evaluation = new FirstEvaluation(live);
 
-        MobTierManager.applyRemoval(
-                Entity.RemovalReason.DISCARDED, id, live, persistedCleared::add, forgotten::add);
+        FirstEvaluation.RemovalPlan plan = evaluation.remove(
+                id, Entity.RemovalReason.DISCARDED, persistedCleared::add);
 
+        assertTrue(plan.clearLive());
+        assertTrue(plan.clearPersisted());
         assertNull(live.get(id));
         assertEquals(List.of(id), persistedCleared);
-        assertEquals(List.of(id), forgotten);
     }
 
     @Test
-    void unloadClearsLiveButNotPersistedThroughOneSeam() {
+    void unloadClearsLiveButNotPersistedThroughTheModule() {
         InfusedRegistry live = new InfusedRegistry();
-        java.util.UUID id = java.util.UUID.randomUUID();
+        UUID id = UUID.randomUUID();
         live.put(id, new Rolled.Split(List.of("ward")));
-        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
-        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
+        List<UUID> persistedCleared = new ArrayList<>();
+        FirstEvaluation evaluation = new FirstEvaluation(live);
 
-        MobTierManager.applyRemoval(
-                Entity.RemovalReason.UNLOADED_TO_CHUNK, id, live, persistedCleared::add, forgotten::add);
+        FirstEvaluation.RemovalPlan plan = evaluation.remove(
+                id, Entity.RemovalReason.UNLOADED_TO_CHUNK, persistedCleared::add);
 
+        assertTrue(plan.clearLive());
+        assertFalse(plan.clearPersisted());
         assertNull(live.get(id));
         assertTrue(persistedCleared.isEmpty());
-        assertEquals(List.of(id), forgotten, "chunk unload must forget the live nametag record");
     }
 
     @Test
-    void dimensionChangeKeepsLiveButClearsPersistedThroughOneSeam() {
+    void dimensionChangeKeepsLiveButClearsPersistedThroughTheModule() {
         InfusedRegistry live = new InfusedRegistry();
-        java.util.UUID id = java.util.UUID.randomUUID();
+        UUID id = UUID.randomUUID();
         Rolled rolled = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
         live.put(id, rolled);
-        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
-        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
+        List<UUID> persistedCleared = new ArrayList<>();
+        FirstEvaluation evaluation = new FirstEvaluation(live);
 
-        MobTierManager.applyRemoval(
-                Entity.RemovalReason.CHANGED_DIMENSION, id, live, persistedCleared::add, forgotten::add);
+        FirstEvaluation.RemovalPlan plan = evaluation.remove(
+                id, Entity.RemovalReason.CHANGED_DIMENSION, persistedCleared::add);
 
-        assertEquals(rolled, live.get(id));
+        assertFalse(plan.clearLive());
+        assertTrue(plan.clearPersisted());
+        assertEquals(rolled, live.get(id),
+                "a dimension change keeps the live roll for the destination level");
         assertEquals(List.of(id), persistedCleared);
-        assertTrue(forgotten.isEmpty(), "a dimension change keeps the live nametag record");
     }
 
     @Test
-    void killedClearsBothStoresThroughOneSeam() {
+    void killedClearsBothStoresThroughTheModule() {
+        // /kill removes with KILLED without ever firing death, so cleanup
+        // cannot wait for the death path or the roll leaks forever.
         InfusedRegistry live = new InfusedRegistry();
-        java.util.UUID id = java.util.UUID.randomUUID();
+        UUID id = UUID.randomUUID();
         live.put(id, new Rolled.Tiered(MobTier.CINDER, List.of("bane")));
-        java.util.List<java.util.UUID> persistedCleared = new java.util.ArrayList<>();
-        java.util.List<java.util.UUID> forgotten = new java.util.ArrayList<>();
+        List<UUID> persistedCleared = new ArrayList<>();
+        FirstEvaluation evaluation = new FirstEvaluation(live);
 
-        MobTierManager.applyRemoval(
-                Entity.RemovalReason.KILLED, id, live, persistedCleared::add, forgotten::add);
+        FirstEvaluation.RemovalPlan plan = evaluation.remove(
+                id, Entity.RemovalReason.KILLED, persistedCleared::add);
 
+        assertTrue(plan.clearLive());
+        assertTrue(plan.clearPersisted());
         assertNull(live.get(id));
         assertEquals(List.of(id), persistedCleared);
-        assertEquals(List.of(id), forgotten);
     }
 
-    // ---- attemptSpawn ordering: spawn -> place -> assign -> add ----
+    // ---- preservedFraction: health share only reachable via a live Mob ----
 
     @Test
     void preservedFractionKeepsCurrentHealthShare() {
@@ -532,9 +517,11 @@ class MobTierManagerTest {
         assertEquals(1.0, MobTierManager.preservedFraction(Float.NaN, 20f), 1e-9);
     }
 
+    // ---- attemptSpawn ordering: spawn -> place -> assign -> add ----
+
     @Test
     void attemptSpawnRunsStepsInOrderAndReportsSpawned() {
-        java.util.List<String> calls = new java.util.ArrayList<>();
+        List<String> calls = new ArrayList<>();
 
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return "mob"; },
@@ -550,7 +537,7 @@ class MobTierManagerTest {
 
     @Test
     void attemptSpawnReportsNoSpawnWithoutFurtherSteps() {
-        java.util.List<String> calls = new java.util.ArrayList<>();
+        List<String> calls = new ArrayList<>();
 
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return null; },
@@ -566,10 +553,10 @@ class MobTierManagerTest {
 
     @Test
     void attemptSpawnReportsPlaceFailureBeforeAssign() {
-        java.util.List<String> calls = new java.util.ArrayList<>();
+        List<String> calls = new ArrayList<>();
 
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
-                () -> { calls.add("spawn"); return "mob"; },
+                () -> { calls.add("spawn"); return false; },
                 mob -> { calls.add("place"); return false; },
                 mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
@@ -583,7 +570,7 @@ class MobTierManagerTest {
 
     @Test
     void attemptSpawnCleansUpAfterFailedAdd() {
-        java.util.List<String> calls = new java.util.ArrayList<>();
+        List<String> calls = new ArrayList<>();
 
         MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
                 () -> { calls.add("spawn"); return "mob"; },

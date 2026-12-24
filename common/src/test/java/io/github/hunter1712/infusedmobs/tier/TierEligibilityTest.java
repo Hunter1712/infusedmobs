@@ -9,42 +9,48 @@ import io.github.hunter1712.infusedmobs.test.IsolatedState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.util.function.Predicate;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pool-starved roll decisions: a Tier whose configured Ability count exceeds
- * the eligible recipient pool is excluded from natural rolls entirely, and
- * dimension scaling / renormalisation operate over the remaining Tiers only.
+ * Pool-starved roll decisions through the First Evaluation interface: a Tier
+ * whose configured Ability count exceeds the eligible recipient pool is
+ * excluded from natural rolls entirely, and dimension scaling /
+ * renormalisation operate over the remaining Tiers only.
  */
 @ExtendWith(IsolatedState.class)
 class TierEligibilityTest {
 
-    private static Predicate<MobTier> eligible(ModConfig.Instance config) {
-        return MobTierManager.naturalTierEligibility(config,
-                recipient -> AbilityRegistry.eligibleCount(recipient, config));
+    /** Judges a fresh monster (active, unblocked) at the given roll and multiplier. */
+    private static MobTier rolledTier(ModConfig.Instance config, double roll) {
+        UUID id = UUID.randomUUID();
+        FirstEvaluation evaluation = new FirstEvaluation(new InfusedRegistry());
+        return evaluation.evaluate(new FirstEvaluation.Input(
+                id, null, false, false, true, InfusionGate.Status.ACTIVE,
+                "minecraft:overworld", () -> roll, config,
+                recipient -> AbilityRegistry.eligibleCount(recipient, config),
+                (tier, count, cfg) -> java.util.List.of())).tier();
+    }
+
+    private static ModConfig.Instance withMultiplier(ModConfig.Instance config, double multiplier) {
+        return config.toBuilder()
+                .worldChanceMultipliers(Map.of("minecraft:overworld", multiplier))
+                .build();
     }
 
     @Test
     void oneEligibleAbilityLeavesOnlyCinderRollable() {
         TestAbilities.register("bane", TriggerType.HURT);
         ModConfig.Instance config = ModConfig.Instance.defaults();
-        Predicate<MobTier> eligible = eligible(config);
 
-        assertTrue(eligible.test(MobTier.CINDER));
-        assertFalse(eligible.test(MobTier.SHADE));
-        assertFalse(eligible.test(MobTier.DOOM));
-        assertFalse(eligible.test(MobTier.VOID));
-
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.1, 1.0, config, eligible));
-        assertNull(MobTierManager.decideTier(0.2, 1.0, config, eligible),
+        assertEquals(MobTier.CINDER, rolledTier(config, 0.1));
+        assertNull(rolledTier(config, 0.2),
                 "excluded Tiers must not occupy any interval");
         // Scaling and renormalisation run over the remaining Tier only.
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.9, 10.0, config, eligible));
+        assertEquals(MobTier.CINDER, rolledTier(withMultiplier(config, 10.0), 0.9));
     }
 
     @Test
@@ -52,17 +58,13 @@ class TierEligibilityTest {
         TestAbilities.register("bane", TriggerType.HURT);
         ModConfig.Instance config = ModConfig.Instance.defaults()
                 .withDisabledAbilities(java.util.List.of("bane"));
-        Predicate<MobTier> eligible = eligible(config);
 
         assertEquals(0, AbilityRegistry.eligibleCount(
                 AbilityRegistry.Recipient.NATURAL_CINDER, config));
         assertEquals(0, AbilityRegistry.eligibleCount(
                 AbilityRegistry.Recipient.NATURAL_HIGHER, config));
-        for (MobTier tier : MobTier.values()) {
-            assertFalse(eligible.test(tier), tier + " must not be rollable");
-        }
-        assertNull(MobTierManager.decideTier(0.0, 1.0, config, eligible));
-        assertNull(MobTierManager.decideTier(0.5, 10.0, config, eligible));
+        assertNull(rolledTier(config, 0.0));
+        assertNull(rolledTier(withMultiplier(config, 10.0), 0.5));
     }
 
     @Test
@@ -70,23 +72,19 @@ class TierEligibilityTest {
         TestAbilities.register("bane", TriggerType.HURT);
         TestAbilities.register("chill", TriggerType.HURT);
         ModConfig.Instance config = ModConfig.Instance.defaults();
-        Predicate<MobTier> eligible = eligible(config);
-
-        assertTrue(eligible.test(MobTier.CINDER));
-        assertTrue(eligible.test(MobTier.SHADE));
-        assertFalse(eligible.test(MobTier.DOOM));
-        assertFalse(eligible.test(MobTier.VOID));
 
         // Remaining total is 30%, so a 10x multiplier renormalises to a
         // 100% total: Shade 1/3 (rarest first), Cinder 2/3. Excluded Tiers
         // take no share.
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.1, 10.0, config, eligible));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.6, 10.0, config, eligible));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.95, 10.0, config, eligible));
+        ModConfig.Instance scaled = withMultiplier(config, 10.0);
+        assertEquals(MobTier.SHADE, rolledTier(scaled, 0.1));
+        assertEquals(MobTier.CINDER, rolledTier(scaled, 0.6));
+        assertEquals(MobTier.CINDER, rolledTier(scaled, 0.95));
         // At 0.5x the remaining total is 15%: Shade 5%, Cinder 10%.
-        assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.04, 0.5, config, eligible));
-        assertEquals(MobTier.CINDER, MobTierManager.decideTier(0.09, 0.5, config, eligible));
-        assertNull(MobTierManager.decideTier(0.16, 0.5, config, eligible));
+        ModConfig.Instance halved = withMultiplier(config, 0.5);
+        assertEquals(MobTier.SHADE, rolledTier(halved, 0.04));
+        assertEquals(MobTier.CINDER, rolledTier(halved, 0.09));
+        assertNull(rolledTier(halved, 0.16));
     }
 
     @Test
@@ -95,10 +93,11 @@ class TierEligibilityTest {
         TestAbilities.register("chill", TriggerType.HURT);
         ModConfig.Instance config = ModConfig.Instance.defaults()
                 .withDisabledAbilities(java.util.List.of("chill"));
-        Predicate<MobTier> eligible = eligible(config);
 
-        assertTrue(eligible.test(MobTier.CINDER));
-        assertFalse(eligible.test(MobTier.SHADE));
+        // One eligible Ability: only Cinder (1 Ability) can roll.
+        assertEquals(MobTier.CINDER, rolledTier(config, 0.1));
+        assertNull(rolledTier(config, 0.3),
+                "Shade needs 2 Abilities from a pool of 1");
         assertEquals(1, AbilityRegistry.eligibleCount(
                 AbilityRegistry.Recipient.NATURAL_HIGHER, config));
     }
@@ -108,12 +107,11 @@ class TierEligibilityTest {
         TestAbilities.register("bane", TriggerType.HURT);
         TestAbilities.registerBequest();
         ModConfig.Instance config = ModConfig.Instance.defaults();
-        Predicate<MobTier> eligible = eligible(config);
 
-        // One Cinder-eligible Ability (Bequest excluded), two for higher Tiers.
-        assertTrue(eligible.test(MobTier.CINDER));
-        assertTrue(eligible.test(MobTier.SHADE));
-        assertFalse(eligible.test(MobTier.DOOM));
-        assertFalse(eligible.test(MobTier.VOID));
+        // One Cinder-eligible Ability (Bequest excluded), two for higher Tiers:
+        // Shade (2 Abilities) rolls, Doom (3) does not.
+        assertEquals(MobTier.SHADE, rolledTier(config, 0.05));
+        assertNull(rolledTier(config, 0.4),
+                "only Cinder (20%) and Shade (10%) occupy intervals");
     }
 }
