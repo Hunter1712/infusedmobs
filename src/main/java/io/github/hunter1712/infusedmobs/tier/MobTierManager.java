@@ -25,9 +25,11 @@ import java.util.function.Consumer;
  * <p>
  * Each hostile mob can be assigned a Tier on spawn, which grants it
  * a random subset of Abilities and stat multipliers. The full roll
- * (Tier, abilities, or split-copy status) is persisted via
- * {@link TierSavedData} and restored exactly on world/chunk reloads; plain
- * first evaluations carry an invisible stamp in entity data instead.
+ * (Tier, abilities, or split-copy status) is persisted in the mob's own
+ * saved data — the same file as its boosted health — and restored exactly
+ * on world/chunk reloads; plain first evaluations carry an invisible
+ * stamp in entity data instead. Legacy central {@link TierSavedData}
+ * entries are adopted on first load.
  * <p>
  * Rolls are a single uniform decision (Void, Doom, Shade, then Cinder
  * intervals), so the effective shares equal the configured spawn chances —
@@ -78,14 +80,18 @@ public final class MobTierManager {
 
         UUID uuid = mob.getUUID();
         ModConfig.Instance config = ModConfig.get();
-        Rolled persisted = Platform.hooks().loadRoll(serverLevel, uuid);
+        Rolled persisted = Platform.hooks().loadRoll(mob);
+        boolean stamped = Platform.hooks().hasPlainStamp(mob);
+        boolean monster = mob.getType().getCategory() == MobCategory.MONSTER;
+        // Unrolled non-monsters skip the blacklist/gate facts entirely.
+        if (!needsEvaluation(EVALUATION.liveRoll(uuid), persisted, stamped, monster)) return;
         // Production adapter: gather the judgement facts from the mob, the
         // platform hooks and the one config snapshot, then apply the outcome.
         // Category and Mob Blacklist gate fresh rolls only — a summoned mob
         // carries a saved roll, and restoring it must depend on neither.
         FirstEvaluation.Judgement judgement = EVALUATION.evaluate(new FirstEvaluation.Input(
-                uuid, persisted, Platform.hooks().hasPlainStamp(mob), isMobBlacklisted(mob),
-                mob.getType().getCategory() == MobCategory.MONSTER, InfusionGate.status(serverLevel),
+                uuid, persisted, stamped, isMobBlacklisted(mob),
+                monster, InfusionGate.status(serverLevel),
                 Platform.hooks().dimensionId(serverLevel), mob.getRandom()::nextDouble, config,
                 recipient -> AbilityRegistry.eligibleCount(recipient, config),
                 MobTierManager::drawTierAbilities));
@@ -94,7 +100,7 @@ public final class MobTierManager {
         // the destination level even when infusion is gated there. This also
         // replaces a stale roll from an earlier visit.
         if (judgement.carryLive()) {
-            Platform.hooks().storeRoll(serverLevel, uuid, SHARED.get(uuid));
+            Platform.hooks().storeRoll(mob, SHARED.get(uuid));
         }
 
         FirstEvaluation.Action action = judgement.action();
@@ -102,9 +108,17 @@ public final class MobTierManager {
             Platform.hooks().markPlain(mob);
             if (persisted instanceof Rolled.Nothing) {
                 // Legacy central plain outcome: migrate it onto the mob once.
-                Platform.hooks().clearRoll(serverLevel, uuid);
+                Platform.hooks().clearRoll(mob);
             }
             return;
+        }
+        if (action == FirstEvaluation.Action.SKIP) {
+            // Already live-tracked (e.g. crossing gated -> active): present
+            // the powered roll so its nametag lands here, not at next refresh.
+            Rolled live = SHARED.get(uuid);
+            if (live instanceof Rolled.Tiered || live instanceof Rolled.Split) {
+                register(mob, live);
+            }
         }
         if (!action.register()) return;  // Already live-tracked — prevents stacking
 
@@ -124,7 +138,7 @@ public final class MobTierManager {
         MobTier tier = judgement.tier();
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
-            Platform.hooks().storeRoll(serverLevel, uuid, track(mob, judgement.rolled(),
+            Platform.hooks().storeRoll(mob, track(mob, judgement.rolled(),
                     tierConfig.healthMultiplier(), 1.0));
             return;
         }
@@ -141,8 +155,7 @@ public final class MobTierManager {
      */
     public static Rolled rollOf(Mob mob) {
         Rolled persisted = EVALUATION.liveRoll(mob.getUUID()) == null
-                && mob.level() instanceof ServerLevel level
-                ? Platform.hooks().loadRoll(level, mob.getUUID())
+                ? Platform.hooks().loadRoll(mob)
                 : null;
         return EVALUATION.rollWithPersistedFallback(mob.getUUID(), persisted);
     }
@@ -172,9 +185,7 @@ public final class MobTierManager {
 
         // Explicit conversion (Bequest) overrides a prior plain verdict.
         Platform.hooks().clearPlainStamp(mob);
-        if (mob.level() instanceof ServerLevel serverLevel) {
-            Platform.hooks().storeRoll(serverLevel, mob.getUUID(), rolled);
-        }
+        Platform.hooks().storeRoll(mob, rolled);
     }
 
     /**
@@ -196,6 +207,15 @@ public final class MobTierManager {
     private static void register(Mob mob, Rolled rolled) {
         SHARED.put(mob.getUUID(), rolled);
         NametagPresentation.present(mob, rolled);
+    }
+
+    /**
+     * True when a load needs the full judgement: a stamped mob, a live or
+     * persisted roll, or a fresh monster. An unrolled non-monster with
+     * nothing stored skips every later fact (blacklist, gate) entirely.
+     */
+    static boolean needsEvaluation(Rolled live, Rolled persisted, boolean stamped, boolean monster) {
+        return stamped || live != null || persisted != null || monster;
     }
 
     /**
@@ -269,9 +289,7 @@ public final class MobTierManager {
 
         Rolled rolled = track(copy, new Rolled.Split(parentTier, idsOf(abilities)),
                 config.forTier(parentTier).healthMultiplier(), 1.0);
-        if (copy.level() instanceof ServerLevel serverLevel) {
-            Platform.hooks().storeRoll(serverLevel, copy.getUUID(), rolled);
-        }
+        Platform.hooks().storeRoll(copy, rolled);
     }
 
     // ========================================
@@ -299,15 +317,14 @@ public final class MobTierManager {
         EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob, level));
     }
 
-    /** Production adapter for the persisted half of removal. */
+    /**
+     * Production adapter for the persisted half of removal. The roll lives
+     * on the mob now, so clearing needs no level; the level parameter stays
+     * for callers that state the origin level (legacy entries clear by the
+     * mob's current level inside the hooks).
+     */
     private static Consumer<UUID> persistedClear(Mob mob, ServerLevel level) {
-        ServerLevel target = level != null ? level
-                : mob.level() instanceof ServerLevel serverLevel ? serverLevel : null;
-        return uuid -> {
-            if (target != null) {
-                Platform.hooks().clearRoll(target, uuid);
-            }
-        };
+        return uuid -> Platform.hooks().clearRoll(mob);
     }
 
     /** Clears all live tracking on server stop; persisted rolls stay. */

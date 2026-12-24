@@ -22,10 +22,10 @@ import java.util.function.ToIntFunction;
  * platform hooks and one config snapshot) and receive a {@link Judgement}
  * outcome; they never compose track/stamp/store sequences themselves, and
  * tests drive this interface with in-memory stand-ins instead of pinning
- * extracted pure cores. The twin stores keep their separate lifetimes
- * (ADR-0003): the live registry dies with the mob, the persisted store
- * restores per level — this module reads live state from its injected
- * registry and takes the persisted roll as part of the input facts.
+ * extracted pure cores. The live registry dies with the mob; the persisted
+ * roll lives on the mob's own saved data — this module reads live state
+ * from its injected registry and takes the persisted roll as part of the
+ * input facts.
  * <p>
  * Query semantics are interface facts: {@link #rollWithPersistedFallback}
  * prefers live state and falls back to the persisted roll (for answering
@@ -162,10 +162,9 @@ final class FirstEvaluation {
      * Removal cleanup through the production reason path: applies the
      * reason's plan to the live registry (forgetting the nametag record
      * when live state clears) and the caller-supplied persisted clear.
-     * Returns the plan applied. Twin-store lifetimes stay separate
-     * (ADR-0003): chunk/player unload clears live only; despawn and kill
-     * clear both; a dimension change clears the origin level's saved copy
-     * only — the live roll carries into the destination level.
+     * Returns the plan applied. Chunk/player unload clears live only;
+     * despawn and kill clear both; a dimension change clears neither —
+     * the roll lives on the mob and travels with the entity.
      */
     RemovalPlan remove(UUID uuid, Entity.RemovalReason reason, Consumer<UUID> clearPersisted) {
         RemovalPlan plan = removalPlan(reason);
@@ -288,7 +287,7 @@ final class FirstEvaluation {
         return switch (reason) {
             case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> new RemovalPlan(true, false);
             case DISCARDED, KILLED -> new RemovalPlan(true, true);
-            case CHANGED_DIMENSION -> new RemovalPlan(false, true);
+            case CHANGED_DIMENSION -> new RemovalPlan(false, false);
         };
     }
 }

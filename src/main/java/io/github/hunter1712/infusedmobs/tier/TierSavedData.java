@@ -13,12 +13,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Persists the complete infused state of every rolled mob to disk so that
- * mobs keep their tier, abilities, and split-copy status across world
- * reloads (and chunk unload/reload cycles).
+ * Legacy per-world roll store ({@code data/infusedmobs/tiers.dat}).
  * <p>
- * Stored per-world in {@code data/infusedmobs/tiers.dat} and loaded
- * on demand via {@link net.minecraft.world.level.storage.SavedDataStorage#computeIfAbsent(SavedDataType)}.
+ * New rolls live on each mob's own saved data (see
+ * {@code PlatformHooks#rolledType}); this store remains only so older
+ * saves adopt their rolls on first load, and so {@code clearRoll} can
+ * drop the legacy copy. Loaded on demand via
+ * {@link net.minecraft.world.level.storage.SavedDataStorage#computeIfAbsent(SavedDataType)}.
  * The DTO and codecs live once in {@link RolledCodecs}; this Shim keeps
  * only the saved-data type registration.
  */

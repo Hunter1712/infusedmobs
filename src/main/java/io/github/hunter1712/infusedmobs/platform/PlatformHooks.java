@@ -2,7 +2,6 @@ package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
 import io.github.hunter1712.infusedmobs.ability.effect.VitriolEffect;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierSavedData;
@@ -15,9 +14,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.ResourceArgument;
@@ -36,7 +32,6 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -226,71 +221,41 @@ public interface PlatformHooks {
         hurtEntity(attacker, level, attacker.damageSources().thorns(mob), reflected);
     }
 
-    /** Hurts a living entity from an explosion source. Shared default via {@link #hurtEntity}. */
-    default void hurtFromExplosion(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
-        hurtEntity(living, level, source, amount);
-    }
-
-    /** Ignites the target for the given seconds. Shared default: the call is version-stable. */
-    default void ignite(LivingEntity target, int seconds) {
-        target.igniteForSeconds(seconds);
-    }
-
-    /**
-     * Registers the HURT trigger against the version's damage event.
-     * Shared default while every version exposes the same Fabric event;
-     * an adapter overrides it where the event shape diverges.
-     */
-    default void registerHurtTrigger(MobHurtTrigger.HurtHandler handler) {
-        ServerLivingEntityEvents.AFTER_DAMAGE.register(handler::onHurt);
-    }
-
-    /**
-     * Version-neutral TICK callback. Mirrors the per-second pass shape so
-     * every adapter can forward its own server-tick event to it.
-     */
-    interface TickHandler {
-        void onTick(MinecraftServer server);
-    }
-
-    /** Registers the TICK trigger against the version's server-tick event. Shared default, see {@link #registerHurtTrigger}. */
-    default void registerTickTrigger(TickHandler handler) {
-        ServerTickEvents.END_SERVER_TICK.register(handler::onTick);
-    }
-
-    /**
-     * Version-neutral DEATH callback. Mirrors the post-death shape so
-     * every adapter can forward its own death event to it.
-     */
-    interface DeathHandler {
-        void onDeath(LivingEntity entity, DamageSource source);
-    }
-
-    /** Registers the DEATH trigger against the version's death event. Shared default, see {@link #registerHurtTrigger}. */
-    default void registerDeathTrigger(DeathHandler handler) {
-        ServerLivingEntityEvents.AFTER_DEATH.register(handler::onDeath);
-    }
-
     // ---- Persisted rolls ----
 
     /**
-     * Stored roll for this UUID, or null if never rolled. Shared defaults
-     * bridge to the per-version {@link TierSavedData} Shim (same
-     * {@code get}/{@code getRolled} shape on every version); the codec
-     * behind it stays version-owned.
+     * The adapter's persistent roll attachment type. The roll lives in the
+     * mob's own saved data — the same file as its boosted health bases — so
+     * a crash can never keep one and lose the other.
      */
-    default Rolled loadRoll(ServerLevel level, UUID uuid) {
-        return TierSavedData.get(level).getRolled(uuid);
+    AttachmentType<Rolled> rolledType();
+
+    /**
+     * Stored roll for this mob, or null if never rolled. Shared default:
+     * the attached roll wins; a legacy central entry (pre-move saves in
+     * {@link TierSavedData}) is adopted onto the mob on first read and kept
+     * there until {@link #clearRoll} clears both copies.
+     */
+    default Rolled loadRoll(Mob mob) {
+        Rolled attached = mob.getAttached(rolledType());
+        if (attached != null) return attached;
+        if (!(mob.level() instanceof ServerLevel level)) return null;
+        Rolled legacy = TierSavedData.get(level).getRolled(mob.getUUID());
+        if (legacy != null) mob.setAttached(rolledType(), legacy);
+        return legacy;
     }
 
-    /** Records the powered roll for this UUID. Shared default, see {@link #loadRoll}. */
-    default void storeRoll(ServerLevel level, UUID uuid, Rolled rolled) {
-        TierSavedData.get(level).setRolled(uuid, rolled);
+    /** Records the roll on the mob itself. Shared default, see {@link #loadRoll}. */
+    default void storeRoll(Mob mob, Rolled rolled) {
+        mob.setAttached(rolledType(), rolled);
     }
 
-    /** Removes stored state for this UUID. Shared default, see {@link #loadRoll}. */
-    default void clearRoll(ServerLevel level, UUID uuid) {
-        TierSavedData.get(level).remove(uuid);
+    /** Removes the roll from the mob and any legacy central entry. Shared default, see {@link #loadRoll}. */
+    default void clearRoll(Mob mob) {
+        mob.removeAttached(rolledType());
+        if (mob.level() instanceof ServerLevel level) {
+            TierSavedData.get(level).remove(mob.getUUID());
+        }
     }
 
     // ---- Plain verdict stamp (entity saved data) ----

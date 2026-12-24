@@ -4,9 +4,10 @@ import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
-import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Mob;
@@ -34,7 +35,7 @@ public final class MobTickTrigger {
     }
 
     public static void register() {
-        Platform.hooks().registerTickTrigger(server -> {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
             // Shared-clock interval is a config number, read per tick so a
             // reload retunes the cadence without a restart (default 20 = 1s).
             tickCounter = advance(tickCounter, ModConfig.get().tickIntervalTicks());
@@ -67,12 +68,12 @@ public final class MobTickTrigger {
         for (UUID uuid : MobTierManager.tickCapableMobUUIDs()) {
             Mob mob = MobTierManager.findMob(server, uuid);
             if (mob == null) continue;
-            InfusionGate.fireIfActive(mob, () -> {
-                List<Ability> abilities = MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK);
-                if (!abilities.isEmpty()) {
-                    AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f);
-                }
-            });
+            // Gate once per mob against its own level; the lambda stays lazy.
+            if (!InfusionGate.isActive(mob)) continue;
+            List<Ability> abilities = MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK);
+            if (!abilities.isEmpty()) {
+                AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f);
+            }
         }
     }
 }

@@ -1,10 +1,8 @@
 package io.github.hunter1712.infusedmobs.test;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.platform.WorldIdArgument;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
-import io.github.hunter1712.infusedmobs.tier.TierRollStore;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -28,6 +26,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -37,9 +36,9 @@ import java.util.function.Predicate;
  * <p>
  * Every method tolerates null Minecraft objects so the suite stays hermetic
  * with no bootstrap: dimension identity is fixed, spawns record calls,
- * effect tokens record applications, combat helpers record calls, the HURT
- * handler is captured for later invocation, and persistence is an isolated
- * {@link TierRollStore} ignoring the level.
+ * effect tokens record applications, combat helpers record calls, and
+ * persistence is an isolated identity map keyed by mob, mirroring the
+ * entity-side roll storage.
  */
 public final class FakePlatform implements PlatformHooks {
 
@@ -55,24 +54,13 @@ public final class FakePlatform implements PlatformHooks {
     public int tickApplications;
     public int damageArmorCalls;
     public int reflectThornsCalls;
-    public int explosionCalls;
-    public int igniteCalls;
+    public int hurtEntityCalls;
     public float lastReflected;
-    public int lastIgniteSeconds;
 
     /** Number of suggestion handlers wrapped by the adapter. */
     public int suggestionWraps;
 
-    /** Captured HURT handler for blocked-behaviour conformance. */
-    public MobHurtTrigger.HurtHandler hurtHandler;
-
-    /** Captured TICK handler for schedule conformance. */
-    public PlatformHooks.TickHandler tickHandler;
-
-    /** Captured DEATH handler for ordering conformance. */
-    public PlatformHooks.DeathHandler deathHandler;
-
-    private final TierRollStore rolls = new TierRollStore();
+    private final Map<Mob, Rolled> rolls = new IdentityHashMap<>();
     private final Set<Mob> plainStamps =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -188,8 +176,7 @@ public final class FakePlatform implements PlatformHooks {
 
     @Override
     public void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
-        // Unreachable: the fake overrides reflectThorns()/hurtFromExplosion() to record calls.
-        throw new UnsupportedOperationException("fake overrides reflectThorns()/hurtFromExplosion()");
+        hurtEntityCalls++;
     }
 
     @Override
@@ -204,44 +191,61 @@ public final class FakePlatform implements PlatformHooks {
     }
 
     @Override
-    public void hurtFromExplosion(LivingEntity living, ServerLevel level, DamageSource source, float amount) {
-        explosionCalls++;
+    public AttachmentType<Rolled> rolledType() {
+        // Unreachable: the fake owns its roll map below instead of attached data.
+        throw new UnsupportedOperationException("fake overrides the roll operations");
     }
 
     @Override
-    public void ignite(LivingEntity target, int seconds) {
-        igniteCalls++;
-        lastIgniteSeconds = seconds;
+    public Rolled loadRoll(Mob mob) {
+        return mob == null ? null : rolls.get(mob);
     }
 
     @Override
-    public void registerHurtTrigger(MobHurtTrigger.HurtHandler handler) {
-        hurtHandler = handler;
+    public void storeRoll(Mob mob, Rolled rolled) {
+        rolls.put(mob, rolled);
     }
 
     @Override
-    public void registerTickTrigger(PlatformHooks.TickHandler handler) {
-        tickHandler = handler;
+    public void clearRoll(Mob mob) {
+        rolls.remove(mob);
     }
 
-    @Override
-    public void registerDeathTrigger(PlatformHooks.DeathHandler handler) {
-        deathHandler = handler;
+    /** Mob stand-in carrying only an id; allocated without a constructor (no bootstrap). */
+    private static final class TestMob extends Mob {
+        UUID id;
+
+        TestMob() {
+            super(null, null);
+        }
+
+        @Override
+        public UUID getUUID() {
+            return id;
+        }
     }
 
-    @Override
-    public Rolled loadRoll(ServerLevel level, UUID uuid) {
-        return rolls.get(uuid);
+    private static final sun.misc.Unsafe UNSAFE = unsafe();
+
+    private static sun.misc.Unsafe unsafe() {
+        try {
+            var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            return (sun.misc.Unsafe) field.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    @Override
-    public void storeRoll(ServerLevel level, UUID uuid, Rolled rolled) {
-        rolls.put(uuid, rolled);
-    }
-
-    @Override
-    public void clearRoll(ServerLevel level, UUID uuid) {
-        rolls.remove(uuid);
+    /** A Mob instance with the given UUID and no other state, for seam tests. */
+    public static Mob testMob(UUID id) {
+        try {
+            TestMob mob = (TestMob) UNSAFE.allocateInstance(TestMob.class);
+            mob.id = id;
+            return mob;
+        } catch (InstantiationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Override

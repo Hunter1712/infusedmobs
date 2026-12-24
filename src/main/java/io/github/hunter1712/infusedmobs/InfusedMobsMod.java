@@ -58,9 +58,8 @@ public class InfusedMobsMod implements ModInitializer {
             }
         });
 
-        // Live state dies with the level; persisted rolls stay for reload.
-        // The event's level is the origin for dimension changes, so the
-        // origin saved roll is cleared there regardless of event ordering.
+        // Live state dies with the level; persisted rolls live on the mob
+        // itself and stay for reload (and travel with dimension changes).
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof Mob mob) {
                 MobTierManager.applyRemoval(mob, mob.getRemovalReason(), level);

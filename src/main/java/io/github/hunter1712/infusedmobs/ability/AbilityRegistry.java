@@ -95,7 +95,7 @@ public final class AbilityRegistry {
         registerHurtEffect("hex",      "Hex",      Platform.hooks().effectToken("weakness"));
 
         register("hellfire", "Hellfire", TriggerType.HURT, (mob, target, damage) ->
-                Platform.hooks().ignite(target, ModConfig.get().abilities().hellfire().fireSeconds()));
+                target.igniteForSeconds(ModConfig.get().abilities().hellfire().fireSeconds()));
 
         register("siphon", "Siphon", TriggerType.HURT, (mob, target, damage) -> {
             if (damage > 0) {

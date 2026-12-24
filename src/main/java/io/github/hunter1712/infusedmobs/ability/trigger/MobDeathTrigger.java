@@ -2,9 +2,10 @@ package io.github.hunter1712.infusedmobs.ability.trigger;
 
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
-import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +27,7 @@ public final class MobDeathTrigger {
     private MobDeathTrigger() {}
 
     public static void register() {
-        Platform.hooks().registerDeathTrigger(MobDeathTrigger::onDeath);
+        ServerLivingEntityEvents.AFTER_DEATH.register(MobDeathTrigger::onDeath);
     }
 
     static void onDeath(LivingEntity entity, DamageSource source) {

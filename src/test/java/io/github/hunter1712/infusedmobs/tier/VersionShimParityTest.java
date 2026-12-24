@@ -3,7 +3,6 @@ package io.github.hunter1712.infusedmobs.tier;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TestAbilities;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
-import io.github.hunter1712.infusedmobs.ability.trigger.MobHurtTrigger;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.platform.VersionPlatform;
@@ -12,8 +11,10 @@ import io.github.hunter1712.infusedmobs.test.IsolatedState;
 
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.suggestions.CustomSuggestion;
+import net.minecraft.server.Bootstrap;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -236,116 +237,64 @@ class VersionShimParityTest {
         FakePlatform fake = new FakePlatform();
         Platform.setProvider(fake);
 
-        Platform.hooks().hurtFromExplosion(null, null, null, 4.0f);
-        Platform.hooks().ignite(null, 5);
+        Platform.hooks().hurtEntity(null, null, null, 4.0f);
 
-        assertEquals(1, fake.explosionCalls,
+        assertEquals(1, fake.hurtEntityCalls,
                 "explosion damage diverged through the seam");
-        assertEquals(1, fake.igniteCalls,
-                "ignite diverged through the seam");
-        assertEquals(5, fake.lastIgniteSeconds,
-                "ignite duration diverged through the seam");
     }
 
     // ========================================
-    // 7. HURT trigger — blocked fires nothing, legacy contract locked
+    // 7. HURT trigger — blocked fires nothing
     // ========================================
-
-    @Test
-    void hurtTriggerBlockedFiresNoAbilities() {
-        FakePlatform fake = new FakePlatform();
-        Platform.setProvider(fake);
-        MobHurtTrigger.register();
-
-        assertNotNull(fake.hurtHandler,
-                "HURT trigger registration diverged through the seam");
-        // A fully shield-blocked hit must reach no seam operation: no hurt
-        // or tick application, no armor damage, no thorns reflection, no
-        // explosion and no ignite. Safe with nulls because the blocked path
-        // returns before reading the source.
-        fake.hurtHandler.onHurt(null, null, 0f, 0f, true);
-
-        assertEquals(0, fake.hurtApplications,
-                "blocked hit fired HURT application: behavioral divergence");
-        assertEquals(0, fake.tickApplications,
-                "blocked hit fired TICK application: behavioral divergence");
-        assertEquals(0, fake.damageArmorCalls,
-                "blocked hit damaged armor: behavioral divergence");
-        assertEquals(0, fake.reflectThornsCalls,
-                "blocked hit reflected thorns: behavioral divergence");
-        assertEquals(0, fake.explosionCalls,
-                "blocked hit caused explosion damage: behavioral divergence");
-        assertEquals(0, fake.igniteCalls,
-                "blocked hit ignited: behavioral divergence");
-    }
-
-    @Test
-    void hurtReportingContractsLockLegacyDivergence() {
-        // Locks the per-version reporting contract each adapter must honor:
-        // the legacy path forwards pre-mitigation amounts mirrored with
-        // blocked=false, so a shielded hit still fires there; the modern
-        // path forwards base and actual amounts with the real blocked flag.
-        // The legacy shape is only a test double now: 1.20.1 is gone, and all
-        // supported versions negate shields on a blocked hit.
-        var recorded = new float[3];
-        MobHurtTrigger.HurtHandler recorder = (entity, source, base, actual, blocked) -> {
-            recorded[0] = base;
-            recorded[1] = actual;
-            recorded[2] = blocked ? 1f : 0f;
-        };
-
-        // Legacy adaptor shape: (entity, source, amount) -> onHurt(amount, amount, false).
-        recorder.onHurt(null, null, 6.0f, 6.0f, false);
-        assertEquals(6.0f, recorded[0], "legacy base amount diverged");
-        assertEquals(6.0f, recorded[1], "legacy actual amount diverged");
-        assertEquals(0f, recorded[2],
-                "legacy path must never report blocked: behavioral divergence");
-
-        // Modern adaptor shape: forwards base, post-mitigation actual, blocked.
-        recorder.onHurt(null, null, 6.0f, 2.5f, true);
-        assertEquals(6.0f, recorded[0], "modern base amount diverged");
-        assertEquals(2.5f, recorded[1], "modern actual amount diverged");
-        assertEquals(1f, recorded[2],
-                "modern path must report blocked: behavioral divergence");
-    }
 
     // ========================================
     // 8. Persistence hooks through the seam
     // ========================================
 
+    /** One-time bootstrap so Mob allocation can initialise Entity state (fast probe-verified). */
+    private static void bootstrapOnce() {
+        if (bootstrapped) return;
+        bootstrapped = true;
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    private static boolean bootstrapped;
+
     @Test
     void persistenceHooksThroughSeam() {
+        bootstrapOnce();
         FakePlatform factorySide = new FakePlatform();
         FakePlatform functionSide = new FakePlatform();
 
-        var tieredId = UUID.randomUUID();
-        var splitId = UUID.randomUUID();
-        var nothingId = UUID.randomUUID();
+        var tieredMob = FakePlatform.testMob(UUID.randomUUID());
+        var splitMob = FakePlatform.testMob(UUID.randomUUID());
+        var plainMob = FakePlatform.testMob(UUID.randomUUID());
         var tiered = new Rolled.Tiered(MobTier.DOOM, List.of("bane", "rupture"));
         var split = new Rolled.Split(MobTier.SHADE, List.of("siphon"));
         var nothing = new Rolled.Nothing();
 
-        factorySide.storeRoll(null, tieredId, tiered);
-        factorySide.storeRoll(null, splitId, split);
-        factorySide.storeRoll(null, nothingId, nothing);
+        factorySide.storeRoll(tieredMob, tiered);
+        factorySide.storeRoll(splitMob, split);
+        factorySide.storeRoll(plainMob, nothing);
 
         // The second mechanic starts empty: stores are independent.
-        assertNull(functionSide.loadRoll(null, tieredId),
+        assertNull(functionSide.loadRoll(tieredMob),
                 "persistence stores must stay independent per mechanic");
-        functionSide.storeRoll(null, tieredId, tiered);
-        functionSide.storeRoll(null, splitId, split);
-        functionSide.storeRoll(null, nothingId, nothing);
+        functionSide.storeRoll(tieredMob, tiered);
+        functionSide.storeRoll(splitMob, split);
+        functionSide.storeRoll(plainMob, nothing);
 
         for (FakePlatform fake : List.of(factorySide, functionSide)) {
-            assertEquals(tiered, fake.loadRoll(null, tieredId),
+            assertEquals(tiered, fake.loadRoll(tieredMob),
                     "tiered persistence diverged through the seam");
-            assertEquals(split, fake.loadRoll(null, splitId),
+            assertEquals(split, fake.loadRoll(splitMob),
                     "split persistence diverged through the seam");
-            assertEquals(nothing, fake.loadRoll(null, nothingId),
+            assertEquals(nothing, fake.loadRoll(plainMob),
                     "legacy nothing persistence diverged through the seam");
 
-            fake.clearRoll(null, tieredId);
-            assertNull(fake.loadRoll(null, tieredId),
+            fake.clearRoll(tieredMob);
+            assertNull(fake.loadRoll(tieredMob),
                     "persistence cleanup diverged through the seam");
         }
     }

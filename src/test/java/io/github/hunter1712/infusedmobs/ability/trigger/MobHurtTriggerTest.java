@@ -91,6 +91,6 @@ class MobHurtTriggerTest {
         MobHurtTrigger.onAfterDamage(null, null, 0f, 0f, true);
 
         assertEquals(0, fake.hurtApplications + fake.tickApplications
-                + fake.damageArmorCalls + fake.reflectThornsCalls + fake.explosionCalls);
+                + fake.damageArmorCalls + fake.reflectThornsCalls + fake.hurtEntityCalls);
     }
 }

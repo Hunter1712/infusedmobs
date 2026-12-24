@@ -51,6 +51,30 @@ class MobTierManagerTest {
                 ModConfig.Instance.defaults(), recipient -> 99);
     }
 
+    // ---- needsEvaluation — the cheap skip for unrolled non-monsters ----
+
+    @Test
+    void unrolledNonMonsterNeedsNoEvaluation() {
+        assertFalse(MobTierManager.needsEvaluation(null, null, false, false));
+    }
+
+    @Test
+    void freshMonsterNeedsEvaluation() {
+        assertTrue(MobTierManager.needsEvaluation(null, null, false, true));
+    }
+
+    @Test
+    void stampedMobNeedsEvaluation() {
+        assertTrue(MobTierManager.needsEvaluation(null, null, true, false));
+    }
+
+    @Test
+    void liveOrPersistedRollNeedsEvaluation() {
+        assertTrue(MobTierManager.needsEvaluation(LIVE, null, false, false));
+        assertTrue(MobTierManager.needsEvaluation(null, LIVE, false, false));
+        assertTrue(MobTierManager.needsEvaluation(null, LEGACY_PLAIN, false, false));
+    }
+
     private static FirstEvaluation.Judgement decide(Rolled live, Rolled persisted,
                                                     boolean blacklisted,
                                                     InfusionGate.Status gate,
@@ -464,7 +488,9 @@ class MobTierManagerTest {
     }
 
     @Test
-    void dimensionChangeKeepsLiveButClearsPersistedThroughTheModule() {
+    void dimensionChangeKeepsLiveAndEntityRollThroughTheModule() {
+        // The roll lives on the mob's own saved data now, so it travels with
+        // the entity: a dimension change clears neither store.
         InfusedRegistry live = new InfusedRegistry();
         UUID id = UUID.randomUUID();
         Rolled rolled = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
@@ -476,10 +502,11 @@ class MobTierManagerTest {
                 id, Entity.RemovalReason.CHANGED_DIMENSION, persistedCleared::add);
 
         assertFalse(plan.clearLive());
-        assertTrue(plan.clearPersisted());
+        assertFalse(plan.clearPersisted());
         assertEquals(rolled, live.get(id),
                 "a dimension change keeps the live roll for the destination level");
-        assertEquals(List.of(id), persistedCleared);
+        assertTrue(persistedCleared.isEmpty(),
+                "the entity-side roll travels with the mob, so nothing is cleared at the origin");
     }
 
     @Test

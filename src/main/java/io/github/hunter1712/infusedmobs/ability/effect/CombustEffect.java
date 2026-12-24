@@ -40,7 +40,7 @@ public final class CombustEffect {
             if (entity instanceof LivingEntity living && entity != mob) {
                 double dist = entity.distanceTo(mob);
                 if (dist <= radius && lineOfSight(level, mob.getEyePosition(), living.getEyePosition(), mob)) {
-                    Platform.hooks().hurtFromExplosion(living, level, dmgSource,
+                    Platform.hooks().hurtEntity(living, level, dmgSource,
                             damageFor(dist, radius, combust.baseDamage(), combust.minimumDamage()));
                 }
             }

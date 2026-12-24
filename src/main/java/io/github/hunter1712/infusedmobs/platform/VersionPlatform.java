@@ -1,6 +1,8 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.tier.PlainStamp;
+import io.github.hunter1712.infusedmobs.tier.Rolled;
+import io.github.hunter1712.infusedmobs.tier.RolledCodecs;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -62,6 +64,17 @@ public final class VersionPlatform implements PlatformHooks {
         static final AttachmentType<Boolean> TYPE = AttachmentRegistry.createPersistent(
                 Identifier.fromNamespaceAndPath("infusedmobs", "plain_stamp"),
                 PlainStamp.CODEC);
+
+        static void register() {
+            // Class initialization registers TYPE with Fabric.
+        }
+    }
+
+    /** Nested for the same lazy-init reason as {@link PlainStampAttachment}. */
+    private static final class RolledAttachment {
+        static final AttachmentType<Rolled> TYPE = AttachmentRegistry.createPersistent(
+                Identifier.fromNamespaceAndPath("infusedmobs", "rolled"),
+                RolledCodecs.ROLLED_CODEC);
 
         static void register() {
             // Class initialization registers TYPE with Fabric.
@@ -174,6 +187,12 @@ public final class VersionPlatform implements PlatformHooks {
     @Override
     public void registerAttachments() {
         PlainStampAttachment.register();
+        RolledAttachment.register();
+    }
+
+    @Override
+    public AttachmentType<Rolled> rolledType() {
+        return RolledAttachment.TYPE;
     }
 
     @Override

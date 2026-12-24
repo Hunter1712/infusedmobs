@@ -2,9 +2,10 @@ package io.github.hunter1712.infusedmobs.ability.trigger;
 
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.ability.TriggerType;
-import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -34,17 +35,8 @@ public final class MobHurtTrigger {
 
     private MobHurtTrigger() {}
 
-    /**
-     * Version-neutral HURT callback. Mirrors Fabric's post-damage shape so
-     * every adapter can forward its own damage event to it.
-     */
-    public interface HurtHandler {
-        void onHurt(LivingEntity entity, DamageSource source,
-                    float baseDamageTaken, float damageTaken, boolean blocked);
-    }
-
     public static void register() {
-        Platform.hooks().registerHurtTrigger(MobHurtTrigger::onAfterDamage);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(MobHurtTrigger::onAfterDamage);
     }
 
     static void onAfterDamage(
