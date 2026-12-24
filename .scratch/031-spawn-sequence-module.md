@@ -1,7 +1,7 @@
 ---
 number: 31
 title: "Deepen the spawn sequence module"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -79,3 +79,7 @@ behaviour, including every spawn outcome message, is unchanged.
 
 - Sequencing: independent within the batch; touches the same manager area as the First Evaluation spec, so land one before starting the other to keep diffs reviewable.
 - A previous deepening landed this shape; this spec is the residual friction only, not a reversal of that decision.
+
+## Comments
+
+- 2026-12-24: Implemented. New `SpawnSequence` module owns the fixed protocol (spawn, place, finalise-before-add, assign-before-add, add, cleanup on failed add) behind a mob-specific interface — callers supply only type, spawn reason, placer and assigner; the six-lambda hand-wiring in summon and Rupture is deleted, as is `MobTierManager.attemptSpawn`. `SafePlacement` collapses to one result-returning `place(...)` with named `OriginPolicy` (`HERE_OR_NEARBY` summon, `NEARBY_OR_ORIGIN` split): success stands at the returned spot, failure restores the origin (stated), and the split policy guarantees placement so `PLACE_FAILED` is unreachable there by construction. Summon reads the placed position from the outcome instead of discarding it and re-reading the entity. `candidates`/`firstAcceptable` demoted to package-private internal seams (their arithmetic pins survive, unreachable without a live level). Test-injection overload in `SplitEffect` was already made private in spec 033.ordering tests now drive the internal generic core with stand-in adapters (`SpawnSequenceTest`); live-collision placement remains smoke-covered. Full `:common:test` green.

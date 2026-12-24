@@ -22,6 +22,13 @@ import java.util.function.Predicate;
  * has always used come first, so the common case looks unchanged, then the
  * other two diagonals, then the four cardinals. Each ring is tried planar at
  * the origin's Y first, then one block up, then one block down.
+ * <p>
+ * Placement is a result, not an entity side effect (spec 031): {@link #place}
+ * returns the chosen position or a named failure and states where the entity
+ * stands in each case. Probing still moves the entity internally (the
+ * collision API reads its box), but no caller outcome depends on probe side
+ * effects — on success the entity stands at the returned spot, on failure it
+ * is restored to the origin.
  */
 public final class SafePlacement {
 
@@ -51,9 +58,11 @@ public final class SafePlacement {
     /**
      * Ordered candidate positions around the origin: four rings, each planar
      * first, then one block up, then one block down. The origin itself is not
-     * included.
+     * included. Internal seam: the candidate arithmetic cannot be reached
+     * through {@link #place} without a live level, so this package's tests
+     * pin it directly.
      */
-    public static List<Vec3> candidates(Vec3 origin) {
+    static List<Vec3> candidates(Vec3 origin) {
         List<Vec3> positions = new ArrayList<>(
                 RINGS.length * VERTICAL_OFFSETS.length * DIRECTIONS.length);
         for (double ring : RINGS) {
@@ -71,74 +80,82 @@ public final class SafePlacement {
 
     /**
      * Returns the first candidate the predicate accepts, or empty when none
-     * pass. The pure selection seam behind every live search, so tests can
-     * pin the policy with a fake predicate and no Level.
+     * pass. Internal selection step behind {@link #place}.
      */
-    public static Optional<Vec3> firstAcceptable(List<Vec3> candidates, Predicate<Vec3> acceptable) {
+    static Optional<Vec3> firstAcceptable(List<Vec3> candidates, Predicate<Vec3> acceptable) {
         for (Vec3 candidate : candidates) {
             if (acceptable.test(candidate)) return Optional.of(candidate);
         }
         return Optional.empty();
     }
 
-    /**
-     * Finds a free spot near the origin, skipping spots already taken by a
-     * sibling copy. Never returns the origin itself: the caller owns the
-     * fallback (Rupture uses the corpse's own position).
-     * <p>
-     * On success the entity already stands at the returned spot — this
-     * module owns the final position (the probe moves the entity because
-     * the collision API reads its box). On empty the entity is left at the
-     * last probe; the caller's fallback sets its position explicitly.
-     */
-    public static Optional<Vec3> findNearby(ServerLevel level, Entity entity, Vec3 origin,
-                                            boolean requireFooting, Set<Vec3> taken) {
-        return placeAt(entity, firstAcceptable(candidates(origin),
-                placementTest(level, entity, requireFooting, taken)));
+    /** How the origin itself participates in placement. */
+    public enum OriginPolicy {
+        /**
+         * Try the origin first, then nearby candidates; no acceptable spot
+         * fails. Summon-here: an already-safe target is kept exactly and
+         * only an unsafe one is nudged.
+         */
+        HERE_OR_NEARBY,
+        /**
+         * Try nearby candidates only; when none pass, fall back to the
+         * origin as a placed result. Split-nearby: Rupture copies fan out
+         * around the corpse and stack at its position as last resort, so
+         * placement never fails for a copy.
+         */
+        NEARBY_OR_ORIGIN
     }
 
     /**
-     * Like {@link #findNearby} but never empty: when no candidate passes,
-     * the entity is placed at the origin explicitly and the origin is
-     * returned. Rupture uses this so the corpse-position fallback is this
-     * module's decision, not the caller's — the entity always ends where
-     * this module chose.
+     * The outcome of one placement: the position the entity now stands at,
+     * or a named failure (the entity restored to the origin it was probed
+     * from). Callers switch on this result — never on where probing left
+     * the entity.
      */
-    public static Vec3 findNearbyOrOrigin(ServerLevel level, Entity entity, Vec3 origin,
-                                          boolean requireFooting, Set<Vec3> taken) {
-        return findNearby(level, entity, origin, requireFooting, taken)
-                .orElseGet(() -> {
-                    entity.setPos(origin);
-                    return origin;
-                });
-    }
+    public sealed interface PlacementResult {
+        /** Placed at {@code position} (the origin itself under a fallback policy). */
+        record Placed(Vec3 position) implements PlacementResult {}
 
-    /** Moves the entity onto an accepted spot (the probe already left it at the last tested candidate). */
-    private static Optional<Vec3> placeAt(Entity entity, Optional<Vec3> spot) {
-        spot.ifPresent(entity::setPos);
-        return spot;
+        /** No acceptable spot; the entity stands restored at {@code position} (the origin). */
+        record Failed(Vec3 position) implements PlacementResult {}
     }
 
     /**
-     * Finds a free spot at the origin or near it. Summon uses this so an
-     * already-safe target is kept exactly and only an unsafe one is nudged.
-     * On success the entity already stands at the returned spot.
+     * Places the entity at the first acceptable candidate under the given
+     * origin policy, skipping spots already taken by a sibling copy. On
+     * {@link PlacementResult.Placed} the entity stands at the returned
+     * position; on {@link PlacementResult.Failed} it stands restored at
+     * the origin. Under {@link OriginPolicy#NEARBY_OR_ORIGIN} the result is
+     * always placed (the origin is the fallback), so a caller using that
+     * policy never sees a failure outcome.
      */
-    public static Optional<Vec3> findHereOrNearby(ServerLevel level, Entity entity, Vec3 origin,
-                                                  boolean requireFooting, Set<Vec3> taken) {
-        List<Vec3> nearby = candidates(origin);
-        List<Vec3> positions = new ArrayList<>(nearby.size() + 1);
-        positions.add(origin);
-        positions.addAll(nearby);
-        return placeAt(entity, firstAcceptable(positions,
-                placementTest(level, entity, requireFooting, taken)));
+    public static PlacementResult place(ServerLevel level, Entity entity, Vec3 origin,
+                                        boolean requireFooting, Set<Vec3> taken,
+                                        OriginPolicy policy) {
+        List<Vec3> positions = candidates(origin);
+        if (policy == OriginPolicy.HERE_OR_NEARBY) {
+            List<Vec3> withOrigin = new ArrayList<>(positions.size() + 1);
+            withOrigin.add(origin);
+            withOrigin.addAll(positions);
+            positions = withOrigin;
+        }
+        Optional<Vec3> spot = firstAcceptable(positions,
+                placementTest(level, entity, requireFooting, taken));
+        if (spot.isPresent()) {
+            entity.setPos(spot.get());
+            return new PlacementResult.Placed(spot.get());
+        }
+        entity.setPos(origin);
+        return policy == OriginPolicy.NEARBY_OR_ORIGIN
+                ? new PlacementResult.Placed(origin)
+                : new PlacementResult.Failed(origin);
     }
 
     /**
      * The live placement test: not taken, body fits, footing when the caller
      * requires it, and no immediate-hazard block. The test moves the entity
-     * to each candidate because the collision API reads its box; the find
-     * methods move it onto the accepted spot before returning.
+     * to each candidate because the collision API reads its box; {@link #place}
+     * moves it onto the accepted spot (or restores the origin) before returning.
      */
     private static Predicate<Vec3> placementTest(ServerLevel level, Entity entity,
                                                  boolean requireFooting, Set<Vec3> taken) {

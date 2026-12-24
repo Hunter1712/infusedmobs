@@ -2,15 +2,14 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
-import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
 import io.github.hunter1712.infusedmobs.placement.SafePlacement;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
+import io.github.hunter1712.infusedmobs.tier.SpawnSequence;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -59,31 +58,22 @@ public final class SplitEffect {
         Vec3 origin = mob.position();
         boolean requireFooting = mob.onGround();
         Set<Vec3> taken = new HashSet<>();
-        // Each copy runs the shared spawn-and-register sequence with an
-        // always-placing placer: Rupture copies fall back to the corpse's
-        // position instead of failing placement.
+        // Each copy runs the shared spawn sequence with the split-nearby
+        // placement policy: copies fan out around the corpse and fall back
+        // to its position, so placement never fails here.
         int copyCount = config.abilities().rupture().copyCount();
         for (int i = 0; i < copyCount; i++) {
-            MobTierManager.attemptSpawn(
-                    () -> {
-                        Entity raw = Platform.hooks().spawn(type, level, PlatformHooks.SpawnKind.REINFORCEMENT);
-                        return raw instanceof Mob copy ? copy : null;
-                    },
+            SpawnSequence.run(level, type, PlatformHooks.SpawnKind.REINFORCEMENT,
                     copy -> {
-                        // Placement owns the final spot, corpse-position fallback included.
-                        Vec3 spot = SafePlacement.findNearbyOrOrigin(level, copy, origin, requireFooting, taken);
-                        taken.add(spot);
-                        return true;
+                        SafePlacement.PlacementResult result = SafePlacement.place(
+                                level, copy, origin, requireFooting, taken,
+                                SafePlacement.OriginPolicy.NEARBY_OR_ORIGIN);
+                        if (result instanceof SafePlacement.PlacementResult.Placed placed) {
+                            taken.add(placed.position());
+                        }
+                        return result;
                     },
-                    // Finalise before the copy enters the world: Warden (and
-                    // other brain-driven mobs) seed spawn-time state here.
-                    copy -> Platform.hooks().finalizeSpawn(copy, level, PlatformHooks.SpawnKind.REINFORCEMENT),
-                    // Registers the copy (split-copy entry) BEFORE it enters the
-                    // world, so the spawn handler won't roll a tier for it.
-                    assigner,
-                    copy -> level.addFreshEntity(copy),
-                    // A copy that never entered the world must not stay tracked.
-                    MobTierManager::removeMob);
+                    assigner);
         }
     }
 

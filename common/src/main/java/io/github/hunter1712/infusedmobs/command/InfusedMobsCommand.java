@@ -12,6 +12,7 @@ import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
+import io.github.hunter1712.infusedmobs.tier.SpawnSequence;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
@@ -519,46 +520,35 @@ public final class InfusedMobsCommand {
             return 0;
         }
 
-        // One spawn-and-register sequence (see MobTierManager.attemptSpawn):
-        // spawn -> place -> finalize -> assign -> add, cleanup on failed add.
-        Mob[] summoned = new Mob[1];
-        EntityType<?> summonType = entityType;
-        MobTierManager.SpawnOutcome outcome = MobTierManager.attemptSpawn(
-                () -> {
-                    Entity raw = Platform.hooks().spawn(summonType, level, PlatformHooks.SpawnKind.COMMAND);
-                    if (raw instanceof Mob mob) {
-                        summoned[0] = mob;
-                        return mob;
-                    }
-                    return null;
-                },
-                mob -> SafePlacement.findHereOrNearby(level, mob, spawnPos, false, Set.of()).isPresent(),
-                // Vanilla /summon finalises the spawn; mobs such as Warden seed their
-                // brain state there, so skipping this makes them dig immediately.
-                mob -> Platform.hooks().finalizeSpawn(mob, level, PlatformHooks.SpawnKind.COMMAND),
+        // One spawn-and-register sequence (see SpawnSequence): spawn ->
+        // place -> finalize -> assign -> add, cleanup on failed add. The
+        // placed position comes back in the outcome — never re-read from
+        // wherever probing left the entity.
+        SpawnSequence.Outcome outcome = SpawnSequence.run(level, entityType,
+                PlatformHooks.SpawnKind.COMMAND,
+                mob -> SafePlacement.place(level, mob, spawnPos, false, Set.of(),
+                        SafePlacement.OriginPolicy.HERE_OR_NEARBY),
                 // Use specific abilities if provided, otherwise draw random ones per tier config
                 // (Cinder random draws exclude Bequest — explicit ids still allow it as operator intent)
                 mob -> MobTierManager.assignSpecificTier(mob, tier,
                         (abilities != null && !abilities.isEmpty())
                                 ? abilities
                                 : MobTierManager.drawTierAbilities(tier,
-                                        ModConfig.get().forTier(tier).abilityCount(), ModConfig.get())),
-                mob -> level.addFreshEntity(mob),
-                MobTierManager::removeMob);
-        if (outcome == MobTierManager.SpawnOutcome.NO_SPAWN) {
+                                        ModConfig.get().forTier(tier).abilityCount(), ModConfig.get())));
+        if (outcome.kind() == SpawnSequence.Kind.NO_SPAWN) {
             source.sendFailure(Component.literal(
                     "§c" + entityType.getDescription().getString() + " is not a mob."));
             return 0;
         }
-        if (outcome == MobTierManager.SpawnOutcome.PLACE_FAILED) {
+        if (outcome.kind() == SpawnSequence.Kind.PLACE_FAILED) {
             source.sendFailure(Component.literal("§cNo free space at or near that position."));
             return 0;
         }
-        if (outcome == MobTierManager.SpawnOutcome.ADD_FAILED) {
+        if (outcome.kind() == SpawnSequence.Kind.ADD_FAILED) {
             source.sendFailure(Component.literal("§cFailed to spawn entity."));
             return 0;
         }
-        Vec3 placedPos = summoned[0].position();
+        Vec3 placedPos = outcome.position();
 
         String entityName = entityType.getDescription().getString();
         String pos = String.format("§7[%.1f, %.1f, %.1f]§r",

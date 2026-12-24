@@ -19,8 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Rolls Tiers for hostile mobs and restores persisted rolls on reload.
@@ -239,52 +237,6 @@ public final class MobTierManager {
         if (attribute == null) return;
         attribute.setBaseValue(attribute.getBaseValue() * multiplier);
         mob.setHealth((float) (mob.getMaxHealth() * healthFraction));
-    }
-
-    // ========================================
-    // Spawn-and-register sequence
-    // ========================================
-
-    /** How one spawn-and-register attempt ended. */
-    public enum SpawnOutcome {
-        /** Placed, assigned and entered the world. */
-        SPAWNED,
-        /** The spawner produced nothing spawnable (null / not a mob). */
-        NO_SPAWN,
-        /** No acceptable placement — never assigned, never tracked. */
-        PLACE_FAILED,
-        /** Assigned but refused entry to the world; cleanup ran. */
-        ADD_FAILED
-    }
-
-    /**
-     * The one spawn-and-register sequence behind summon and Rupture split
-     * copies: spawn → place → finalize spawn state → assign → add to the
-     * world, in that order. Finalising before add is load-bearing (brain-
-     * driven mobs seed spawn-time state there — see
-     * {@link PlatformHooks#finalizeSpawn}); assign-before-add keeps the
-     * spawn handler from rolling a fresh Tier for the new mob; a failed
-     * add routes to {@code onAddFailure} so an assigned mob never leaks
-     * its tracking, while a placement failure needs no cleanup (nothing
-     * was assigned or finalised). Generic over the spawned holder so unit
-     * tests pin the ordering with fakes, no Minecraft bootstrap.
-     *
-     * @return how the attempt ended
-     */
-    public static <M> SpawnOutcome attemptSpawn(Supplier<? extends M> spawner,
-                                                Predicate<? super M> placer,
-                                                Consumer<? super M> finalizer,
-                                                Consumer<? super M> assigner,
-                                                Predicate<? super M> adder,
-                                                Consumer<? super M> onAddFailure) {
-        M spawned = spawner.get();
-        if (spawned == null) return SpawnOutcome.NO_SPAWN;
-        if (!placer.test(spawned)) return SpawnOutcome.PLACE_FAILED;
-        finalizer.accept(spawned);
-        assigner.accept(spawned);
-        if (adder.test(spawned)) return SpawnOutcome.SPAWNED;
-        onAddFailure.accept(spawned);
-        return SpawnOutcome.ADD_FAILED;
     }
 
     // ========================================
