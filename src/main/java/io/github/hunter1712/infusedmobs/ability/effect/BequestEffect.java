@@ -60,7 +60,7 @@ public final class BequestEffect {
             if (!(entity instanceof Mob ally) || ally == mob || !ally.isAlive()) continue;
             double dist = ally.distanceTo(mob);
             if (dist > heirRadius) continue;
-            if (!CombustEffect.lineOfSight(level, mob.getEyePosition(), ally.getEyePosition(), mob)) continue;
+            if (!Platform.hooks().lineOfSight(level, mob.getEyePosition(), ally.getEyePosition(), mob)) continue;
             scored.add(new Scored(ally, dist));
         }
         scored.sort(Comparator.comparingDouble(Scored::dist));

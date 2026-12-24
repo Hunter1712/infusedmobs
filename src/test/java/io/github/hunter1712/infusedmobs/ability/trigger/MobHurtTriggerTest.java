@@ -91,6 +91,20 @@ class MobHurtTriggerTest {
         MobHurtTrigger.onAfterDamage(null, null, 0f, 0f, true);
 
         assertEquals(0, fake.hurtApplications + fake.tickApplications
-                + fake.damageArmorCalls + fake.reflectThornsCalls + fake.hurtEntityCalls);
+                + fake.damageArmorCalls + fake.hurtEntityCalls);
+    }
+
+    @Test
+    void blockedHitOnAMobFiresNothingThroughTheHandler() {
+        FakePlatform fake = new FakePlatform();
+        Platform.setProvider(fake);
+
+        // A real Mob entity with a null source: without the guard the
+        // handler would dereference the source and throw; with it, nothing fires.
+        net.minecraft.world.entity.Mob mob = FakePlatform.testMob(java.util.UUID.randomUUID());
+        MobHurtTrigger.onAfterDamage(mob, null, 0f, 0f, true);
+
+        assertEquals(0, fake.hurtApplications + fake.tickApplications
+                + fake.damageArmorCalls + fake.hurtEntityCalls);
     }
 }

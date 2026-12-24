@@ -35,7 +35,7 @@ import java.util.function.Predicate;
  * In-memory fake behind the platform seam for executed conformance tests.
  * <p>
  * Every method tolerates null Minecraft objects so the suite stays hermetic
- * with no bootstrap: dimension identity is fixed, spawns record calls,
+ * without a running game: dimension identity is fixed, spawns record calls,
  * effect tokens record applications, combat helpers record calls, and
  * persistence is an isolated identity map keyed by mob, mirroring the
  * entity-side roll storage.
@@ -53,9 +53,7 @@ public final class FakePlatform implements PlatformHooks {
     public int hurtApplications;
     public int tickApplications;
     public int damageArmorCalls;
-    public int reflectThornsCalls;
     public int hurtEntityCalls;
-    public float lastReflected;
 
     /** Number of suggestion handlers wrapped by the adapter. */
     public int suggestionWraps;
@@ -185,9 +183,9 @@ public final class FakePlatform implements PlatformHooks {
     }
 
     @Override
-    public void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
-        reflectThornsCalls++;
-        lastReflected = reflected;
+    public void clearLegacyRoll(ServerLevel level, UUID uuid) {
+        // Legacy central store is not modelled by the fake (rolls are
+        // entity-side only); nothing to clear.
     }
 
     @Override
@@ -211,7 +209,7 @@ public final class FakePlatform implements PlatformHooks {
         rolls.remove(mob);
     }
 
-    /** Mob stand-in carrying only an id; allocated without a constructor (no bootstrap). */
+    /** Mob stand-in carrying only an id; allocated without a constructor (needs Entity <clinit>, i.e. one-time bootstrap). */
     private static final class TestMob extends Mob {
         UUID id;
 
@@ -237,8 +235,19 @@ public final class FakePlatform implements PlatformHooks {
         }
     }
 
+    private static boolean bootstrapped;
+
+    /** One-time bootstrap so Mob allocation can initialise Entity state, wherever a test allocates first. */
+    private static void bootstrapOnce() {
+        if (bootstrapped) return;
+        bootstrapped = true;
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     /** A Mob instance with the given UUID and no other state, for seam tests. */
     public static Mob testMob(UUID id) {
+        bootstrapOnce();
         try {
             TestMob mob = (TestMob) UNSAFE.allocateInstance(TestMob.class);
             mob.id = id;

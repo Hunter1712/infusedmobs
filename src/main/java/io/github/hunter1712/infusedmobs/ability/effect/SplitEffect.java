@@ -75,20 +75,21 @@ public final class SplitEffect {
                     }
                     return result;
                 },
-                assigner), failure -> LOGGER.error("Rupture split copy {} failed", failure));
+                assigner), (at, cause) -> LOGGER.error("Rupture split copy {} failed", at, cause));
     }
 
     /**
-     * Attempts every copy in order; one throwing copy is reported and the
-     * rest still spawn, so an exotic mob type cannot break the whole chain.
+     * Attempts every copy in order; one throwing copy is reported (with its
+     * real throwable, so the stack trace survives) and the rest still spawn,
+     * so an exotic mob type cannot break the whole chain.
      */
     static void forEachCopy(int count, java.util.function.IntConsumer attempt,
-                            java.util.function.Consumer<String> onFailure) {
+                            java.util.function.BiConsumer<Integer, Throwable> onFailure) {
         for (int i = 0; i < count; i++) {
             try {
                 attempt.accept(i);
             } catch (RuntimeException | Error failure) {
-                onFailure.accept("copy" + i + ": " + failure);
+                onFailure.accept(i, failure);
             }
         }
     }

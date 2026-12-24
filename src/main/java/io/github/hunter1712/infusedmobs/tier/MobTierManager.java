@@ -62,7 +62,7 @@ public final class MobTierManager {
      * they are never multiplied twice.
      * <p>
      * First evaluation of a {@code MONSTER} mob is permanent: a Tiered roll
-     * is persisted via {@link TierSavedData}, and every other outcome
+     * is persisted on the mob's own saved data, and every other outcome
      * (failed roll, Mob Blacklist, World Blacklist or gamerule off) writes
      * the plain stamp into the mob's own entity data. A stamped mob skips
      * all later evaluation; a legacy persisted plain entry migrates to the
@@ -167,7 +167,7 @@ public final class MobTierManager {
      * Skips the MONSTER category restriction so any summoned mob can receive a tier.
      * Also skips the "already assigned" check since this is for fresh command-spawned mobs.
      * <p>
-     * The assignment is persisted via {@link TierSavedData} so the exact summon
+     * The assignment is persisted on the mob's own saved data so the exact summon
      * (tier + abilities) is restored on chunk reload or world restart — without
      * this the mob would be re-rolled randomly on load.
      * <p>
@@ -303,21 +303,34 @@ public final class MobTierManager {
 
     /** Applies the First Evaluation removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
+        // `level` is the origin for dimension changes: only the legacy
+        // central entry is cleared there (keepLegacy=true is handled by
+        // clearLegacyRoll); the entity-side roll travels with the mob.
         EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob));
     }
 
     /**
-     * Applies the removal policy with the level the mob is leaving given
-     * explicitly (the entity-unload event's level; the roll now lives on
-     * the mob, so the level only matters for legacy central cleanup).
+     * Applies the removal policy with the origin level given explicitly
+     * (the entity-unload event's level): clears that level's legacy
+     * central entry so it cannot orphan, while the entity-side roll
+     * travels with the mob.
      */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason, ServerLevel level) {
-        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob));
+        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob, level));
     }
 
     /** Production adapter for the persisted half of removal: clear the roll on the mob. */
     private static Consumer<UUID> persistedClear(Mob mob) {
         return uuid -> Platform.hooks().clearRoll(mob);
+    }
+
+    /** Origin-aware clear: legacy central entry in the origin level, entity roll untouched. */
+    private static Consumer<UUID> persistedClear(Mob mob, ServerLevel origin) {
+        return uuid -> {
+            if (origin != null) {
+                Platform.hooks().clearLegacyRoll(origin, uuid);
+            }
+        };
     }
 
     /** Clears all live tracking on server stop; persisted rolls stay. */

@@ -175,7 +175,7 @@ public final class AbilityRegistry {
         if (!(target instanceof Player player)) return;
         float reflected = (float) (damage * ModConfig.get().abilities().thorns().reflectFraction());
         if (reflected > 0.0f && mob.level() instanceof ServerLevel level) {
-            Platform.hooks().reflectThorns(player, mob, reflected, level);
+            Platform.hooks().hurtEntity(player, level, player.damageSources().thorns(mob), reflected);
         }
     }
 

@@ -4,6 +4,8 @@
 > no caller ever used the seam as a type (shims hold `TierRollStore`, the
 > manager holds `InfusedRegistry`), and per-class tests pin each adapter's
 > CRUD directly. The lifetimes below stay separate per ADR-0003.
+> Amended by the audit fixes (2026-12-24): persisted rolls now live on the
+> mob's own saved data; see ADR-0003 supersession note.
 
 `InfusedRegistry` (live Infused Mob state) and `TierRollStore` (persisted
 roll state behind every `TierSavedData` Shim) implement one `RollStore`

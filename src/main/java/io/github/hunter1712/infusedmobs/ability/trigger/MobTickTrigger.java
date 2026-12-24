@@ -29,7 +29,7 @@ public final class MobTickTrigger {
 
     private MobTickTrigger() {}
 
-    /** Resets the per-second schedule counter. Test-only — live code advances it in {@link #register}. */
+    /** Resets the per-second schedule counter (test isolation and server stop). */
     public static void resetForTests() {
         tickCounter = 0;
     }
@@ -61,15 +61,18 @@ public final class MobTickTrigger {
     /**
      * Runs one per-second TICK pass. The only production entry: the scan,
      * lookup, ability filter and fire facts are composed here, not by
-     * callers — and gating crosses the one gate protocol
-     * ({@link InfusionGate#fireIfActive}), shared with HURT and DEATH.
+     * callers. The gate is computed once per level per pass (a mob's own
+     * level is what matters — mobs in a gated dimension never fire).
      */
     public static void tickServer(MinecraftServer server) {
+        java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Boolean> gateByLevel =
+                new java.util.HashMap<>();
         for (UUID uuid : MobTierManager.tickCapableMobUUIDs()) {
             Mob mob = MobTierManager.findMob(server, uuid);
             if (mob == null) continue;
-            // Gate once per mob against its own level; the lambda stays lazy.
-            if (!InfusionGate.isActive(mob)) continue;
+            boolean active = gateByLevel.computeIfAbsent(mob.level().dimension(),
+                    dim -> InfusionGate.isActive(mob));
+            if (!active) continue;
             List<Ability> abilities = MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK);
             if (!abilities.isEmpty()) {
                 AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f);

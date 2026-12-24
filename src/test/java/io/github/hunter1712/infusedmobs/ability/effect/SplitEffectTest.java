@@ -21,15 +21,22 @@ class SplitEffectTest {
     @Test
     void oneThrowingCopyDoesNotStopTheRest() {
         java.util.List<String> attempted = new java.util.ArrayList<>();
-        java.util.List<String> failures = new java.util.ArrayList<>();
+        java.util.List<Integer> failedAt = new java.util.ArrayList<>();
+        java.util.List<Throwable> causes = new java.util.ArrayList<>();
+        var boom = new IllegalStateException("bad copy");
 
         SplitEffect.forEachCopy(3, i -> {
             attempted.add("copy" + i);
-            if (i == 1) throw new IllegalStateException("bad copy");
-        }, failures::add);
+            if (i == 1) throw boom;
+        }, (at, cause) -> {
+            failedAt.add(at);
+            causes.add(cause);
+        });
 
         assertEquals(List.of("copy0", "copy1", "copy2"), attempted);
-        assertEquals(1, failures.size());
+        assertEquals(List.of(1), failedAt);
+        assertEquals(List.of(boom), causes,
+                "the failure report must carry the real throwable (with stack trace), not a string");
     }
 
     @Test

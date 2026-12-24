@@ -488,9 +488,10 @@ class MobTierManagerTest {
     }
 
     @Test
-    void dimensionChangeKeepsLiveAndEntityRollThroughTheModule() {
-        // The roll lives on the mob's own saved data now, so it travels with
-        // the entity: a dimension change clears neither store.
+    void dimensionChangeKeepsLiveButClearsOriginLegacyThroughTheModule() {
+        // The entity-side roll travels with the mob, but the persisted
+        // clear still runs (wired to the origin level's legacy central
+        // entry in production) so that entry cannot orphan.
         InfusedRegistry live = new InfusedRegistry();
         UUID id = UUID.randomUUID();
         Rolled rolled = new Rolled.Tiered(MobTier.CINDER, List.of("bane"));
@@ -502,11 +503,11 @@ class MobTierManagerTest {
                 id, Entity.RemovalReason.CHANGED_DIMENSION, persistedCleared::add);
 
         assertFalse(plan.clearLive());
-        assertFalse(plan.clearPersisted());
+        assertTrue(plan.clearPersisted());
         assertEquals(rolled, live.get(id),
                 "a dimension change keeps the live roll for the destination level");
-        assertTrue(persistedCleared.isEmpty(),
-                "the entity-side roll travels with the mob, so nothing is cleared at the origin");
+        assertEquals(List.of(id), persistedCleared,
+                "the origin level's legacy entry is cleared so it cannot orphan");
     }
 
     @Test

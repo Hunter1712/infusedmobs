@@ -11,10 +11,8 @@ import io.github.hunter1712.infusedmobs.test.IsolatedState;
 
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.suggestions.CustomSuggestion;
-import net.minecraft.server.Bootstrap;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -251,19 +249,8 @@ class VersionShimParityTest {
     // 8. Persistence hooks through the seam
     // ========================================
 
-    /** One-time bootstrap so Mob allocation can initialise Entity state (fast probe-verified). */
-    private static void bootstrapOnce() {
-        if (bootstrapped) return;
-        bootstrapped = true;
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
-    private static boolean bootstrapped;
-
     @Test
     void persistenceHooksThroughSeam() {
-        bootstrapOnce();
         FakePlatform factorySide = new FakePlatform();
         FakePlatform functionSide = new FakePlatform();
 

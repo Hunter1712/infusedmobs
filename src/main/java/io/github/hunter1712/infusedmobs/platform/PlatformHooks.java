@@ -27,9 +27,13 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -215,9 +219,22 @@ public interface PlatformHooks {
      */
     void hurtEntity(LivingEntity living, ServerLevel level, DamageSource source, float amount);
 
-    /** Reflects Thorns damage back at the attacker. Shared default via {@link #hurtEntity}. */
-    default void reflectThorns(Player attacker, Mob mob, float reflected, ServerLevel level) {
-        hurtEntity(attacker, level, attacker.damageSources().thorns(mob), reflected);
+    /**
+     * True when no solid block stands between the two points: death
+     * effects reach by blast and inheritance, not through walls. The ray
+     * is block-only (fluids never shield), from eye to eye. Shared
+     * default; the clip call is version-stable.
+     */
+    default boolean lineOfSight(ServerLevel level, Vec3 from, Vec3 to, Entity ignored) {
+        var hit = level.clip(new ClipContext(from, to,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ignored));
+        return !obstructed(hit, from, to);
+    }
+
+    /** Pure wall decision behind {@link #lineOfSight}: a block hit strictly before the target obstructs. */
+    static boolean obstructed(HitResult hit, Vec3 from, Vec3 to) {
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        return hit.getLocation().distanceTo(from) < from.distanceTo(to) - 1e-4;
     }
 
     // ---- Persisted rolls ----
@@ -232,15 +249,20 @@ public interface PlatformHooks {
     /**
      * Stored roll for this mob, or null if never rolled. Shared default:
      * the attached roll wins; a legacy central entry (pre-move saves in
-     * {@link TierSavedData}) is adopted onto the mob on first read and kept
-     * there until {@link #clearRoll} clears both copies.
+     * {@link TierSavedData}) is adopted onto the mob on first read — and
+     * removed from the central store in the same step, so the central file
+     * only shrinks. {@link #clearRoll} clears whichever copies remain.
      */
     default Rolled loadRoll(Mob mob) {
         Rolled attached = mob.getAttached(rolledType());
         if (attached != null) return attached;
         if (!(mob.level() instanceof ServerLevel level)) return null;
-        Rolled legacy = TierSavedData.get(level).getRolled(mob.getUUID());
-        if (legacy != null) mob.setAttached(rolledType(), legacy);
+        TierSavedData legacyStore = TierSavedData.get(level);
+        Rolled legacy = legacyStore.getRolled(mob.getUUID());
+        if (legacy != null) {
+            mob.setAttached(rolledType(), legacy);
+            legacyStore.remove(mob.getUUID());
+        }
         return legacy;
     }
 
@@ -255,6 +277,11 @@ public interface PlatformHooks {
         if (mob.level() instanceof ServerLevel level) {
             TierSavedData.get(level).remove(mob.getUUID());
         }
+    }
+
+    /** Removes only the legacy central entry in the given level (dimension-change cleanup). */
+    default void clearLegacyRoll(ServerLevel level, UUID uuid) {
+        TierSavedData.get(level).remove(uuid);
     }
 
     // ---- Plain verdict stamp (entity saved data) ----

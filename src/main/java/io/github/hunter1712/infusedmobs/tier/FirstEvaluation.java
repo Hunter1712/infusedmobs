@@ -162,8 +162,10 @@ final class FirstEvaluation {
      * reason's plan to the live registry (forgetting the nametag record
      * when live state clears) and the caller-supplied persisted clear.
      * Returns the plan applied. Chunk/player unload clears live only;
-     * despawn and kill clear both; a dimension change clears neither —
-     * the roll lives on the mob and travels with the entity.
+     * despawn and kill clear both; a dimension change keeps live state and
+     * the entity-side roll (it travels with the mob) but still runs the
+     * persisted clear, which production wires to the origin level's legacy
+     * central entry only — so that entry cannot orphan.
      */
     RemovalPlan remove(UUID uuid, Entity.RemovalReason reason, Consumer<UUID> clearPersisted) {
         RemovalPlan plan = removalPlan(reason);
@@ -286,7 +288,7 @@ final class FirstEvaluation {
         return switch (reason) {
             case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> new RemovalPlan(true, false);
             case DISCARDED, KILLED -> new RemovalPlan(true, true);
-            case CHANGED_DIMENSION -> new RemovalPlan(false, false);
+            case CHANGED_DIMENSION -> new RemovalPlan(false, true);
         };
     }
 }

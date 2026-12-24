@@ -46,11 +46,13 @@ import java.util.function.Predicate;
  * Duplication across versions is inherent — Mojang/Fabric APIs diverge
  * (Identifier versus ResourceLocation, Holder versus raw effects,
  * AFTER_DAMAGE versus ALLOW_DAMAGE, reasoned versus plain spawns,
- * hurtServer versus hurt, SavedDataType versus Factory/Function). Version-invariant bodies (armor loop, effect-token skeleton, ignite,
- * thorns/explosion, plain-stamp boilerplate, trigger registrations,
- * roll bridge, world-id expansion) live as PlatformHooks defaults in
- * common/; only divergent lines remain here. The TierSavedData shim
- * keeps only its type registration (its DTO/codecs live in RolledCodecs).
+ * hurtServer versus hurt, SavedDataType versus Factory/Function). Version-invariant
+ * bodies (armor loop, effect-token skeleton, thorns reflection,
+ * line-of-sight clip, plain-stamp boilerplate, roll adoption,
+ * world-id expansion) live as PlatformHooks defaults; trigger
+ * registrations call Fabric events directly; only divergent lines
+ * remain here. The TierSavedData shim keeps only its type
+ * registration (legacy adoption store; DTO/codecs in RolledCodecs).
  */
 public final class VersionPlatform implements PlatformHooks {
 

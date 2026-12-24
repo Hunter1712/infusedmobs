@@ -34,13 +34,14 @@ jobs:
           mkdir -p run/logs
           printf 'eula=true\n' > run/eula.txt
           rm -f run/logs/latest.log
-          ./gradlew runServer --console=plain > smoke.log 2>&1 &
+          setsid ./gradlew runServer --console=plain > smoke.log 2>&1 &
           server_pid=$!
           for _ in $(seq 1 90); do
             grep -q 'Done (' run/logs/latest.log 2>/dev/null && break
+            kill -0 $server_pid 2>/dev/null || break
             sleep 2
           done
-          kill $server_pid 2>/dev/null || true
+          kill -TERM -$server_pid 2>/dev/null || kill $server_pid 2>/dev/null || true
           grep -q 'Done (' run/logs/latest.log
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
