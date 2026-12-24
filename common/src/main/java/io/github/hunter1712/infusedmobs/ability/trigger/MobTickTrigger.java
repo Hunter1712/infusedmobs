@@ -12,11 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Mob;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
 
 /**
  * Handles the {@link TriggerType#TICK} trigger.
@@ -24,8 +20,7 @@ import java.util.function.Predicate;
  * Every second, looks up each tick-capable mob by UUID across server levels
  * and applies its TICK abilities (Resistance, Strength, Speed, Regen).
  * Production callers cross one seam — {@link #tickServer(MinecraftServer)} —
- * which owns the UUID scan, mob lookup, ability filter and fire steps; the
- * internal loop ({@link #tickOnce}) is exercised with fakes.
+ * which owns the UUID scan, mob lookup, ability filter, gate and fire steps.
  */
 public final class MobTickTrigger {
 
@@ -64,39 +59,20 @@ public final class MobTickTrigger {
 
     /**
      * Runs one per-second TICK pass. The only production entry: the scan,
-     * lookup, ability filter and fire facts are composed here, not by callers.
+     * lookup, ability filter and fire facts are composed here, not by
+     * callers — and gating crosses the one gate protocol
+     * ({@link InfusionGate#fireIfActive}), shared with HURT and DEATH.
      */
     public static void tickServer(MinecraftServer server) {
-        tickOnce(
-                MobTierManager.tickCapableMobUUIDs(),
-                uuid -> MobTierManager.findMob(server, uuid),
-                // Fire-time gate, shared with the other triggers.
-                InfusionGate::isActive,
-                mob -> MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK),
-                (abilities, mob) -> AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f));
-    }
-
-    /**
-     * Internal seam behind {@link #tickServer}: resolves each id to a mob,
-     * skips missing mobs, gated mobs, and mobs with no TICK abilities, and
-     * fires the rest. Generic over the mob holder so unit tests pin the
-     * dispatch with fakes.
-     *
-     * @return the number of mobs actually fired
-     */
-    static <M> int tickOnce(Set<UUID> ids, Function<UUID, M> finder,
-                            Predicate<M> gateActive,
-                            Function<M, List<Ability>> abilitiesFor,
-                            BiConsumer<List<Ability>, M> fire) {
-        int fired = 0;
-        for (UUID uuid : ids) {
-            M mob = finder.apply(uuid);
-            if (mob == null || !gateActive.test(mob)) continue;
-            List<Ability> abilities = abilitiesFor.apply(mob);
-            if (abilities == null || abilities.isEmpty()) continue;
-            fire.accept(abilities, mob);
-            fired++;
+        for (UUID uuid : MobTierManager.tickCapableMobUUIDs()) {
+            Mob mob = MobTierManager.findMob(server, uuid);
+            if (mob == null) continue;
+            InfusionGate.fireIfActive(mob, () -> {
+                List<Ability> abilities = MobTierManager.getAbilitiesByTrigger(mob, TriggerType.TICK);
+                if (!abilities.isEmpty()) {
+                    AbilityRegistry.fireForTrigger(abilities, TriggerType.TICK, mob, null, 0f);
+                }
+            });
         }
-        return fired;
     }
 }

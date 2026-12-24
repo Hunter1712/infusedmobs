@@ -158,9 +158,9 @@ public final class MobTierManager {
      * (tier + abilities) is restored on chunk reload or world restart — without
      * this the mob would be re-rolled randomly on load.
      * <p>
-     * The Gamerule Gate / World Blacklist decision is owned by
-     * {@link InfusionGate}; both production callers (summon and Bequest) gate
-     * before reaching this method, so no second decision lives here.
+     * The Gamerule Gate guarantee lives at the seam: production callers
+     * cross {@link InfusionGate#assignSpecificTier}, which delegates here
+     * only when active — this method itself assumes the gate already passed.
      */
     public static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
         // Preserve the current health share: a fresh summon is at full, a

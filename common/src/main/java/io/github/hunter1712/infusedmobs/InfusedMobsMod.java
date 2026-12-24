@@ -9,8 +9,8 @@ import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.gamerules.ModGameRules;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.VersionPlatform;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
-import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -40,8 +40,7 @@ public class InfusedMobsMod implements ModInitializer {
         ModConfig.ConfigOutcome configOutcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
         if (!configOutcome.success()) LOGGER.warn("Config load: {}", configOutcome.message());
         ModGameRules.register();
-        ModGameRules.onEnabledTurnedOn(server ->
-                NametagPresentation.refresh(server, ModConfig.get().effectiveNametagMode()));
+        ModGameRules.onEnabledTurnedOn(InfusionGate::refreshOnUngate);
         MobTickTrigger.register();
         MobHurtTrigger.register();
         MobDeathTrigger.register();

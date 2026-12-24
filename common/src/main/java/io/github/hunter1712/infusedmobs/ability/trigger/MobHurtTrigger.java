@@ -60,21 +60,11 @@ public final class MobHurtTrigger {
         }
     }
 
-    /**
-     * Fire-time gate dispatch: abilities fire only when infusion is active
-     * in the mob's level, so toggling the gamerule or world blacklist stops
-     * already-loaded mobs, not just future spawns. The mob (victim for
-     * Thorns, attacker for offensive) owns the level decision.
-     */
-    static void dispatch(boolean gateActive, Runnable fire) {
-        if (gateActive) fire.run();
-    }
-
     /** Player hit an Infused Mob — fire its Thorns Ability exactly once if present. */
     private static void onMobDamagedByPlayer(Mob mob, DamageSource source, float damageTaken) {
         Player player = findPlayerAttacker(source);
         if (player == null) return;
-        dispatch(InfusionGate.isActive(mob), () -> AbilityRegistry.fireThorns(
+        InfusionGate.fireIfActive(mob, () -> AbilityRegistry.fireThorns(
                 MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), mob, player, damageTaken));
     }
 
@@ -106,7 +96,7 @@ public final class MobHurtTrigger {
         if (mob == null) return;
         // Gate on the attacking mob's level and on abilities rather than tier
         // so Rupture split copies (which have no tier) still fire.
-        dispatch(InfusionGate.isActive(mob), () -> AbilityRegistry.fireForTrigger(
+        InfusionGate.fireIfActive(mob, () -> AbilityRegistry.fireForTrigger(
                 MobTierManager.getAbilitiesByTrigger(mob, TriggerType.HURT), TriggerType.HURT,
                 mob, player, damageTaken));
     }

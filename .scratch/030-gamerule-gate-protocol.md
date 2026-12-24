@@ -1,7 +1,7 @@
 ---
 number: 30
 title: "Pull the Gamerule Gate application protocol behind one seam"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -78,3 +78,7 @@ including every documented exception.
 
 - Sequencing: land before the nametag-presentation spec, which then consumes this seam instead of re-composing the check.
 - This is one of three Strong candidates in the batch; it is the smallest of the three and can land independently of the other two.
+
+## Comments
+
+- 2026-12-24: Implemented. `InfusionGate` now owns the application protocol: `fireIfActive` (HURT both directions + TICK inline pass), `dispatchDeath` incl. the domino queue and cleanup-always (moved out of `MobDeathTrigger`), `assignSpecificTier` gate guarantee (summon + Bequest cross it), and the single ungate pathway `refreshOnUngate` / removal-only `refreshAfterBlacklistRemoval` (gamerule-on, nametag-mode set, blacklist removal, reload call sites rewired). Per-trigger shapes deleted (`MobHurtTrigger.dispatch`, `MobTickTrigger.tickOnce` threaded predicate, captured boolean in death trigger). Exceptions named in the interface javadoc (XP payout ungated; DEATH cleanup always runs). Tests: protocol section in `InfusionGateTest` (gated fire silence, death dispatch ordering/queueing/drain-on-throw ported from the deleted trigger suites, removal-only refresh pin); pure decision tests unchanged. No refusal wording or matching changes. Full `:common:test` green.

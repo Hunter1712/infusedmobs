@@ -4,16 +4,22 @@ import io.github.hunter1712.infusedmobs.config.ModConfig;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pure-logic tests for {@link InfusionGate}.
+ * Protocol tests for {@link InfusionGate} (spec 030).
  * <p>
- * Covers the Gamerule Gate + World Blacklist decision per dimension:
- * blacklist dominates, otherwise the per-save gamerule decides.
+ * Covers the pure Gamerule Gate + World Blacklist decision per dimension
+ * (blacklist dominates, otherwise the per-save gamerule decides) and the
+ * application protocol at its seam: gated fire silence, DEATH
+ * cleanup-always dispatch, and the removal-only ungate refresh condition.
  * No Minecraft bootstrap needed.
  */
 class InfusionGateTest {
@@ -118,6 +124,128 @@ class InfusionGateTest {
                 + "Remove it with §f/infusedmobs world remove minecraft:overworld§c to summon here.",
                 InfusionGate.refusalMessage(
                         InfusionGate.Status.WORLD_BLACKLISTED, "minecraft:overworld").orElseThrow());
+    }
+
+    // ========================================
+    // Gate application protocol — fire, death dispatch, ungate refresh
+    // ========================================
+
+    @Test
+    void gatedFireRunsNothing() {
+        AtomicBoolean ran = new AtomicBoolean(false);
+
+        InfusionGate.fireIfActive(false, () -> ran.set(true));
+
+        assertFalse(ran.get(), "gated HURT/TICK firing must stay silent");
+    }
+
+    @Test
+    void activeFireRunsOnce() {
+        AtomicBoolean ran = new AtomicBoolean(false);
+
+        InfusionGate.fireIfActive(true, () -> ran.set(true));
+
+        assertTrue(ran.get(), "active HURT/TICK firing must run");
+    }
+
+    @Test
+    void gatedOffDeathSkipsFireButStillCleansUp() {
+        List<String> calls = new ArrayList<>();
+
+        InfusionGate.dispatchDeath(false,
+                () -> calls.add("fire"),
+                () -> calls.add("cleanup"));
+
+        assertEquals(List.of("cleanup"), calls,
+                "a gated-off death must not leak its tracked roll");
+    }
+
+    @Test
+    void activeDeathFiresBeforeCleanup() {
+        List<String> calls = new ArrayList<>();
+
+        InfusionGate.dispatchDeath(true,
+                () -> calls.add("fire"),
+                () -> calls.add("cleanup"));
+
+        assertEquals(List.of("fire", "cleanup"), calls);
+    }
+
+    @Test
+    void throwingDeathFireStillCleansUpAndPropagates() {
+        List<String> calls = new ArrayList<>();
+
+        RuntimeException thrown = assertThrows(RuntimeException.class, () ->
+                InfusionGate.dispatchDeath(true,
+                        () -> {
+                            calls.add("fire");
+                            throw new RuntimeException("boom");
+                        },
+                        () -> calls.add("cleanup")));
+
+        assertEquals("boom", thrown.getMessage());
+        assertEquals(List.of("fire", "cleanup"), calls,
+                "a throwing DEATH effect must not skip tracking cleanup");
+    }
+
+    @Test
+    void nestedDeathIsQueuedUntilOuterDispatchCompletes() {
+        List<String> calls = new ArrayList<>();
+
+        InfusionGate.dispatchDeath(true,
+                () -> {
+                    calls.add("fire-outer-start");
+                    // A domino: this death happens inside the outer fire.
+                    InfusionGate.dispatchDeath(true,
+                            () -> calls.add("fire-inner"),
+                            () -> calls.add("cleanup-inner"));
+                    calls.add("fire-outer-end");
+                },
+                () -> calls.add("cleanup-outer"));
+
+        assertEquals(List.of("fire-outer-start", "fire-outer-end", "cleanup-outer",
+                        "fire-inner", "cleanup-inner"), calls,
+                "a nested death must queue and fire only after the outer unit completes");
+    }
+
+    @Test
+    void queuedDeathsStillDrainWhenOuterFireThrows() {
+        List<String> calls = new ArrayList<>();
+
+        RuntimeException thrown = assertThrows(RuntimeException.class, () ->
+                InfusionGate.dispatchDeath(true,
+                        () -> {
+                            InfusionGate.dispatchDeath(true,
+                                    () -> calls.add("fire-inner"),
+                                    () -> calls.add("cleanup-inner"));
+                            throw new RuntimeException("boom");
+                        },
+                        () -> calls.add("cleanup-outer")));
+
+        assertEquals("boom", thrown.getMessage());
+        assertEquals(List.of("cleanup-outer", "fire-inner", "cleanup-inner"), calls,
+                "queued deaths must not be stranded by a throwing outer effect");
+    }
+
+    @Test
+    void gatedNestedDeathSkipsFireButStillCleansUpWhenDrained() {
+        List<String> calls = new ArrayList<>();
+
+        InfusionGate.dispatchDeath(true,
+                () -> InfusionGate.dispatchDeath(false,
+                        () -> calls.add("fire-inner"),
+                        () -> calls.add("cleanup-inner")),
+                () -> calls.add("cleanup-outer"));
+
+        assertEquals(List.of("cleanup-outer", "cleanup-inner"), calls);
+    }
+
+    @Test
+    void blacklistRemovalRefreshIsRemovalOnly() {
+        // The historical ungate-refresh regression pin: no entry removed →
+        // no refresh pathway taken (a null server would fail inside a
+        // refresh, so completing silently proves the guard fired).
+        InfusionGate.refreshAfterBlacklistRemoval(null, false);
     }
 
     @Test

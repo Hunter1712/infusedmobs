@@ -3,6 +3,7 @@ package io.github.hunter1712.infusedmobs.ability.effect;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
@@ -83,7 +84,7 @@ public final class BequestEffect {
             Mob ally = allies.get(conversion.allyIndex());
             var ability = AbilityRegistry.getById(conversion.abilityId());
             if (ability == null) continue;
-            MobTierManager.assignSpecificTier(ally, MobTier.CINDER, List.of(ability));
+            InfusionGate.assignSpecificTier(ally, MobTier.CINDER, List.of(ability));
         }
     }
 

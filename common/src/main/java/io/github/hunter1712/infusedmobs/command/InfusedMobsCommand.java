@@ -11,7 +11,6 @@ import io.github.hunter1712.infusedmobs.placement.SafePlacement;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
-import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
 import io.github.hunter1712.infusedmobs.tier.SpawnSequence;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -235,7 +234,7 @@ public final class InfusedMobsCommand {
         CommandSourceStack source = ctx.getSource();
         ModConfig.Instance updated = ModConfig.get().withNametagMode(mode);
         ModConfig.ConfigOutcome outcome = ModConfig.swapInstance(updated);
-        NametagPresentation.refresh(source.getServer(), mode);
+        InfusionGate.refreshOnUngate(source.getServer());
         return report(source, outcome, "§eNametag mode set to §f" + modeColour(mode)
                 + mode.id().toUpperCase(Locale.ROOT));
     }
@@ -284,10 +283,9 @@ public final class InfusedMobsCommand {
                 ? "§eAdded §f" + worldId + " §eto the blacklist. The mod is now disabled there."
                 : "§eRemoved §f" + worldId + " §efrom the blacklist. The mod is now active there.";
         int result = reportBlacklistEdit(source, "World", worldId, edited, message, current::withWorldBlacklist);
-        // Ungating restores names in that dimension, same as the gamerule-on refresh.
-        if (!add && edited.outcome() == BlacklistEdit.Outcome.REMOVED) {
-            NametagPresentation.refresh(source.getServer(), ModConfig.get().effectiveNametagMode());
-        }
+        // Removal-only ungating refresh, encoded once at the gate seam.
+        InfusionGate.refreshAfterBlacklistRemoval(source.getServer(),
+                !add && edited.outcome() == BlacklistEdit.Outcome.REMOVED);
         return result;
     }
 
@@ -465,7 +463,7 @@ public final class InfusedMobsCommand {
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         ModConfig.ConfigOutcome outcome = ModConfig.load(AbilityRegistry.getAllAbilityIds());
-        NametagPresentation.refresh(source.getServer(), ModConfig.get().effectiveNametagMode());
+        InfusionGate.refreshOnUngate(source.getServer());
         return report(source, outcome, outcome.message());
     }
 
@@ -530,7 +528,7 @@ public final class InfusedMobsCommand {
                         SafePlacement.OriginPolicy.HERE_OR_NEARBY),
                 // Use specific abilities if provided, otherwise draw random ones per tier config
                 // (Cinder random draws exclude Bequest — explicit ids still allow it as operator intent)
-                mob -> MobTierManager.assignSpecificTier(mob, tier,
+                mob -> InfusionGate.assignSpecificTier(mob, tier,
                         (abilities != null && !abilities.isEmpty())
                                 ? abilities
                                 : MobTierManager.drawTierAbilities(tier,
