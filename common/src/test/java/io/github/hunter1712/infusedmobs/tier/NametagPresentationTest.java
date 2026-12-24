@@ -17,8 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pure nametag text formatting behind the presentation seam — no mob, no
- * level, no Minecraft bootstrap required.
+ * Pure nametag policy behind the presentation seam — text formatting, the
+ * overwrite rule and the mode matrix, plus the client hover pick. No mob,
+ * no level, no Minecraft bootstrap required. (Gate-silence of
+ * {@link NametagPresentation#present} itself needs a live mob and level;
+ * its gate fact is the {@link InfusionGate} protocol's, pinned there.)
  */
 class NametagPresentationTest {
 
@@ -46,24 +49,6 @@ class NametagPresentationTest {
         assertEquals("§5Zombie",
                 NametagPresentation.text(
                         new Rolled.Split(MobTier.VOID, List.of()), List.of(), "Zombie"));
-    }
-
-    @Test
-    void gatedMobsAreNeverPresented() {
-        assertFalse(NametagPresentation.shouldPresent(false,
-                new Rolled.Tiered(MobTier.DOOM, List.of("bane"))));
-        assertFalse(NametagPresentation.shouldPresent(false,
-                new Rolled.Split(List.of("ward"))));
-    }
-
-    @Test
-    void onlyPoweredRollsArePresentedWhenActive() {
-        assertTrue(NametagPresentation.shouldPresent(true,
-                new Rolled.Tiered(MobTier.DOOM, List.of("bane"))));
-        assertTrue(NametagPresentation.shouldPresent(true,
-                new Rolled.Split(List.of("ward"))));
-        assertFalse(NametagPresentation.shouldPresent(true, new Rolled.Nothing()));
-        assertFalse(NametagPresentation.shouldPresent(false, new Rolled.Nothing()));
     }
 
     @Test
@@ -166,12 +151,4 @@ class NametagPresentationTest {
                 "an unscaled direction must not stretch the 32-block reach");
     }
 
-    @Test
-    void clearsOnlyTheModGeneratedTag() {
-        String generated = "§aBane §fZombie";
-
-        assertTrue(NametagPresentation.shouldClear(generated, generated));
-        assertFalse(NametagPresentation.shouldClear("Fluffy", generated));
-        assertFalse(NametagPresentation.shouldClear(null, generated));
-    }
 }

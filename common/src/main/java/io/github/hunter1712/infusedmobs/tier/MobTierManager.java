@@ -116,7 +116,7 @@ public final class MobTierManager {
             } else {
                 // Restore: the entity save already carries the boosted
                 // attribute bases, so re-applying stats would compound them.
-                register(mob, persisted, config);
+                register(mob, persisted);
             }
             return;
         }
@@ -125,7 +125,7 @@ public final class MobTierManager {
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
             Platform.hooks().storeRoll(serverLevel, uuid, track(mob, judgement.rolled(),
-                    tierConfig.healthMultiplier(), 1.0, config));
+                    tierConfig.healthMultiplier(), 1.0));
             return;
         }
 
@@ -167,7 +167,7 @@ public final class MobTierManager {
         // Bequest convert is an already-damaged mob and must not be healed.
         double healthFraction = preservedFraction(mob.getHealth(), mob.getMaxHealth());
         Rolled rolled = track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
-                ModConfig.get().forTier(tier).healthMultiplier(), healthFraction, ModConfig.get());
+                ModConfig.get().forTier(tier).healthMultiplier(), healthFraction);
 
         // Explicit conversion (Bequest) overrides a prior plain verdict.
         Platform.hooks().clearPlainStamp(mob);
@@ -181,21 +181,20 @@ public final class MobTierManager {
      * point for tiered rolls and Rupture split copies alike; only the
      * multiplier, health fraction and nametag source differ between callers.
      */
-    private static Rolled track(Mob mob, Rolled rolled, double multiplier, double healthFraction,
-                               ModConfig.Instance config) {
-        register(mob, rolled, config);
+    private static Rolled track(Mob mob, Rolled rolled, double multiplier, double healthFraction) {
+        register(mob, rolled);
         applyHealthBoost(mob, multiplier, healthFraction);
         return rolled;
     }
 
-    /** Registers a roll and its nametag without touching stats. */
-    private static void register(Mob mob, Rolled rolled, ModConfig.Instance config) {
+    /**
+     * Registers a roll and its nametag without touching stats. Presentation
+     * composition (gate, abilities, text, mode) lives in
+     * {@link NametagPresentation#present}; the manager composes none of it.
+     */
+    private static void register(Mob mob, Rolled rolled) {
         SHARED.put(mob.getUUID(), rolled);
-        if (!NametagPresentation.shouldPresent(InfusionGate.isActive(mob), rolled)) return;
-        List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
-        NametagPresentation.setNametag(mob, NametagPresentation.text(rolled,
-                NametagPresentation.abilityNames(abilities), NametagPresentation.entityTypeName(mob)),
-                config.effectiveNametagMode());
+        NametagPresentation.present(mob, rolled);
     }
 
     /**
@@ -272,7 +271,7 @@ public final class MobTierManager {
         List<Ability> abilities = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config);
 
         Rolled rolled = track(copy, new Rolled.Split(parentTier, idsOf(abilities)),
-                config.forTier(parentTier).healthMultiplier(), 1.0, config);
+                config.forTier(parentTier).healthMultiplier(), 1.0);
         if (copy.level() instanceof ServerLevel serverLevel) {
             Platform.hooks().storeRoll(serverLevel, copy.getUUID(), rolled);
         }
@@ -317,7 +316,7 @@ public final class MobTierManager {
     /** Clears all live tracking on server stop; persisted rolls stay. */
     public static void clearLiveState() {
         SHARED.clear();
-        NametagPresentation.clearRecords();
+        NametagPresentation.onServerStop();
     }
 
     // ========================================
@@ -392,8 +391,12 @@ public final class MobTierManager {
         clearLiveState();
     }
 
-    /** Tracked snapshot handed to the nametag presentation seam. */
-    static Map<UUID, Rolled> trackedSnapshot() {
+    /**
+     * Tracked snapshot bound into the nametag presentation seam at mod init
+     * (see {@link NametagPresentation#bind}) — the one read of this state
+     * presentation makes, through its own wiring.
+     */
+    public static Map<UUID, Rolled> trackedSnapshot() {
         return SHARED.snapshot();
     }
 }

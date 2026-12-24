@@ -1,7 +1,7 @@
 ---
 number: 34
 title: "End the nametag presentation handshake"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -78,3 +78,7 @@ replaced — is unchanged.
 
 - Sequencing: last in the batch; depends on the gate-seam spec for clean consumption, independent of the others.
 - Bounded scope is deliberate: if the handshake proves load-bearing during implementation, the fallback is deleting only the pass-through helpers and the callback wiring, which still leaves the module owing one owner — record that outcome on the issue rather than silently widening scope.
+
+## Comments
+
+- 2026-12-24: Implemented. `NametagPresentation` is the single owner: `present(mob, rolled)` composes gate fact (from the spec-030 `InfusionGate` seam — never re-derived), ability resolution, text and mode; the manager's `register` composes none of it, and `track` lost its now-dead config parameter. Circular call-backs ended: the tracked snapshot and mob lookup are bound once at mod init via `NametagPresentation.bind(...)`, and `refresh(server)` reads through that binding (signature drops the mode argument — current mode read internally). Bookkeeping lifecycle is presentation-owned: `forgetIfLiveRemoved(uuid, liveCleared)` (called with the removal plan fact from `FirstEvaluation.remove`) and `onServerStop()` replace caller-remembered `forget`/`clearRecords`. One-line helpers deleted (`entityTypeName`, `abilityNames`, `shouldClear`, `shouldPresent` — gate+kind checks inlined in `present`); `text`/`shouldOverwrite`/`actionFor` remain internal policy pins, and the client hover pick is untouched. Tests trimmed to surviving internal policy (text, overwrite, mode matrix, hover pick); deleted pins covered composition now owned by `present`. Mode semantics, tag text, colours and player-name protection unchanged. Full `:common:test` green.

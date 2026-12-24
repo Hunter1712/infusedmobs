@@ -162,9 +162,11 @@ final class FirstEvaluation {
      */
     RemovalPlan remove(UUID uuid, Entity.RemovalReason reason, Consumer<UUID> clearPersisted) {
         RemovalPlan plan = removalPlan(reason);
+        // Bookkeeping lifecycle is presentation-owned: state the fact here,
+        // let that module decide what to forget.
+        NametagPresentation.forgetIfLiveRemoved(uuid, plan.clearLive());
         if (plan.clearLive()) {
             live.remove(uuid);
-            NametagPresentation.forget(uuid);
         }
         if (plan.clearPersisted()) {
             clearPersisted.accept(uuid);

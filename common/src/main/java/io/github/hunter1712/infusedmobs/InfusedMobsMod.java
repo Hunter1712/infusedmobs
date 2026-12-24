@@ -11,6 +11,7 @@ import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.VersionPlatform;
 import io.github.hunter1712.infusedmobs.tier.InfusionGate;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
+import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -31,6 +32,8 @@ public class InfusedMobsMod implements ModInitializer {
 
         Platform.setProvider(new VersionPlatform());
         Platform.hooks().registerAttachments();
+        // One-way wiring: presentation reads roll state through this binding.
+        NametagPresentation.bind(MobTierManager::trackedSnapshot, MobTierManager::findMob);
         // Registration precedes config load: per-Tier ability counts clamp
         // against the live Ability pool size and the Ability Blacklist is
         // validated against its ids, so the pool must exist first and its ids

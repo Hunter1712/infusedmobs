@@ -2,6 +2,7 @@ package io.github.hunter1712.infusedmobs.tier;
 
 import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
+import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.config.NametagMode;
 
 import net.minecraft.network.chat.Component;
@@ -14,16 +15,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
- * Nametag presentation behind the Infusion seam: roll -> coloured text,
- * visibility, and the tracked-mob refresh scan.
+ * Nametag presentation behind the Infusion seam (spec 034): the one owner
+ * of "present this Infused Mob's nametag" — gate fact (from
+ * {@link InfusionGate}, never re-derived here), ability resolution, text,
+ * mode application, writing/clearing, and the generated-tag bookkeeping
+ * lifecycle.
  * <p>
- * The roll coordinator ({@link MobTierManager}) owns state; this module owns
- * how a roll is shown. Text formatting is pure (no mob, no level) so it is
- * unit-tested without bootstrap; only the refresh boundary scans server
- * levels and writes nametags.
+ * The roll coordinator ({@link MobTierManager}) owns roll state and hands
+ * mobs here; it composes none of the presentation story. Dependencies
+ * point one way: the tracked snapshot and mob lookup are bound once at
+ * mod init ({@link #bind}), never called back per refresh. The client
+ * hover pick ({@link #pickHovered}) keeps its five adapters behind this
+ * module's internal seam. Text/mode policy stays pure so it is
+ * unit-tested without bootstrap.
  */
 public final class NametagPresentation {
 
@@ -38,6 +47,42 @@ public final class NametagPresentation {
 
     private NametagPresentation() {}
 
+    /** Tracked-roll source for {@link #refresh}, bound once at mod init. */
+    private static Supplier<Map<UUID, Rolled>> trackedSupplier = Map::of;
+
+    /** Mob lookup for {@link #refresh}, bound once at mod init. */
+    private static BiFunction<MinecraftServer, UUID, Mob> mobFinder = (server, id) -> null;
+
+    /**
+     * Wires the roll-state source into this module at mod init — the one
+     * direction of dependency. Refresh never calls back into the roll
+     * coordinator per call; it reads through this binding.
+     */
+    public static void bind(Supplier<Map<UUID, Rolled>> tracked, BiFunction<MinecraftServer, UUID, Mob> finder) {
+        trackedSupplier = tracked;
+        mobFinder = finder;
+    }
+
+    /**
+     * Presents one mob's roll: gate fact in (from {@link InfusionGate}),
+     * ability resolution, text, mode application, write or clear. While
+     * gated — or for a non-powered roll — nothing is written and existing
+     * mod-written names are left in place (never stripped). Registration
+     * and refresh both cross only this method.
+     */
+    public static void present(Mob mob, Rolled rolled) {
+        if (!InfusionGate.isActive(mob)) return;
+        if (!(rolled instanceof Rolled.Tiered || rolled instanceof Rolled.Split)) return;
+        setNametag(mob, textFor(mob, rolled), ModConfig.get().effectiveNametagMode());
+    }
+
+    /** Composed tag text for one mob's roll. */
+    private static String textFor(Mob mob, Rolled rolled) {
+        List<String> names = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds()).stream()
+                .map(Ability::name).toList();
+        return text(rolled, names, mob.getType().getDescription().getString());
+    }
+
     /** Roll -> coloured nametag text. Pure; no mob or level required. */
     static String text(Rolled rolled, List<String> abilityNames, String entityName) {
         String colour = switch (rolled) {
@@ -49,30 +94,6 @@ public final class NametagPresentation {
         return colour + String.join("§7, ", abilityNames) + " §f" + entityName;
     }
 
-    /** Base entity-type name for nametags. */
-    static String entityTypeName(Mob mob) {
-        return mob.getType().getDescription().getString();
-    }
-
-    /** Ability display names in input order. */
-    static List<String> abilityNames(List<Ability> abilities) {
-        return abilities.stream().map(Ability::name).toList();
-    }
-
-    /**
-     * True when a powered roll may be presented: gate active and roll is
-     * Tiered or Split. While gated nothing is written and existing
-     * mod-written names are left in place (never stripped).
-     */
-    static boolean shouldPresent(boolean gateActive, Rolled rolled) {
-        return gateActive && (rolled instanceof Rolled.Tiered || rolled instanceof Rolled.Split);
-    }
-
-    /** True when the current name is the mod-generated tag, not a player name. */
-    static boolean shouldClear(String currentName, String generatedText) {
-        return currentName != null && currentName.equals(generatedText);
-    }
-
     /**
      * True when the mod tag may replace the current name: there is no name,
      * the current name is the tag now being written, or it is the tag this
@@ -81,7 +102,7 @@ public final class NametagPresentation {
      */
     static boolean shouldOverwrite(String currentName, String generatedText, String lastGeneratedText) {
         return currentName == null
-                || shouldClear(currentName, generatedText)
+                || currentName.equals(generatedText)
                 || currentName.equals(lastGeneratedText);
     }
 
@@ -153,7 +174,7 @@ public final class NametagPresentation {
     }
 
     /** Writes (or clears) a mob's custom nametag per the nametag mode. */
-    static void setNametag(Mob mob, String text, NametagMode mode) {
+    private static void setNametag(Mob mob, String text, NametagMode mode) {
         Component current = mob.getCustomName();
         String currentName = current == null ? null : current.getString();
         UUID id = mob.getUUID();
@@ -176,39 +197,33 @@ public final class NametagPresentation {
     }
 
     /**
-     * Drops the generated-tag record when the mob leaves live tracking
-     * (unload, death, despawn). On restore, an unchanged tag still matches
-     * the recomputed text through {@link #shouldClear}.
+     * Bookkeeping lifecycle, owned here: forgets the generated-tag record
+     * when a removal clears live tracking (unload, death, despawn); a
+     * dimension change keeps live state, so its record stays. On restore,
+     * an unchanged tag still matches the recomputed text through
+     * {@link #shouldOverwrite}. Callers state the fact; this module decides.
      */
-    static void forget(UUID id) {
-        LAST_GENERATED.remove(id);
+    static void forgetIfLiveRemoved(UUID id, boolean liveCleared) {
+        if (liveCleared) {
+            LAST_GENERATED.remove(id);
+        }
     }
 
-    /** Clears every generated-tag record (server stop and test isolation). */
-    static void clearRecords() {
+    /** Clears every generated-tag record on server stop (and test isolation). */
+    static void onServerStop() {
         LAST_GENERATED.clear();
     }
 
     /**
-     * Applies or removes nametags for all tracked mobs based on the current
-     * visibility setting. Called when the toggle changes via command.
-     * <p>
-     * The server-level scan lives here, not in the roll coordinator: the
-     * coordinator hands over its tracked snapshot and this module finds each
-     * mob and applies (or clears) its nametag.
+     * Re-presents every tracked mob under the current mode — the one
+     * refresh pathway the gate seam calls on ungating. Each mob crosses
+     * {@link #present}, so gated mobs write nothing and strip nothing.
      */
-    public static void refresh(MinecraftServer server, NametagMode mode) {
-        Map<UUID, Rolled> tracked = MobTierManager.trackedSnapshot();
-        for (Map.Entry<UUID, Rolled> entry : tracked.entrySet()) {
-            Mob mob = MobTierManager.findMob(server, entry.getKey());
+    public static void refresh(MinecraftServer server) {
+        for (Map.Entry<UUID, Rolled> entry : trackedSupplier.get().entrySet()) {
+            Mob mob = mobFinder.apply(server, entry.getKey());
             if (mob == null) continue;
-            Rolled rolled = entry.getValue();
-            if (!shouldPresent(InfusionGate.isActive(mob), rolled)) {
-                continue;  // Gated or nothing — write nothing, strip nothing.
-            }
-            List<Ability> abilities = AbilityRegistry.getAbilitiesByIds(rolled.abilityIds());
-            String text = text(rolled, abilityNames(abilities), entityTypeName(mob));
-            setNametag(mob, text, mode);
+            present(mob, entry.getValue());
         }
     }
 }

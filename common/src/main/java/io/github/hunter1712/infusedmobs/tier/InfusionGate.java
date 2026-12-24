@@ -161,7 +161,7 @@ public final class InfusionGate {
      * here; it never re-derives it.
      */
     public static void refreshOnUngate(MinecraftServer server) {
-        NametagPresentation.refresh(server, ModConfig.get().effectiveNametagMode());
+        NametagPresentation.refresh(server);
     }
 
     /**
