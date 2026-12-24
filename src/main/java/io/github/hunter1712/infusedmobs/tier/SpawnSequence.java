@@ -99,9 +99,16 @@ public final class SpawnSequence {
         if (!(placer.apply(spawned) instanceof SafePlacement.PlacementResult.Placed placed)) {
             return new Outcome(Kind.PLACE_FAILED, null);
         }
-        finalizer.accept(spawned);
-        assigner.accept(spawned);
-        if (adder.test(spawned)) return new Outcome(Kind.SPAWNED, placed.position());
+        // From assignment on, any failed step (including a throwing
+        // finaliser/assigner) cleans the partial spawn in this one place.
+        try {
+            finalizer.accept(spawned);
+            assigner.accept(spawned);
+            if (adder.test(spawned)) return new Outcome(Kind.SPAWNED, placed.position());
+        } catch (RuntimeException | Error failure) {
+            onAddFailure.accept(spawned);
+            throw failure;
+        }
         onAddFailure.accept(spawned);
         return new Outcome(Kind.ADD_FAILED, null);
     }

@@ -116,8 +116,8 @@ public final class SafePlacement {
         /** Placed at {@code position} (the origin itself under a fallback policy). */
         record Placed(Vec3 position) implements PlacementResult {}
 
-        /** No acceptable spot; the entity stands restored at {@code position} (the origin). */
-        record Failed(Vec3 position) implements PlacementResult {}
+        /** No acceptable spot; the entity stands restored at the origin. */
+        record Failed() implements PlacementResult {}
     }
 
     /**
@@ -148,7 +148,7 @@ public final class SafePlacement {
         entity.setPos(origin);
         return policy == OriginPolicy.NEARBY_OR_ORIGIN
                 ? new PlacementResult.Placed(origin)
-                : new PlacementResult.Failed(origin);
+                : new PlacementResult.Failed();
     }
 
     /**

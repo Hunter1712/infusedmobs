@@ -29,8 +29,8 @@ import java.util.function.ToIntFunction;
  * <p>
  * Query semantics are interface facts: {@link #rollWithPersistedFallback}
  * prefers live state and falls back to the persisted roll (for answering
- * "what is this mob?"), while {@link #liveRoll} reads live state only
- * (for Bequest's ally scan, which must not resurrect gated-off rolls).
+ * "what is this mob?" — Bequest's ally scan answers it this way), while
+ * {@link #liveRoll} reads live state only.
  */
 final class FirstEvaluation {
 
@@ -55,10 +55,17 @@ final class FirstEvaluation {
 
     /**
      * What a judgement decided: whether a live roll carries into the level,
-     * the registration action, and — for a fresh roll — the Tier and the
-     * drawn roll to track and store (both null when the roll came up plain).
+     * the registration action, and — for a fresh roll — the drawn roll to
+     * track and store (null when the roll came up plain; its Tier is the
+     * roll's own).
      */
-    record Judgement(boolean carryLive, Action action, MobTier tier, Rolled rolled) {}
+    record Judgement(boolean carryLive, Action action, Rolled rolled) {
+
+        /** The rolled Tier of a fresh powered roll, else null. */
+        MobTier tier() {
+            return rolled instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+        }
+    }
 
     /**
      * What a judgement does: register the roll and/or apply stats. Restore
@@ -122,18 +129,18 @@ final class FirstEvaluation {
         boolean carryLive = !input.stamped() && carryLiveFor(liveRoll, input.persisted());
         Action action = decideAction(liveRoll, input);
         if (action != Action.ROLL) {
-            return new Judgement(carryLive, action, null, null);
+            return new Judgement(carryLive, action, null);
         }
         double chanceMultiplier = input.config().chanceMultiplier(input.dimensionId());
         MobTier tier = decideTier(input.roll().getAsDouble(), chanceMultiplier, input.config(),
                 naturalTierEligibility(input.config(), input.eligibleCounts()));
         if (tier == null) {
-            return new Judgement(carryLive, Action.ROLL, null, null);
+            return new Judgement(carryLive, Action.ROLL, null);
         }
         List<Ability> drawn = input.drawer().draw(tier,
                 input.config().forTier(tier).abilityCount(), input.config());
         List<String> ids = drawn.stream().map(Ability::id).toList();
-        return new Judgement(carryLive, Action.ROLL, tier, new Rolled.Tiered(tier, ids));
+        return new Judgement(carryLive, Action.ROLL, new Rolled.Tiered(tier, ids));
     }
 
     /** Live-only query: the tracked roll, or null when not live-tracked. */

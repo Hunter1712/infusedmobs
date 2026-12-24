@@ -47,20 +47,22 @@ public final class NametagPresentation {
 
     private NametagPresentation() {}
 
-    /** Tracked-roll source for {@link #refresh}, bound once at mod init. */
-    private static Supplier<Map<UUID, Rolled>> trackedSupplier = Map::of;
+    /** Tracked-roll source for {@link #refresh}, bound once at mod init (null until bound). */
+    private static Supplier<Map<UUID, Rolled>> trackedSupplier;
 
-    /** Mob lookup for {@link #refresh}, bound once at mod init. */
-    private static BiFunction<MinecraftServer, UUID, Mob> mobFinder = (server, id) -> null;
+    /** Mob lookup for {@link #refresh}, bound once at mod init (null until bound). */
+    private static BiFunction<MinecraftServer, UUID, Mob> mobFinder;
 
     /**
      * Wires the roll-state source into this module at mod init — the one
      * direction of dependency. Refresh never calls back into the roll
-     * coordinator per call; it reads through this binding.
+     * coordinator per call; it reads through this binding. Refreshing
+     * before binding is a wiring bug and fails fast rather than silently
+     * presenting nothing.
      */
     public static void bind(Supplier<Map<UUID, Rolled>> tracked, BiFunction<MinecraftServer, UUID, Mob> finder) {
-        trackedSupplier = tracked;
-        mobFinder = finder;
+        trackedSupplier = java.util.Objects.requireNonNull(tracked, "tracked");
+        mobFinder = java.util.Objects.requireNonNull(finder, "finder");
     }
 
     /**
@@ -220,6 +222,9 @@ public final class NametagPresentation {
      * {@link #present}, so gated mobs write nothing and strip nothing.
      */
     public static void refresh(MinecraftServer server) {
+        if (trackedSupplier == null || mobFinder == null) {
+            throw new IllegalStateException("NametagPresentation.refresh before bind(...) at mod init");
+        }
         for (Map.Entry<UUID, Rolled> entry : trackedSupplier.get().entrySet()) {
             Mob mob = mobFinder.apply(server, entry.getKey());
             if (mob == null) continue;

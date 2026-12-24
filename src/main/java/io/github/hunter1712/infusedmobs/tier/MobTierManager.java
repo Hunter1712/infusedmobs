@@ -161,8 +161,9 @@ public final class MobTierManager {
      * The Gamerule Gate guarantee lives at the seam: production callers
      * cross {@link InfusionGate#assignSpecificTier}, which delegates here
      * only when active — this method itself assumes the gate already passed.
+     * Package-private: the gate is the only production door.
      */
-    public static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
+    static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
         // Preserve the current health share: a fresh summon is at full, a
         // Bequest convert is an already-damaged mob and must not be healed.
         double healthFraction = preservedFraction(mob.getHealth(), mob.getMaxHealth());
@@ -258,14 +259,10 @@ public final class MobTierManager {
      * and chunk reloads restore it as a copy — it can never be re-rolled
      * into an Infused Mob, and restore never re-applies health.
      */
-    public static void applySplitCopyTier(Mob copy, MobTier parentTier) {
-        applySplitCopyTier(copy, parentTier, ModConfig.get());
-    }
-
     /**
-     * {@link #applySplitCopyTier(Mob, MobTier)} against one config snapshot:
-     * Rupture captures the snapshot it eligibility-checked, so the copy's
-     * draw cannot observe a config swapped in between the check and the grant.
+     * Applies split-copy assignment against one config snapshot: Rupture
+     * captures the snapshot it eligibility-checked, so the copy's draw
+     * cannot observe a config swapped in between the check and the grant.
      */
     public static void applySplitCopyTier(Mob copy, MobTier parentTier, ModConfig.Instance config) {
         List<Ability> abilities = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config);

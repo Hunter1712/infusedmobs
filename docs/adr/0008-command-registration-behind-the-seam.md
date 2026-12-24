@@ -29,13 +29,14 @@ Instead `PlatformHooks` owns command registration wherever the API diverges:
   versions just adapt the handler to a plain Brigadier provider.
 
 `InfusedMobsCommand` names only seam methods and plain Brigadier types, so it
-compiles unchanged for all five versions.
+compiles unchanged across versions. (Written when five versions were supported;
+the Current Version is now 26.4.1 — see ADR 0007, edited in place.)
 
 The cost is one more seam method whenever the command API moves again, and the
 opaque build-context parameter that one version ignores. The alternative — five
 copies of the command tree — was rejected as the larger and drift-prone diff.
 A shim that forgets a member fails to compile; `VersionShimParityTest` also runs
-the 26.4 Reference Shim's suggestion adapter through
+the 26.4 shim's suggestion adapter through
 `CustomSuggestion.unwrapOrThrow`, the same call the tree packer makes, so a
 provider the packer would reject fails the shared test run rather than a real
 world load.

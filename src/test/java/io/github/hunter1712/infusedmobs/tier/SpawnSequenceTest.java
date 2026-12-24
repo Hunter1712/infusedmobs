@@ -62,7 +62,7 @@ class SpawnSequenceTest {
 
         SpawnSequence.Outcome outcome = SpawnSequence.runGeneric(
                 () -> { calls.add("spawn"); return "mob"; },
-                mob -> { calls.add("place"); return new SafePlacement.PlacementResult.Failed(SPOT); },
+                mob -> { calls.add("place"); return new SafePlacement.PlacementResult.Failed(); },
                 mob -> calls.add("finalize"),
                 mob -> calls.add("assign"),
                 mob -> { calls.add("add"); return true; },
@@ -71,6 +71,23 @@ class SpawnSequenceTest {
         assertEquals(SpawnSequence.Kind.PLACE_FAILED, outcome.kind());
         assertEquals(List.of("spawn", "place"), calls,
                 "a mob that was never placed is never assigned, so no cleanup runs");
+    }
+
+    @Test
+    void cleansUpWhenAssignerThrows() {
+        List<String> calls = new ArrayList<>();
+
+        org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () ->
+                SpawnSequence.runGeneric(
+                        () -> { calls.add("spawn"); return "mob"; },
+                        mob -> { calls.add("place"); return new SafePlacement.PlacementResult.Placed(SPOT); },
+                        mob -> calls.add("finalize"),
+                        mob -> { calls.add("assign"); throw new RuntimeException("boom"); },
+                        mob -> { calls.add("add"); return true; },
+                        mob -> calls.add("cleanup")));
+
+        assertEquals(List.of("spawn", "place", "finalize", "assign", "cleanup"), calls,
+                "a throwing assigner must still clean the partial spawn");
     }
 
     @Test

@@ -30,9 +30,9 @@ import java.util.Optional;
  * {@link #dispatchDeath} cleanup runs even when gated;
  * {@link #assignSpecificTier} carries its gate guarantee here so summon
  * and Bequest cannot forget the check. Ungating refreshes nametags through
- * the single {@link #refreshOnUngate} pathway. Ability effects themselves
- * stay internally ungated implementation details, reachable in production
- * only through this gated dispatch.
+ * the single {@link #refreshOnUngate} pathway. Ability implementations
+ * stay internally ungated details, reachable in production only through
+ * this gated dispatch.
  */
 public final class InfusionGate {
 
@@ -156,7 +156,7 @@ public final class InfusionGate {
 
     /**
      * The single refresh-on-ungate pathway: re-presents nametags under the
-     * current mode for every ungating trigger (gamerule turned on, Nametag
+     * current mode for every ungating event (gamerule turned on, Nametag
      * Mode set, config reload). Presentation consumes the gate fact from
      * here; it never re-derives it.
      */
@@ -166,8 +166,8 @@ public final class InfusionGate {
 
     /**
      * World-Blacklist removal refresh: refreshes only when an entry was
-     * actually removed — the removal-only condition encoded once, instead
-     * of re-derived at the command site.
+     * actually removed. The caller states the removal fact from its edit
+     * outcome; the refresh decision lives here.
      */
     public static void refreshAfterBlacklistRemoval(MinecraftServer server, boolean removed) {
         if (removed) refreshOnUngate(server);

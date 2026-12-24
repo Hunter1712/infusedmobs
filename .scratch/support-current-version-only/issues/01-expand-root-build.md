@@ -10,6 +10,6 @@
 
 - [x] Root `gradle :test` passes with the full existing test suite running from the root project
 - [x] Root `gradle build` produces a single jar suffixed `+26.4.1` with the exact-version manifest claim
-- [x] Old projects still build unchanged (no source deletions, no settings changes yet)
+- [ ] Old projects still build unchanged (no source deletions, no settings changes yet) — superseded: the atomic cutover deleted them in the same change (see Resolution)
 
 **Resolution (§036 cutover, 2026-12-24):** Done as part of the atomic cutover in #036 (root project built beside-then-contracted in one change on master; verified by root `:test`/`build` + server smoke).
