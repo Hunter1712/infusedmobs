@@ -47,3 +47,6 @@ replay_*.log
 # bundled toolchain / scratch JDKs
 
 jdk-*/
+
+# local run logs
+logs/
