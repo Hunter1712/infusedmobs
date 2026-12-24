@@ -440,13 +440,7 @@ public final class ModConfig {
 
         /** Defaults — the numbers in force before per-Ability sections existed. */
         private static final StatusAbilityConfig STATUS_DEFAULT = new StatusAbilityConfig(60, 0);
-        private static final HellfireConfig HELLFIRE_DEFAULT = new HellfireConfig(5);
-        private static final VitriolConfig VITRIOL_DEFAULT = new VitriolConfig(16);
-        private static final SiphonConfig SIPHON_DEFAULT = new SiphonConfig(1.0);
-        private static final ThornsConfig THORNS_DEFAULT = new ThornsConfig(0.15);
-        private static final RuptureConfig RUPTURE_DEFAULT = new RuptureConfig(2);
         private static final CombustConfig COMBUST_DEFAULT = new CombustConfig(4.0, 2.0, 4.0, 1.0);
-        private static final BequestConfig BEQUEST_DEFAULT = new BequestConfig(8.0);
 
         /** One Ability section of the schema: name, accessor, default, clamp and fill. */
         private record Section<T>(String name, java.util.function.Function<AbilityConfigs, T> get,
@@ -461,75 +455,61 @@ public final class ModConfig {
                     AbilityConfigs::filledStatus);
         }
 
+        /** A one-field int section: clamp the field, fill it when missing. */
+        private static <T> Section<T> intSection(
+                String name, java.util.function.Function<AbilityConfigs, T> get,
+                java.util.function.Function<Integer, T> make, java.util.function.Function<T, Integer> field,
+                String fieldName, int min, int max, int fallback) {
+            return new Section<>(name, get, make.apply(fallback),
+                    (section, warnings) -> section == null
+                            ? missingSection("abilities." + name, make.apply(fallback), warnings)
+                            : make.apply(clampInt("abilities." + name + "." + fieldName,
+                                    field.apply(section), min, max, fallback, warnings)),
+                    (section, fb) -> section == null ? fb
+                            : make.apply(field.apply(section) != null ? field.apply(section) : field.apply(fb)));
+        }
+
+        /** A one-field double section: clamp the field, fill it when missing. */
+        private static <T> Section<T> doubleSection(
+                String name, java.util.function.Function<AbilityConfigs, T> get,
+                java.util.function.Function<Double, T> make, java.util.function.Function<T, Double> field,
+                String fieldName, double min, double max, double fallback) {
+            return new Section<>(name, get, make.apply(fallback),
+                    (section, warnings) -> section == null
+                            ? missingSection("abilities." + name, make.apply(fallback), warnings)
+                            : make.apply(clampDouble("abilities." + name + "." + fieldName,
+                                    field.apply(section), min, max, fallback, warnings)),
+                    (section, fb) -> section == null ? fb
+                            : make.apply(field.apply(section) != null ? field.apply(section) : field.apply(fb)));
+        }
+
         /** The fifteen Ability sections, in {@link AbilityConfigs} component order. */
         private static final List<Section<?>> SECTIONS = List.of(
                 statusSection("bane", AbilityConfigs::bane),
                 statusSection("chill", AbilityConfigs::chill),
                 statusSection("decay", AbilityConfigs::decay),
                 statusSection("hex", AbilityConfigs::hex),
-                new Section<>("hellfire", AbilityConfigs::hellfire, HELLFIRE_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.hellfire", HELLFIRE_DEFAULT, warnings)
-                                : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
-                                        section.fireSeconds(), 1, MAX_FIRE_SECONDS,
-                                        HELLFIRE_DEFAULT.fireSeconds(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new HellfireConfig(section.fireSeconds() != null
-                                        ? section.fireSeconds() : fallback.fireSeconds())),
-                new Section<>("vitriol", AbilityConfigs::vitriol, VITRIOL_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.vitriol", VITRIOL_DEFAULT, warnings)
-                                : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
-                                        section.armorDamage(), 1, MAX_ARMOR_DAMAGE,
-                                        VITRIOL_DEFAULT.armorDamage(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new VitriolConfig(section.armorDamage() != null
-                                        ? section.armorDamage() : fallback.armorDamage())),
-                new Section<>("siphon", AbilityConfigs::siphon, SIPHON_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.siphon", SIPHON_DEFAULT, warnings)
-                                : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
-                                        section.healFraction(), 0.0, 1.0,
-                                        SIPHON_DEFAULT.healFraction(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new SiphonConfig(section.healFraction() != null
-                                        ? section.healFraction() : fallback.healFraction())),
-                new Section<>("thorns", AbilityConfigs::thorns, THORNS_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.thorns", THORNS_DEFAULT, warnings)
-                                : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
-                                        section.reflectFraction(), 0.0, 1.0,
-                                        THORNS_DEFAULT.reflectFraction(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new ThornsConfig(section.reflectFraction() != null
-                                        ? section.reflectFraction() : fallback.reflectFraction())),
+                intSection("hellfire", AbilityConfigs::hellfire, HellfireConfig::new,
+                        HellfireConfig::fireSeconds, "fireSeconds", 1, MAX_FIRE_SECONDS, 5),
+                intSection("vitriol", AbilityConfigs::vitriol, VitriolConfig::new,
+                        VitriolConfig::armorDamage, "armorDamage", 1, MAX_ARMOR_DAMAGE, 16),
+                doubleSection("siphon", AbilityConfigs::siphon, SiphonConfig::new,
+                        SiphonConfig::healFraction, "healFraction", 0.0, 1.0, 1.0),
+                doubleSection("thorns", AbilityConfigs::thorns, ThornsConfig::new,
+                        ThornsConfig::reflectFraction, "reflectFraction", 0.0, 1.0, 0.15),
                 statusSection("ward", AbilityConfigs::ward),
                 statusSection("frenzy", AbilityConfigs::frenzy),
                 statusSection("wraith", AbilityConfigs::wraith),
                 statusSection("blight", AbilityConfigs::blight),
-                new Section<>("rupture", AbilityConfigs::rupture, RUPTURE_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.rupture", RUPTURE_DEFAULT, warnings)
-                                : new RuptureConfig(clampInt("abilities.rupture.copyCount",
-                                        section.copyCount(), 1, MAX_COPY_COUNT,
-                                        RUPTURE_DEFAULT.copyCount(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new RuptureConfig(section.copyCount() != null
-                                        ? section.copyCount() : fallback.copyCount())),
+                intSection("rupture", AbilityConfigs::rupture, RuptureConfig::new,
+                        RuptureConfig::copyCount, "copyCount", 1, MAX_COPY_COUNT, 2),
                 new Section<>("combust", AbilityConfigs::combust, COMBUST_DEFAULT,
                         (section, warnings) -> section == null
                                 ? missingSection("abilities.combust", COMBUST_DEFAULT, warnings)
                                 : clampedCombust(section, COMBUST_DEFAULT, warnings),
                         AbilityConfigs::filledCombust),
-                new Section<>("bequest", AbilityConfigs::bequest, BEQUEST_DEFAULT,
-                        (section, warnings) -> section == null
-                                ? missingSection("abilities.bequest", BEQUEST_DEFAULT, warnings)
-                                : new BequestConfig(clampDouble("abilities.bequest.radius",
-                                        section.radius(), MIN_RADIUS, MAX_RADIUS,
-                                        BEQUEST_DEFAULT.radius(), warnings)),
-                        (section, fallback) -> section == null ? fallback
-                                : new BequestConfig(section.radius() != null
-                                        ? section.radius() : fallback.radius())));
+                doubleSection("bequest", AbilityConfigs::bequest, BequestConfig::new,
+                        BequestConfig::radius, "radius", MIN_RADIUS, MAX_RADIUS, 8.0));
 
         private static final java.lang.reflect.Constructor<AbilityConfigs> CANONICAL = canonicalConstructor();
 
@@ -963,49 +943,15 @@ public final class ModConfig {
                 warnings.add("Config field '" + name + "' is missing — using defaults " + tierDefaults(fallback) + ".");
                 return tierDefaults(fallback);
             }
-            double chance;
-            if (tier.spawnChance() == null || Double.isNaN(tier.spawnChance())) {
-                warnings.add("Config field '" + name + ".spawnChance' is missing or not a number ("
-                        + tier.spawnChance() + ") — using default " + fallback.spawnChance() + ".");
-                chance = fallback.spawnChance();
-            } else if (tier.spawnChance() < 0) {
-                warnings.add("Config field '" + name + ".spawnChance' out of range (" + tier.spawnChance()
-                        + ") — clamped to 0.0.");
-                chance = 0.0;
-            } else if (tier.spawnChance() > 1) {
-                warnings.add("Config field '" + name + ".spawnChance' out of range (" + tier.spawnChance()
-                        + ") — clamped to 1.0.");
-                chance = 1.0;
-            } else {
-                chance = tier.spawnChance();
-            }
+            double chance = clampDouble(name + ".spawnChance", tier.spawnChance(), 0.0, 1.0,
+                    fallback.spawnChance(), warnings);
             int count = clampInt(name + ".abilityCount", tier.abilityCount(), 1, upperCount,
                     fallback.abilityCount(), warnings);
-            double health = clampMultiplier(name + ".healthMultiplier", tier.healthMultiplier(),
-                    fallback.healthMultiplier(), warnings);
-            double xp = clampMultiplier(name + ".xpMultiplier", tier.xpMultiplier(),
-                    fallback.xpMultiplier(), warnings);
+            double health = clampDouble(name + ".healthMultiplier", tier.healthMultiplier(), 1.0,
+                    MAX_MULTIPLIER, fallback.healthMultiplier(), warnings);
+            double xp = clampDouble(name + ".xpMultiplier", tier.xpMultiplier(), 1.0,
+                    MAX_MULTIPLIER, fallback.xpMultiplier(), warnings);
             return new TierConfig(chance, count, health, xp);
-        }
-
-        private static double clampMultiplier(String field, Double value, double fallback,
-                                              List<String> warnings) {
-            if (value == null || Double.isNaN(value)) {
-                warnings.add("Config field '" + field + "' is missing or not a number (" + value
-                        + ") — using default " + fallback + ".");
-                return fallback;
-            }
-            if (value < 1.0) {
-                warnings.add("Config field '" + field + "' out of range (" + value
-                        + ") — clamped to 1.0.");
-                return 1.0;
-            }
-            if (value > MAX_MULTIPLIER) {
-                warnings.add("Config field '" + field + "' out of range (" + value
-                        + ") — clamped to " + MAX_MULTIPLIER + ".");
-                return MAX_MULTIPLIER;
-            }
-            return value;
         }
 
         private static List<String> clampedBlacklist(String field, List<String> blacklist, List<String> warnings) {

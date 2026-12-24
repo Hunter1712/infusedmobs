@@ -52,18 +52,13 @@ public final class ModGameRules {
     }
 
     /**
-     * Reads the current value of a boolean rule for the server's world save.
+     * The master switch's current value for the server's world save.
      * Never uses {@code GameRules.get(GameRule)} directly — that throws for
      * rules not yet stored in the save (e.g. fresh worlds or rules added by
      * an upgrade); a missing value resolves to the rule's default instead.
      */
-    public static boolean readRule(MinecraftServer server, GameRule<Boolean> rule) {
-        return resolveRule(stored(server, rule), rule.defaultValue());
-    }
-
-    /** Version-agnostic check for the master switch. */
     public static boolean isEnabled(MinecraftServer server) {
-        return readRule(server, ENABLED);
+        return resolveRule(stored(server, ENABLED), ENABLED.defaultValue());
     }
 
     /** Runs the callback when the master switch is turned on by a gamerule update. */
@@ -80,11 +75,6 @@ public final class ModGameRules {
     /** Returns {@code stored} when set, otherwise {@code defaultValue}. */
     public static boolean resolveRule(Boolean stored, boolean defaultValue) {
         return stored != null ? stored : defaultValue;
-    }
-
-    /** Default value of the master switch (matches the registered rule). */
-    public static boolean defaultValue() {
-        return ENABLED.defaultValue();
     }
 
     // ========================================

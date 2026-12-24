@@ -26,7 +26,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
@@ -87,11 +86,11 @@ public final class InfusedMobsCommand {
                         .then(Commands.literal("add")
                                 .then(Platform.hooks().worldIdArgument(WORLD_ARG)
                                         .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestWorldIds))
-                                        .executes(InfusedMobsCommand::worldAdd)))
+                                        .executes(ctx -> mutateWorldBlacklist(ctx, true))))
                         .then(Commands.literal("remove")
                                 .then(Platform.hooks().worldIdArgument(WORLD_ARG)
                                         .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestWorldIds))
-                                        .executes(InfusedMobsCommand::worldRemove)))
+                                        .executes(ctx -> mutateWorldBlacklist(ctx, false))))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::worldList))
                         .executes(InfusedMobsCommand::worldList))
@@ -100,14 +99,14 @@ public final class InfusedMobsCommand {
                 .then(Commands.literal("mob")
                         .then(Commands.literal("add")
                                 .then(Platform.hooks().entityArgument("entity", buildContext)
-                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
-                                        .executes(ctx -> mobAdd(ctx,
-                                                Platform.hooks().entityTypeFromCommand(ctx, "entity")))))
+                                        .suggests(Platform.hooks().suggestion(suggestIds(InfusedMobsCommand::infusableKeys)))
+                                        .executes(ctx -> mutateMobBlacklist(ctx.getSource(),
+                                                Platform.hooks().entityTypeFromCommand(ctx, "entity"), true))))
                         .then(Commands.literal("remove")
                                 .then(Platform.hooks().entityArgument("entity", buildContext)
-                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
-                                        .executes(ctx -> mobRemove(ctx,
-                                                Platform.hooks().entityTypeFromCommand(ctx, "entity")))))
+                                        .suggests(Platform.hooks().suggestion(suggestIds(InfusedMobsCommand::infusableKeys)))
+                                        .executes(ctx -> mutateMobBlacklist(ctx.getSource(),
+                                                Platform.hooks().entityTypeFromCommand(ctx, "entity"), false))))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::mobList))
                         .executes(InfusedMobsCommand::mobList))
@@ -116,11 +115,11 @@ public final class InfusedMobsCommand {
                 .then(Commands.literal("ability")
                         .then(Commands.literal("disable")
                                 .then(Platform.hooks().wordArgument("id")
-                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestAbilityIds))
+                                        .suggests(Platform.hooks().suggestion(suggestIds(AbilityRegistry::getAllAbilityIds)))
                                         .executes(ctx -> mutateAbilityBlacklist(ctx, true))))
                         .then(Commands.literal("enable")
                                 .then(Platform.hooks().wordArgument("id")
-                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestAbilityIds))
+                                        .suggests(Platform.hooks().suggestion(suggestIds(AbilityRegistry::getAllAbilityIds)))
                                         .executes(ctx -> mutateAbilityBlacklist(ctx, false))))
                         .then(Commands.literal("list")
                                 .executes(InfusedMobsCommand::abilityList))
@@ -137,17 +136,12 @@ public final class InfusedMobsCommand {
                 // --- summon ---
                 .then(Commands.literal("summon")
                         .then(Platform.hooks().wordArgument("tier")
-                                .suggests(Platform.hooks().suggestion((builder, server, level) -> {
-                                    for (MobTier tier : MobTier.values()) {
-                                        builder.suggest(tier.name().toLowerCase());
-                                    }
-                                    return builder.buildFuture();
-                                }))
+                                .suggests(Platform.hooks().suggestion(suggestIds(InfusedMobsCommand::tierIds)))
                                 .executes(ctx -> summon(ctx,
                                         Platform.hooks().stringValue(ctx, "tier"),
                                         null, null)) // default zombie
                                 .then(Platform.hooks().entityArgument("entity", buildContext)
-                                        .suggests(Platform.hooks().suggestion(InfusedMobsCommand::suggestHostileEntities))
+                                        .suggests(Platform.hooks().suggestion(suggestIds(InfusedMobsCommand::infusableKeys)))
                                         .executes(ctx -> summon(ctx,
                                                 Platform.hooks().stringValue(ctx, "tier"),
                                                 Platform.hooks().entityTypeFromCommand(ctx, "entity"),
@@ -257,16 +251,6 @@ public final class InfusedMobsCommand {
     // /infusedmobs world add|remove <world> | list
     // ========================================
 
-    /** Adds a world to the blacklist and persists. */
-    private static int worldAdd(CommandContext<CommandSourceStack> ctx) {
-        return mutateWorldBlacklist(ctx, true);
-    }
-
-    /** Removes a world from the blacklist and persists. */
-    private static int worldRemove(CommandContext<CommandSourceStack> ctx) {
-        return mutateWorldBlacklist(ctx, false);
-    }
-
     /** Shared add/remove behind {@code world add|remove}: edits, persists, and reports. */
     private static int mutateWorldBlacklist(CommandContext<CommandSourceStack> ctx, boolean add) {
         CommandSourceStack source = ctx.getSource();
@@ -328,16 +312,6 @@ public final class InfusedMobsCommand {
     // ========================================
     // /infusedmobs mob add|remove <entity> | list
     // ========================================
-
-    /** Adds a mob type to the blacklist and persists. */
-    private static int mobAdd(CommandContext<CommandSourceStack> ctx, EntityType<?> entityType) {
-        return mutateMobBlacklist(ctx.getSource(), entityType, true);
-    }
-
-    /** Removes a mob type from the blacklist and persists. */
-    private static int mobRemove(CommandContext<CommandSourceStack> ctx, EntityType<?> entityType) {
-        return mutateMobBlacklist(ctx.getSource(), entityType, false);
-    }
 
     /** Shared add/remove behind {@code mob add|remove}: edits, persists, and reports. */
     private static int mutateMobBlacklist(CommandSourceStack source, EntityType<?> entityType, boolean add) {
@@ -420,22 +394,14 @@ public final class InfusedMobsCommand {
         return 1;
     }
 
-    /** Tab-completion provider suggesting every registered Ability id. */
-    private static CompletableFuture<Suggestions> suggestAbilityIds(
-            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
-        for (String id : AbilityRegistry.getAllAbilityIds()) {
-            builder.suggest(id);
-        }
-        return builder.buildFuture();
-    }
-
-    /** Tab-completion provider suggesting hostile (infusable) entity ids. */
-    private static CompletableFuture<Suggestions> suggestHostileEntities(
-            SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
-        for (String key : infusableKeys()) {
-            builder.suggest(key);
-        }
-        return builder.buildFuture();
+    /** Tab-completion provider suggesting every id the supplier names. */
+    private static PlatformHooks.SuggestionHandler suggestIds(java.util.function.Supplier<List<String>> ids) {
+        return (builder, server, level) -> {
+            for (String id : ids.get()) {
+                builder.suggest(id);
+            }
+            return builder.buildFuture();
+        };
     }
 
     /** Tab-completion provider suggesting loaded world dimension ids + the current world. */
@@ -596,12 +562,16 @@ public final class InfusedMobsCommand {
         return canSummon && isNaturalMonster(category);
     }
 
-    /** Tier options derived from the enum so summon errors and help text never rot when a Tier is added. */
+    /** Tier ids derived from the enum so a newly added Tier appears everywhere. */
+    private static List<String> tierIds() {
+        return Arrays.stream(MobTier.values())
+                .map(t -> t.name().toLowerCase(Locale.ROOT))
+                .toList();
+    }
+
+    /** Tier options for summon errors and help text. */
     private static String tierOptions() {
-        return String.join(", ",
-                Arrays.stream(MobTier.values())
-                        .map(t -> t.name().toLowerCase(Locale.ROOT))
-                        .toList());
+        return String.join(", ", tierIds());
     }
 
     private static List<String> keysFor(java.util.function.Predicate<EntityType<?>> predicate) {

@@ -260,25 +260,22 @@ final class FirstEvaluation {
      */
     private static MobTier decideTier(double roll, double chanceMultiplier, ModConfig.Instance config,
                                       Predicate<MobTier> eligible) {
-        double voidChance = eligible.test(MobTier.VOID)
-                ? config.forTier(MobTier.VOID).spawnChance() : 0.0;
-        double doom = eligible.test(MobTier.DOOM)
-                ? config.forTier(MobTier.DOOM).spawnChance() : 0.0;
-        double shade = eligible.test(MobTier.SHADE)
-                ? config.forTier(MobTier.SHADE).spawnChance() : 0.0;
-        double cinder = eligible.test(MobTier.CINDER)
-                ? config.forTier(MobTier.CINDER).spawnChance() : 0.0;
-        double total = voidChance + doom + shade + cinder;
-        double scale = chanceMultiplier;
-        if (total > 0.0 && total * scale > 1.0) scale = 1.0 / total;
-        voidChance *= scale;
-        doom *= scale;
-        shade *= scale;
-        cinder *= scale;
-        if (roll < voidChance) return MobTier.VOID;
-        if (roll < voidChance + doom) return MobTier.DOOM;
-        if (roll < voidChance + doom + shade) return MobTier.SHADE;
-        if (roll < voidChance + doom + shade + cinder) return MobTier.CINDER;
+        // Rarest first: each eligible Tier owns an interval of its chance.
+        MobTier[] rarestFirst = {MobTier.VOID, MobTier.DOOM, MobTier.SHADE, MobTier.CINDER};
+        double[] chances = new double[rarestFirst.length];
+        double total = 0.0;
+        for (int i = 0; i < rarestFirst.length; i++) {
+            chances[i] = eligible.test(rarestFirst[i])
+                    ? config.forTier(rarestFirst[i]).spawnChance() : 0.0;
+            total += chances[i];
+        }
+        double scale = total > 0.0 && total * chanceMultiplier > 1.0
+                ? 1.0 / total : chanceMultiplier;
+        double edge = 0.0;
+        for (int i = 0; i < rarestFirst.length; i++) {
+            edge += chances[i] * scale;
+            if (roll < edge) return rarestFirst[i];
+        }
         return null;
     }
 

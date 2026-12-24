@@ -32,7 +32,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
@@ -87,22 +86,22 @@ public final class VersionPlatform implements PlatformHooks {
         return level.dimension().identifier().toString();
     }
 
-    @Override
-    @SuppressWarnings("unchecked")
-    public <T extends Entity> T spawn(EntityType<T> type, ServerLevel level, SpawnKind kind) {
-        return (T) switch (kind) {
-            case REINFORCEMENT -> type.create(level, EntitySpawnReason.REINFORCEMENT);
-            case COMMAND -> type.create(level, EntitySpawnReason.COMMAND);
+    private static EntitySpawnReason reason(SpawnKind kind) {
+        return switch (kind) {
+            case REINFORCEMENT -> EntitySpawnReason.REINFORCEMENT;
+            case COMMAND -> EntitySpawnReason.COMMAND;
         };
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public <T extends Entity> T spawn(EntityType<T> type, ServerLevel level, SpawnKind kind) {
+        return (T) type.create(level, reason(kind));
+    }
+
+    @Override
     public void finalizeSpawn(Mob mob, ServerLevel level, SpawnKind kind) {
-        EntitySpawnReason reason = switch (kind) {
-            case REINFORCEMENT -> EntitySpawnReason.REINFORCEMENT;
-            case COMMAND -> EntitySpawnReason.COMMAND;
-        };
-        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), reason, null);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), reason(kind), null);
     }
 
     @Override

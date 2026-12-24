@@ -73,21 +73,31 @@ public final class MobHurtTrigger {
      * Thorns mob reflects back at an archer just as an offensive mob poisons one.
      */
     private static Player findPlayerAttacker(DamageSource source) {
-        Entity attacker = source.getEntity();
-        Entity owner = attacker instanceof Projectile projectile ? projectile.getOwner() : null;
-        if (!isPlayerAttack(attacker instanceof Player, attacker instanceof Projectile, owner instanceof Player)) {
-            return null;
-        }
-        return attacker instanceof Player player ? player : (Player) owner;
+        return attackerOf(source, Player.class);
     }
 
     /**
      * Pure attack-classification truth table behind {@link #findPlayerAttacker}:
      * a direct player is an attack, otherwise only a player-owned projectile
-     * is. Twin of {@link #isMobAttack}, on plain booleans for unit tests.
+     * is. On plain booleans for unit tests.
      */
     static boolean isPlayerAttack(boolean attackerIsPlayer, boolean attackerIsProjectile, boolean ownerIsPlayer) {
-        return attackerIsPlayer || (attackerIsProjectile && ownerIsPlayer);
+        return isAttack(attackerIsPlayer, attackerIsProjectile, ownerIsPlayer);
+    }
+
+    /** The shared truth table: a direct attacker of the kind, or a projectile owned by one. */
+    private static boolean isAttack(boolean direct, boolean projectile, boolean ownerMatches) {
+        return direct || (projectile && ownerMatches);
+    }
+
+    /** The attacker of the given kind: direct melee, else the projectile's owner. */
+    private static <T extends Entity> T attackerOf(DamageSource source, Class<T> type) {
+        Entity attacker = source.getEntity();
+        Entity owner = attacker instanceof Projectile projectile ? projectile.getOwner() : null;
+        if (!isAttack(type.isInstance(attacker), attacker instanceof Projectile, type.isInstance(owner))) {
+            return null;
+        }
+        return type.isInstance(attacker) ? type.cast(attacker) : type.cast(owner);
     }
 
     /** Player damaged by an Infused Mob (melee or projectile) — fire its offensive HURT Abilities. */
@@ -106,12 +116,7 @@ public final class MobHurtTrigger {
      * direct melee hits and projectile attacks (arrows, tridents, fireballs).
      */
     static Mob findAttackingMob(DamageSource source) {
-        Entity attacker = source.getEntity();
-        Entity owner = attacker instanceof Projectile projectile ? projectile.getOwner() : null;
-        if (!isMobAttack(attacker instanceof Mob, attacker instanceof Projectile, owner instanceof Mob)) {
-            return null;
-        }
-        return attacker instanceof Mob mob ? mob : (Mob) owner;
+        return attackerOf(source, Mob.class);
     }
 
     /**
@@ -122,6 +127,6 @@ public final class MobHurtTrigger {
      * extracts the three flags from the damage source.
      */
     static boolean isMobAttack(boolean attackerIsMob, boolean attackerIsProjectile, boolean ownerIsMob) {
-        return attackerIsMob || (attackerIsProjectile && ownerIsMob);
+        return isAttack(attackerIsMob, attackerIsProjectile, ownerIsMob);
     }
 }

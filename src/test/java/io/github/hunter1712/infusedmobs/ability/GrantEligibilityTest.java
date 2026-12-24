@@ -2,7 +2,6 @@ package io.github.hunter1712.infusedmobs.ability;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
