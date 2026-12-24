@@ -63,7 +63,7 @@ A small file where Mojang/Fabric APIs diverge from plain portability (e.g. `game
 _Avoid_: Version-specific file, Compat layer
 
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for the published jar (`2.12.1+26.4.1`), derived from the `minecraft_version` pin in the root build. The qualifier is the **Current Version**.
+The `+mc` qualifier appended to `mod_version` for the published jar (`2.12.2+26.4.1`), derived from the `minecraft_version` pin in the root build. The qualifier is the **Current Version**.
 _Avoid_: Version suffix, Build suffix
 
 **Release**:

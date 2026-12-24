@@ -36,7 +36,7 @@ Tiers roll as a single uniform decision, so the effective shares equal the confi
 ./gradlew build
 ```
 
-The jar lands in `build/libs/` (e.g. `build/libs/infusedmobs-2.12.1+26.4.1.jar`). Run Gradle on JDK 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install. Tests: `gradle :test`.
+The jar lands in `build/libs/` (e.g. `build/libs/infusedmobs-2.12.2+26.4.1.jar`). Run Gradle on JDK 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install. Tests: `gradle :test`.
 
 ## Licence
 
