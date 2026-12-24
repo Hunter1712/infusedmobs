@@ -20,9 +20,9 @@ Diff-time rules live in `docs/agents/review.md` — the reviewer enforces those,
 
 ### Build and test
 
-System Gradle: `gradle :common:test` (full suite), `gradle build` (all jars). The `gradlew` wrapper is a fallback for machines without Gradle. CI (`build.yml`) runs the same plus `bash scripts/check-docs.sh`.
+System Gradle: `gradle :test` (full suite), `gradle build` (the single Current Version jar in `build/libs/`). The `gradlew` wrapper is a fallback for machines without Gradle. CI (`build.yml`) runs the same plus `bash scripts/check-docs.sh`.
 
-Deploy for manual testing: copy each non-sources jar from `versions/<version>/build/libs` to the matching Prism instance (named for the same game version) under `minecraft/mods`, then verify via `minecraft/logs/latest.log`.
+Deploy for manual testing: copy the non-sources jar from `build/libs` to the Prism instance for the Current Version under `minecraft/mods`, then verify via `minecraft/logs/latest.log`.
 
 ### Shell
 

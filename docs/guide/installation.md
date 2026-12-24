@@ -4,30 +4,25 @@
 
 | Requirement | Version |
 |-------------|---------|
-| **Fabric Loader** | 0.19.3 or newer (0.20.1 or newer on 26.4) |
-| **Fabric API** | Any build matching your Minecraft version |
-| **Java** | 21+ on 1.21.1 / 1.21.11 · 25+ on 26.2 / 26.3 / 26.4 |
+| **Minecraft** | **26.4.1** (the one supported version) |
+| **Fabric Loader** | 0.20.1 or newer |
+| **Fabric API** | Any build matching Minecraft 26.4.1 |
+| **Java** | 25+ |
 | **Side** | Install on **both client and server** |
 
 You must install [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api) first. Infused Mobs has no other dependencies and adds no custom blocks, items, effects or world generation.
 
-> The mod builds against Fabric API `0.116.6+1.21.1`, `0.141.6+1.21.11`, `0.161.0+26.2`, `0.162.0+26.3` and `0.169.3+26.4`, but declares `fabric-api: "*"` — any Fabric API build for your game version works, and you do **not** need to match those exact numbers.
+> The mod builds against Fabric API `0.170.1+26.4.1`, but declares `fabric-api: "*"` — any Fabric API build for Minecraft 26.4.1 works, and you do **not** need to match that exact number.
+>
+> Older Minecraft versions (1.21.1, 1.21.11, 26.2, 26.3, 26.4) are frozen at mod `2.12.1` — their jars stay downloadable but are unsupported and will never be patched again. New releases ship only the `+26.4.1` jar.
 
 ## Steps
 
-1. **Install Fabric Loader 0.19.3+** (0.20.1+ on 26.4) for your Minecraft version.
-2. **Install Fabric API** for that same Minecraft version.
-3. **Download the jar for your game version** from the single project page:
+1. **Install Fabric Loader 0.20.1+**.
+2. **Install Fabric API** for Minecraft 26.4.1.
+3. **Download the jar** from the project page: `infusedmobs-<mod>+26.4.1.jar`.
 
-   | Minecraft | Download |
-   |-----------|----------|
-   | 1.21.1 | `infusedmobs-2.12.1+1.21.1.jar` |
-   | 1.21.11 | `infusedmobs-2.12.1+1.21.11.jar` |
-   | 26.2 | `infusedmobs-2.12.1+26.2.jar` |
-   | 26.3 | `infusedmobs-2.12.1+26.3.jar` |
-   | 26.4 | `infusedmobs-2.12.1+26.4.jar` |
-
-   Each jar loads **only** on the exact Minecraft version it was built and smoke-tested against. Downloading the wrong jar is the most common install mistake.
+   The jar loads **only** on Minecraft 26.4.1, the exact version it was built and smoke-tested against. Downloading a jar for another version is the most common install mistake.
 
 4. **Drop the jar into your `mods/` folder.**
    - Singleplayer: `.minecraft/mods/`
@@ -54,7 +49,7 @@ Replace the old jar with the new one for your version. Your config is preserved:
 
 ## Uninstalling
 
-Remove the jar. Any infused mobs simply stop being tracked; vanilla behaviour resumes. The per-world file `data/infusedmobs_tiers.dat` (`data/infusedmobs/tiers.dat` on 26.2+) is left behind (it is harmless and unread without the mod) and can be deleted to reclaim the space.
+Remove the jar. Any infused mobs simply stop being tracked; vanilla behaviour resumes. The per-world file `data/infusedmobs/tiers.dat` is left behind (it is harmless and unread without the mod) and can be deleted to reclaim the space.
 
 ## Troubleshooting install problems
 

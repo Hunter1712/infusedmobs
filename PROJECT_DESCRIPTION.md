@@ -15,14 +15,14 @@ Tiers roll as a single uniform decision, so at default settings about **62.5% of
 
 ## Requirements
 
-- **Fabric Loader 0.19.3+** (**0.20.1+** on 26.4) and **Fabric API**
-- Minecraft **1.21.1** or **1.21.11** (Java 21+), or **26.2**, **26.3** or **26.4** (Java 25+) — download the jar for your exact game version (e.g. `infusedmobs-2.12.1+1.21.11.jar`, `infusedmobs-2.12.1+26.4.jar`)
+- **Fabric Loader 0.20.1+** and **Fabric API**
+- Minecraft **26.4.1** (Java 25+) — the one currently supported version; older versions are frozen at mod `2.12.1` and unsupported
 - Install on both client and server
 
 ## Installation
 
-1. Install Fabric Loader and Fabric API for your Minecraft version.
-2. Download the jar matching your Minecraft version.
+1. Install Fabric Loader and Fabric API for Minecraft 26.4.1.
+2. Download the `+26.4.1` jar.
 3. Place it in your `mods/` folder and launch.
 4. The config generates at `config/infusedmobs.json` on first run.
 

@@ -8,21 +8,13 @@ This guide is the detailed reference. The one-screen pitch and download links li
 
 ## 60-second quickstart
 
-1. Install **Fabric Loader 0.19.3+** (0.20.1+ on 26.4) for your game version.
-2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** matching your game version.
-3. Drop the jar matching your game version into your `mods/` folder.
+1. Install **Fabric Loader 0.20.1+**.
+2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** for Minecraft 26.4.1.
+3. Drop the `+26.4.1` jar into your `mods/` folder.
 4. Launch. The mod generates `config/infusedmobs.json` on first run.
 5. Hostile mobs now spawn infused. Tier nametags default to **hover** — they appear only under your crosshair (up to 32 blocks, never through walls). Set `nametagMode` to `"on"`/`"off"`/`"hover"` or run `/infusedmobs nametag on|off|hover` to change that.
 
-Pick your version:
-
-| Minecraft | Java | Jar |
-|-----------|------|-----|
-| 1.21.1 | 21+ | `infusedmobs-<mod>+1.21.1.jar` |
-| 1.21.11 | 21+ | `infusedmobs-<mod>+1.21.11.jar` |
-| 26.2 | 25+ | `infusedmobs-<mod>+26.2.jar` |
-| 26.3 | 25+ | `infusedmobs-<mod>+26.3.jar` |
-| 26.4 | 25+ | `infusedmobs-<mod>+26.4.jar` |
+One exact Minecraft version is supported at a time — currently **26.4.1** (Java 25+), jar `infusedmobs-<mod>+26.4.1.jar`. Older versions are frozen at mod `2.12.1` and unsupported.
 
 Full details in [installation.md](installation.md) and [compatibility.md](compatibility.md).
 
@@ -36,7 +28,7 @@ Full details in [installation.md](installation.md) and [compatibility.md](compat
 | [Commands](commands.md) | Every `/infusedmobs` subcommand and the gamerule |
 | [Configuration](configuration.md) | Every JSON field, defaults, valid ranges, clamping, gating lists |
 | [Compatibility](compatibility.md) | Supported versions, dependencies, safe add/remove |
-| [Version differences](version-differences.md) | What changes between the five exact versions (nothing player-visible) |
+| [Version differences](version-differences.md) | The one supported version and its internal shims (nothing player-visible) |
 | [Modpack authors](modpack-authors.md) | Licence terms, launch-time gating, balance defaults |
 | [FAQ & troubleshooting](faq.md) | Common questions and known behaviour |
 

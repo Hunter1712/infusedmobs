@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+
+- **Multi-version support** — exactly one exact Minecraft version is supported at a time (the **Current Version**, `26.4.1` today). Minecraft 1.21.1, 1.21.11, 26.2, 26.3 and 26.4 are frozen at mod `2.12.1`: their jars stay downloadable but are unsupported and will never be patched again. The repository collapses to a single root project building one `+26.4.1` jar; future fixes and features ship only for the Current Version, and switching versions retires the old one atomically. No gameplay, config-format or saved-data changes in this cutover.
+
 ## [2.12.1] - 2026-12-21
 
 ### Changed

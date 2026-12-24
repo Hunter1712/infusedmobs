@@ -1,34 +1,40 @@
-# One folder per exact game version, ranges never claimed
+# One exact Minecraft version at a time: the Current Version
 
-Updated by issues #019, #023 and #024. The supported set is `1.21.1`,
-`1.21.11`, `26.2`, `26.3` and `26.4`, one Versioned Source Set each.
+Edited in place (2026-12-24): this ADR originally mandated one folder per
+exact game version. The multi-version layout is retired; the policy below
+replaces it. The one-jar-per-**Generation** plan drafted alongside it was
+dropped before implementation and is not recorded here.
 
-We ship one jar per exact Minecraft version instead of a jar that claims a
-range. Each folder's `fabric.mod.json` names exactly one `minecraft` version,
-and the manifest guard (`ManifestVersionClaimTest`) fails the build if a
-folder's claim differs from its `gradle.properties`. A worked range claim
-silently promises untested minors: a player installs it on a version nobody
-smoke-tested and reports the resulting breakage as ours.
+We support exactly one exact Minecraft version at a time — the **Current
+Version**, today `26.4.1`. There is a single root Gradle project
+(`src/main`, `src/client`, `src/test`), one jar per **Release**, and one
+manifest claim naming exactly that version. Ranges are never claimed: the
+`minecraft` predicate in `fabric.mod.json` is the exact Current Version, and
+the manifest guard (`ManifestVersionClaimTest`) fails the build if the pin,
+the manifest claim, the Artifact Suffix derivation or CI drift apart.
 
 The policy:
 
-- **Adding a version adds a folder and its smoke test.** Copy the nearest
-  Versioned Source Set, pin its `minecraft_version`, `fabric_api_version`,
-  Java release, mixin compatibility and manifest claim, then add its CI build
-  job, aggregate jar glob, guide row and Modrinth entry.
-- **Retiring a version deletes both.** Delete the folder, its CI job, its
-  guide row and its Modrinth entry. Never widen a neighbour's claim to cover
-  it.
-- **No ranges, ever.** No `>=`, `<`, `~`, `*`, arrays or multi-version
-  Modrinth entries for the `minecraft` claim. Java, Loader and Fabric API
-  dependency ranges are unchanged — the restriction is specifically the game
-  version.
+- **Switch rule.** The Current Version is the newest Minecraft version that
+  has been ported, smoke-tested and Released — not Mojang's ship date. If
+  Mojang ships a newer version before the port is ready, the current one
+  stays Current until its Release replaces it. The switch is atomic: the
+  old version retires in the same change that Releases the new one — no
+  overlap window where both get features, no gap where neither is
+  supported.
+- **No backports, ever.** Fixes (including crashes) land only on the
+  Current Version. Retired versions freeze at their last published jar and
+  are never patched again — today `1.21.1`, `1.21.11`, `26.2`, `26.3` and
+  `26.4` are frozen at mod `2.12.1`, downloadable but unsupported.
+- **One project, one smoke surface.** `gradle build` at the root produces
+  the single Current Version jar; CI is one JDK 25 job (build + headless
+  server smoke to `Done`) plus the docs lint. Adding a version means
+  repointing the pins and the manifest claim, smoke-testing, and deleting
+  the old claim in the same change — never widening it to a range.
 
-Consequences: each release builds and smoke-tests five jars, publishes five
-Modrinth entries, and carries five bug-report surfaces. That is accepted in
-exchange for never shipping a claim we did not test. The 26.2 and 26.3
-folders are near-copies of each other; the 1.21.11 folder is a near-copy of
-26.3 with a string-id `SavedDataType` and the older gamerule read path,
-compiled against Java 21. 26.4 is near-copy too except for the command API,
-which ADR 0008 moves behind the seam. The shim duplication is inherent and is
-recorded as accepted in ADR 0002.
+Consequences: the five-folder / five-jar maintenance burden (Shim copies,
+manifest claims, guide rows, Modrinth entries, five bug-report surfaces)
+collapses to one. In exchange, players on older Minecraft versions stay on
+their frozen `2.12.1` jar while development moves on a single version — the
+certainty the exact-folder policy bought (never claiming an untested
+version) is kept, at one project instead of five.

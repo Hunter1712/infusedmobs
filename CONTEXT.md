@@ -54,26 +54,22 @@ _Avoid_: showNametags, Nametag Toggle
 
 ### Versioning
 
-**Versioned Source Set**:
-A per-generation Gradle subproject (`1.21.1`, `1.21.11`, `26.2`, `26.3`, `26.4`) plus `common` that holds shared code; each version compiles `common/src/main/java` (and `common/src/client/java` into its client source set) plus its own shims and `fabric.mod.json`. The folder is named for the exact game version it builds and is smoke-tested against, and its jar loads only on that version via its `minecraft` predicate.
-_Avoid_: Version overlay, Chiseled source set
+**Current Version**:
+The one exact Minecraft version supported at a time — today `26.4.1`. The repo is a single root Gradle project (`src/main`, `src/client`, `src/test`) pinned to it; the newest version ported, smoke-tested and Released, not Mojang's ship date.
+_Avoid_: Latest version, Primary version
 
 **Shim**:
-A small file duplicated per version where Mojang/Fabric APIs diverge (e.g. `gamerules/ModGameRules.java`, `tier/TierSavedData.java`, `infusedmobs.mixins.json` with `JAVA_21`/`JAVA_25`).
+A small file where Mojang/Fabric APIs diverge from plain portability (e.g. `gamerules/ModGameRules.java`, `tier/TierSavedData.java`, `infusedmobs.mixins.json`). With one supported version there is one copy of each, in the root project's sources.
 _Avoid_: Version-specific file, Compat layer
 
-**Reference Shim**:
-The newest version folder (`26.4`) whose shims and Minecraft API `common/` compiles against, wired in `common/build.gradle`. It only gives `common/` something to compile against; each jar compiles `common/` against its own folder's shims.
-_Avoid_: Primary version, Default shim
-
 **Artifact Suffix**:
-The `+mc` qualifier appended to `mod_version` for published jars (`2.12.1+1.21.1`, `2.12.1+1.21.11`, `2.12.1+26.2`, `2.12.1+26.3`, `2.12.1+26.4`) so Modrinth channels stay distinct. The qualifier is the exact built game version, which is also the Gradle project name.
+The `+mc` qualifier appended to `mod_version` for the published jar (`2.12.1+26.4.1`), derived from the `minecraft_version` pin in the root build. The qualifier is the **Current Version**.
 _Avoid_: Version suffix, Build suffix
 
 **Release**:
-Publishing a single jar for a single **Versioned Source Set**. Bumping `mod_version`, tagging, and smoke-testing are separate acts; a release cycle may **Release** any subset of supported versions, namely those whose code changed since their last **Release**.
+Publishing the single jar for the **Current Version**. Bumping `mod_version`, tagging, and smoke-testing are separate acts. Switching the **Current Version** retires the old one in the same change — no overlap, no gap.
 _Avoid_: Bump, Tag
 
 **Support Policy**:
-Five exact versions are supported today — `1.21.1`, `1.21.11`, `26.2`, `26.3` and `26.4`, one folder each. Ranges are never claimed: adding a version adds a folder and its smoke test, and retiring a version deletes both. 1.20.1 was supported through 2.9.2.
-_Avoid_: Supported range, Minor support
+Exactly one exact Minecraft version is supported at a time — the **Current Version** (`26.4.1` today). Ranges are never claimed. Retired versions (`1.21.1`, `1.21.11`, `26.2`, `26.3`, `26.4`) are frozen at their last jar (`2.12.1`): downloadable but unsupported, never patched or backported. 1.20.1 was supported through 2.9.2.
+_Avoid_: Supported range, Minor support, Multi-version support

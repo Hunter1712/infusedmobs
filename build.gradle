@@ -1,12 +1,81 @@
-// Root aggregator — no code here. Each version subproject and `common` have their own build logic.
-// This file exists to apply pluginManagement and ensure loom is available to subprojects without
-// applying it to the root (which has no source).
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
-    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-// Propagate mod version + group to all projects (version-specific projects override `version` with `+mc` suffix)
-allprojects {
-    group = project.findProperty('maven_group') ?: 'io.github.hunter1712'
+// Support Policy: exactly one exact Minecraft version (the Current Version)
+// is supported at a time — see CONTEXT.md and docs/adr/0007. The Artifact
+// Suffix derives from the minecraft_version pin, never project.name.
+version = "${project.mod_version}+${project.minecraft_version}"
+group = project.maven_group
+
+repositories {
+    // Loom adds the essential maven repositories to download Minecraft and libraries automatically
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        "infusedmobs" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Pure-logic unit tests (no Minecraft bootstrap needed, but need minecraft classes on classpath for compilation)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.0'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.11.0'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.property "version", version
+    inputs.property "minecraft_version", project.minecraft_version
+
+    filesMatching("fabric.mod.json") {
+        expand "version": version, "minecraft_version": project.minecraft_version
+    }
+}
+
+tasks.withType(Copy).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+tasks.withType(Jar).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+    archiveBaseName.set("infusedmobs")
+
+    from("${rootProject.projectDir}/LICENSE") {
+        rename { "${it}" }
+    }
+}
+
+sourcesJar {
+    archiveBaseName.set("infusedmobs")
 }

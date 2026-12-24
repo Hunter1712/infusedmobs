@@ -1,24 +1,16 @@
 # Infused Mobs
 
-A Fabric mod for Minecraft **1.21.1 / 1.21.11 / 26.2 / 26.3 / 26.4** that gives vanilla hostile mobs **occult-infused tiers** with randomized abilities — every number configurable via JSON. Structural rules stay code-defined: the 15-Ability pool, recipient exclusions (Cinder never Bequest; split copies never Rupture or Bequest), death order, placement hazards and the blacklist id grammar.
+A Fabric mod for Minecraft **26.4.1** that gives vanilla hostile mobs **occult-infused tiers** with randomized abilities — every number configurable via JSON. Structural rules stay code-defined: the 15-Ability pool, recipient exclusions (Cinder never Bequest; split copies never Rupture or Bequest), death order, placement hazards and the blacklist id grammar.
 
-One project page covers all five exact versions. Download the jar whose `+<mc>` suffix matches your game version:
+One exact Minecraft version is supported at a time — currently **26.4.1** (Java 25+). New releases ship a single jar for it, `infusedmobs-<mod>+26.4.1.jar`.
 
-| Minecraft | Java | Jar |
-|-----------|------|-----|
-| 1.21.1 | 21+ | `infusedmobs-2.12.1+1.21.1.jar` |
-| 1.21.11 | 21+ | `infusedmobs-2.12.1+1.21.11.jar` |
-| 26.2 | 25+ | `infusedmobs-2.12.1+26.2.jar` |
-| 26.3 | 25+ | `infusedmobs-2.12.1+26.3.jar` |
-| 26.4 | 25+ | `infusedmobs-2.12.1+26.4.jar` |
-
-**1.20.1 is no longer supported** — 2.9.2 is the last jar for that version.
+Older versions — 1.21.1, 1.21.11, 26.2, 26.3 and 26.4 — are frozen at mod `2.12.1`: their jars stay downloadable below the supported list but are unsupported and will never be patched again. (1.20.1 froze earlier, at 2.9.2.)
 
 ## Quick install
 
-1. Install **Fabric Loader 0.20.1+** on 26.4 (0.19.3+ elsewhere).
-2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** for your game version.
-3. Drop the matching jar in your `mods/` folder.
+1. Install **Fabric Loader 0.20.1+**.
+2. Install **[Fabric API](https://modrinth.com/mod/fabric-api)** for Minecraft 26.4.1.
+3. Drop the `+26.4.1` jar in your `mods/` folder.
 4. Launch — `config/infusedmobs.json` generates on first run.
 
 ## Tiers
@@ -44,7 +36,7 @@ Tiers roll as a single uniform decision, so the effective shares equal the confi
 ./gradlew build
 ```
 
-Jars land in `versions/<version>/build/libs/` (e.g. `versions/1.21.1/build/libs/infusedmobs-2.12.1+1.21.1.jar`). Run Gradle on JDK 25 — Loom needs 21+, and the 26.2/26.3/26.4 modules need 25. Each jar still targets its game's Java: 21 / 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install.
+The jar lands in `build/libs/` (e.g. `build/libs/infusedmobs-2.12.1+26.4.1.jar`). Run Gradle on JDK 25. Build with system Gradle (`gradle build`); the wrapper is kept for contributors without a local install. Tests: `gradle :test`.
 
 ## Licence
 

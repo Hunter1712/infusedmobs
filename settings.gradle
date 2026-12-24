@@ -9,18 +9,6 @@ pluginManagement {
 	}
 }
 
+// Support Policy: this repo is a single root project for the Current
+// Minecraft version only — no subprojects (see CONTEXT.md).
 rootProject.name = 'infusedmobs'
-
-include 'common'
-include '1.21.1'
-include '1.21.11'
-include '26.2'
-include '26.3'
-include '26.4'
-
-// Versioned Source Sets live under versions/; the project name stays the game version.
-project(':1.21.1').projectDir = file('versions/1.21.1')
-project(':1.21.11').projectDir = file('versions/1.21.11')
-project(':26.2').projectDir = file('versions/26.2')
-project(':26.3').projectDir = file('versions/26.3')
-project(':26.4').projectDir = file('versions/26.4')
