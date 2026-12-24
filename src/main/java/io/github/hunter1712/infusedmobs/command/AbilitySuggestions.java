@@ -26,25 +26,27 @@ public final class AbilitySuggestions {
     /** Suggests ability IDs for the argument at the cursor. */
     public static CompletableFuture<Suggestions> suggest(
             SuggestionsBuilder builder, MinecraftServer server, ServerLevel level) {
-        // getRemaining() returns text AFTER the cursor position, NOT the full argument value.
-        // When cursor is at end of input, getRemaining() is "" even when text was typed.
-        // Use getInput() + getStart() to reconstruct the actual argument content.
+        // getStart() is the cursor offset in the full command input;
+        // getRemaining() is the text AT/AFTER the cursor. Complete only the
+        // text up to the cursor — text after it belongs to later words and
+        // must not be treated as the word being typed.
         String input = builder.getInput();
         int start = builder.getStart();
+        int cursor = Math.min(start + builder.getRemaining().length(), input.length());
 
-        // Find the beginning of this argument's value by walking back from start
-        // to find the previous word boundary (space).
+        // Beginning of this argument's value: walk back from the cursor to
+        // the previous word boundary (space).
         int argStart = 0;
-        for (int i = start - 1; i >= 0; i--) {
+        for (int i = cursor - 1; i >= 0; i--) {
             if (input.charAt(i) == ' ') {
                 argStart = i + 1;
                 break;
             }
         }
 
-        // Full text from the argument value start to end of input.
-        // Keep trailing space so we can detect when user finished a word.
-        String fullValue = input.substring(argStart);
+        // Text from the argument start to the cursor. Keep the trailing
+        // space signal so a finished word offers the next unused ability.
+        String fullValue = input.substring(argStart, cursor);
         boolean hasTrailingSpace = fullValue.endsWith(" ");
         fullValue = fullValue.trim();
 
@@ -72,12 +74,13 @@ public final class AbilitySuggestions {
         List<String> tokens = AbilityParser.words(fullValue);
 
         // User finished a word and pressed space — suggest the next unused ability.
-        // Picked means every completed token, matched by exact token equality.
+        // Picked means every completed token, matched case-insensitively like
+        // the parser, so "Bane " never re-offers "bane".
         if (hasTrailingSpace) {
-            Set<String> picked = new HashSet<>(tokens);
+            Set<String> picked = lowerTokens(tokens);
             String prefix = fullValue + " ";
             for (String id : allIds) {
-                if (!picked.contains(id)) {
+                if (!picked.contains(id.toLowerCase(java.util.Locale.ROOT))) {
                     result.add(prefix + id);
                 }
             }
@@ -91,16 +94,25 @@ public final class AbilitySuggestions {
         int lastSpace = fullValue.lastIndexOf(' ');
         String prefix = lastSpace >= 0 ? fullValue.substring(0, lastSpace + 1) : "";
         String currentWord = lastSpace >= 0 ? fullValue.substring(lastSpace + 1) : fullValue;
-        Set<String> picked = new HashSet<>(tokens.subList(0, Math.max(0, tokens.size() - 1)));
+        Set<String> picked = lowerTokens(tokens.subList(0, Math.max(0, tokens.size() - 1)));
+        String currentLower = currentWord.toLowerCase(java.util.Locale.ROOT);
 
         // Only suggest when the current segment matches the start of an ability ID
+        // (case-insensitively, like the parser — "BA" completes "bane").
         for (String id : allIds) {
-            if (picked.contains(id)) continue; // already picked
-            if (id.startsWith(currentWord)) {
+            if (picked.contains(id.toLowerCase(java.util.Locale.ROOT))) continue; // already picked
+            if (id.toLowerCase(java.util.Locale.ROOT).startsWith(currentLower)) {
                 result.add(prefix + id);
             }
         }
         return result;
+    }
+
+    /** Lowercased token set — completion matching agrees with the case-insensitive parser. */
+    private static Set<String> lowerTokens(List<String> tokens) {
+        Set<String> lowered = new HashSet<>(tokens.size());
+        for (String token : tokens) lowered.add(token.toLowerCase(java.util.Locale.ROOT));
+        return lowered;
     }
 
     /**

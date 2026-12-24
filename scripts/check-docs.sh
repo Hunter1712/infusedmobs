@@ -2,10 +2,17 @@
 # Regression guards for past docs-review findings.
 # Pass: exit 0. Any violation: message to stderr, exit 1.
 # DOCS_ROOT overrides the tree under check (used to exercise failure cases).
-set -u
+set -eu
 
 ROOT="${DOCS_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 fail=0
+
+# A missing tree must fail loud, never pass open: without this guard every
+# grep below errors quietly and the script exits 0 having checked nothing.
+if [ ! -d "$ROOT/docs" ] || [ ! -f "$ROOT/docs/guide/abilities.md" ]; then
+  echo "check-docs: missing docs tree under $ROOT (docs/guide/abilities.md)" >&2
+  exit 1
+fi
 
 # 1. Glossary drift: abilities.md table headers must use TriggerType (CONTEXT.md
 #    defines TriggerType, _Avoid_: Trigger) and must not label an Ability

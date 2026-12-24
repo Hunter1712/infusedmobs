@@ -74,7 +74,7 @@ public final class NametagPresentation {
      */
     public static void present(Mob mob, Rolled rolled) {
         if (!InfusionGate.isActive(mob)) return;
-        if (!(rolled instanceof Rolled.Tiered || rolled instanceof Rolled.Split)) return;
+        if (rolled == null || !rolled.isPowered()) return;
         setNametag(mob, textFor(mob, rolled), ModConfig.get().effectiveNametagMode());
     }
 
@@ -100,11 +100,8 @@ public final class NametagPresentation {
 
     /** Roll -> coloured nametag text. Pure; no mob or level required. */
     static String text(Rolled rolled, List<String> abilityNames, String entityName) {
-        String colour = switch (rolled) {
-            case Rolled.Tiered tiered -> tiered.tier().colourCode();
-            case Rolled.Split split -> split.tier().colourCode();
-            default -> "§7";
-        };
+        MobTier tier = Rolled.tierOf(rolled);
+        String colour = tier != null ? tier.colourCode() : "§7";
         if (abilityNames.isEmpty()) return colour + entityName;
         return colour + String.join("§7, ", abilityNames) + " §f" + entityName;
     }
@@ -238,10 +235,18 @@ public final class NametagPresentation {
         if (trackedSupplier == null || mobFinder == null) {
             throw new IllegalStateException("NametagPresentation.refresh before bind(...) at mod init");
         }
+        // Gate once per level for the whole pass: thousands of tracked mobs
+        // must not each recompute blacklist + gamerule.
+        java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Boolean> gateByLevel =
+                new java.util.HashMap<>();
         for (Map.Entry<UUID, Rolled> entry : trackedSupplier.get().entrySet()) {
             Mob mob = mobFinder.apply(server, entry.getKey());
             if (mob == null) continue;
-            present(mob, entry.getValue());
+            boolean active = gateByLevel.computeIfAbsent(mob.level().dimension(),
+                    dim -> InfusionGate.isActive(mob));
+            if (!active) continue;
+            if (entry.getValue() == null || !entry.getValue().isPowered()) continue;
+            setNametag(mob, textFor(mob, entry.getValue()), ModConfig.get().effectiveNametagMode());
         }
     }
 }

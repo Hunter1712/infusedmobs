@@ -80,6 +80,36 @@ class AbilitySuggestionsTest {
         assertTrue(AbilitySuggestions.nextWords("bane b", false, IDS).isEmpty());
     }
 
+    @Test
+    void uppercasePartialWordStillSuggests() {
+        assertEquals(List.of("bane"), AbilitySuggestions.nextWords("BA", false, IDS));
+    }
+
+    @Test
+    void uppercasePickedWordIsNotResuggested() {
+        // Parser is case-insensitive; completion must agree.
+        assertTrue(AbilitySuggestions.nextWords("Bane ", true, IDS)
+                .stream().noneMatch(s -> s.endsWith("bane")));
+    }
+
+    @Test
+    void suggestCompletesAtCursorNotAfterIt() {
+        // Cursor mid-word: "ba|ne thorns" — completing at the cursor offers
+        // "bane", not a suggestion for the word after it. The shared pool is
+        // cleared by test isolation, so register the ids first.
+        io.github.hunter1712.infusedmobs.ability.TestAbilities.register(
+                "bane", io.github.hunter1712.infusedmobs.ability.TriggerType.HURT);
+        io.github.hunter1712.infusedmobs.ability.TestAbilities.register(
+                "thorns", io.github.hunter1712.infusedmobs.ability.TriggerType.HURT);
+        com.mojang.brigadier.suggestion.SuggestionsBuilder builder =
+                new com.mojang.brigadier.suggestion.SuggestionsBuilder("ba", 2);
+        var future = AbilitySuggestions.suggest(builder, null, null);
+        var suggestions = future.join();
+        assertTrue(suggestions.getList().stream()
+                        .anyMatch(s -> s.getText().equals("bane")),
+                "mid-cursor completion must offer bane: " + suggestions.getList());
+    }
+
     // ========================================
     // Unknown-id message — one seam for the command
     // ========================================

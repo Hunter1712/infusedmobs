@@ -47,6 +47,9 @@ public class InfusedMobsMod implements ModInitializer {
         MobTickTrigger.register();
         MobHurtTrigger.register();
         MobDeathTrigger.register();
+        // Deferred death dispatches (over the per-dispatch budget) drain here.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK
+                .register(server -> InfusionGate.drainQueuedDeaths());
         InfusedMobsCommand.register();
 
         // Tier assignment entry point (replaces the MobSpawnMixin): fires for

@@ -32,7 +32,19 @@ class TierEligibilityTest {
                 id, null, false, false, true, InfusionGate.Status.ACTIVE,
                 "minecraft:overworld", () -> roll, config,
                 recipient -> AbilityRegistry.eligibleCount(recipient, config),
-                (tier, count, cfg) -> java.util.List.of())).tier();
+                // Full draw: honour the count so eligibility (the subject
+                // here) is measured, not the short-drawer degrade.
+                (tier, count, cfg) -> {
+                    java.util.List<io.github.hunter1712.infusedmobs.ability.Ability> abilities =
+                            new java.util.ArrayList<>();
+                    for (int i = 0; i < count; i++) {
+                        abilities.add(new io.github.hunter1712.infusedmobs.ability.Ability(
+                                "filler-" + i, "Filler",
+                                io.github.hunter1712.infusedmobs.ability.TriggerType.TICK,
+                                (mob, target, damage) -> {}));
+                    }
+                    return abilities;
+                })).tier();
     }
 
     private static ModConfig.Instance withMultiplier(ModConfig.Instance config, double multiplier) {
@@ -105,7 +117,10 @@ class TierEligibilityTest {
     @Test
     void higherTierDrawsIgnoreCinderOnlyExclusions() {
         TestAbilities.register("bane", TriggerType.HURT);
-        TestAbilities.registerBequest();
+        TestAbilities.register(AbilityRegistry.BEQUEST_ID, TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,
+                        AbilityRegistry.Recipient.SPLIT_COPY,
+                        AbilityRegistry.Recipient.CONVERSION));
         ModConfig.Instance config = ModConfig.Instance.defaults();
 
         // One Cinder-eligible Ability (Bequest excluded), two for higher Tiers:

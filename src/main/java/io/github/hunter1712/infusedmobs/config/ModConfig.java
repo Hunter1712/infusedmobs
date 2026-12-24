@@ -75,13 +75,16 @@ public final class ModConfig {
         }
     }
 
-    private static Instance instance;
+    /** Config files larger than this are refused unreadable, not read whole. */
+    static final long MAX_CONFIG_BYTES = 64 * 1024;
+
+    private static volatile Instance instance;
 
     /**
      * True when the last load could not read an existing file. Saves are
      * refused so a transient read failure cannot overwrite recoverable data.
      */
-    private static boolean readOnly;
+    private static volatile boolean readOnly;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("infusedmobs");
     private static final Type CHANCE_MULTIPLIER_MAP = new TypeToken<Map<String, Double>>() {}.getType();
@@ -179,9 +182,40 @@ public final class ModConfig {
         boolean repaired = false;
         if (Files.exists(configPath)) {
             try {
+                // Size cap: a hand-edited multi-hundred-KB file is not a
+                // config; refuse it via the unreadable path instead of
+                // reading it whole into memory.
+                if (Files.size(configPath) > MAX_CONFIG_BYTES) {
+                    LOGGER.error("Config file {} exceeds {} bytes — leaving it untouched and using defaults.",
+                            configPath, MAX_CONFIG_BYTES);
+                    readOnly = true;
+                    instance = Instance.defaults();
+                    return ConfigOutcome.UNREADABLE;
+                }
                 String json = Files.readString(configPath);
                 Instance parsed = parseOrNull(json);
                 if (parsed != null) {
+                    if (parsed.configVersion() > Instance.CURRENT_CONFIG_VERSION) {
+                        // Newer build wrote this file. Never backfill, clamp
+                        // or save: saving would stamp our version and drop
+                        // fields we do not understand. Load as-is.
+                        LOGGER.warn("Config file {} is version {} (newer than supported {}); "
+                                        + "loading without modification — upgrade the mod to edit it safely.",
+                                configPath, parsed.configVersion(), Instance.CURRENT_CONFIG_VERSION);
+                        instance = parsed;
+                        readOnly = true;
+                        return ConfigOutcome.OK;
+                    }
+                    if (abilityPoolSize == 0) {
+                        // Empty live pool (registration failed?): clamping
+                        // would drop every disabled id and persist the loss.
+                        // Load raw, touch nothing on disk.
+                        LOGGER.warn("Ability pool is empty while loading {}; "
+                                + "config loaded unclamped and the file left untouched.", configPath);
+                        instance = parsed.backfillFromDefaults();
+                        readOnly = true;
+                        return ConfigOutcome.OK;
+                    }
                     // Backfill before clamping so missing fields (parsed as
                     // null) take their defaults instead of the clamp bound.
                     Instance fixed = parsed.backfillFromDefaults().clamped(abilityPoolSize, knownAbilityIds);
@@ -249,10 +283,11 @@ public final class ModConfig {
                         AbilityConfigs.sectionNames().toArray(String[]::new));
             }
             return GSON.fromJson(object, Instance.class);
-        } catch (RuntimeException malformed) {
+        } catch (RuntimeException | StackOverflowError malformed) {
             // RuntimeException covers parsers that escape Gson's own wrapping
-            // (e.g. NumberFormatException from a numeric field) — a corrupt
-            // file must take the repair path, never crash the caller.
+            // (e.g. NumberFormatException from a numeric field); a deeply
+            // nested hand-edit throws StackOverflowError — both must take the
+            // repair path, never crash the caller.
             return null;
         }
     }
@@ -289,17 +324,36 @@ public final class ModConfig {
     /**
      * Atomically swaps the in-memory instance and persists to disk.
      * Used by runtime commands to modify live config values.
-     * The in-memory value changes even when the write fails; callers report
-     * the returned outcome so the failure is never silent.
+     * <p>
+     * The candidate is backfilled and clamped BEFORE it becomes live, so a
+     * null/NaN/unclamped value can never turn live (NaN would break the save
+     * and stay active until reload). The assign+save pair runs under the
+     * config lock, so two concurrent swaps cannot lose each other's update
+     * while both report OK. The in-memory value changes even when the write
+     * fails; callers report the returned outcome so the failure is never
+     * silent.
      */
     public static ConfigOutcome swapInstance(Instance newInstance) {
         return swapInstance(newInstance, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
     }
 
+    /** Guards the assign+save pair in {@link #swapInstance(Instance, Path)}. */
+    private static final Object CONFIG_LOCK = new Object();
+
     /** Path-taking swap behind {@link #swapInstance(Instance)}, for disk-backed tests. */
     static ConfigOutcome swapInstance(Instance newInstance, Path configPath) {
-        instance = newInstance;
-        return save(configPath) ? ConfigOutcome.OK : ConfigOutcome.WRITE_FAILED;
+        if (newInstance == null) {
+            LOGGER.warn("Refusing to swap in a null config instance.");
+            return ConfigOutcome.WRITE_FAILED;
+        }
+        synchronized (CONFIG_LOCK) {
+            java.util.List<String> knownIds =
+                    io.github.hunter1712.infusedmobs.ability.AbilityRegistry.getAllAbilityIds();
+            Instance fixed = newInstance.backfillFromDefaults()
+                    .clamped(Math.max(1, knownIds.size()), knownIds);
+            instance = fixed;
+            return save(configPath) ? ConfigOutcome.OK : ConfigOutcome.WRITE_FAILED;
+        }
     }
 
     /** Persists the current config to disk atomically. Returns false if the write was refused or failed. */
@@ -817,7 +871,7 @@ public final class ModConfig {
         }
 
         /** Bump when config fields change so {@link #backfillFromDefaults()} knows what to fill. */
-        private static final int CURRENT_CONFIG_VERSION = 8;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers, v7 = per-Ability sections + tick interval/summon range (shared fields dropped, spawnChance 0 literal), v8 = nametagMode replaces showNametags (legacy boolean migrates true->on, false->off)
+        static final int CURRENT_CONFIG_VERSION = 8;  // v1 = 2.6.0, v2 = 2.7.0 (worldBlacklist), v3 = announcements removed, v4 = mobBlacklist, v5 = void tier, v6 = ability blacklist + chance multipliers, v7 = per-Ability sections + tick interval/summon range (shared fields dropped, spawnChance 0 literal), v8 = nametagMode replaces showNametags (legacy boolean migrates true->on, false->off)
 
         /**
          * Returns true if {@code id} is a usable blacklist entry: an exact
@@ -897,8 +951,10 @@ public final class ModConfig {
 
         /**
          * Clamp worker collecting warnings instead of logging, so tests pin
-         * the warnings without a log harness. Idempotent: clamping a clamped
-         * instance changes nothing and warns nothing.
+         * the warnings without a log harness. Value-idempotent: clamping a
+         * clamped instance changes nothing. The spawn-sum warning is the one
+         * exception — a &gt;1.0 total is legal (the roller renormalises), so it
+         * warns on every clamp by design, not as a fix.
          */
         Instance clamped(int abilityPoolSize, List<String> knownAbilityIds, List<String> warnings) {
             int upperCount = Math.max(1, abilityPoolSize);
@@ -958,7 +1014,8 @@ public final class ModConfig {
             List<String> normalised = normaliseEntries(blacklist);
             List<String> kept = normalised.stream().filter(Instance::isValidBlacklistEntry).toList();
             if (kept.size() != normalised.size()) {
-                warnings.add("Config field '" + field + "' dropped malformed ids " + normalised
+                warnings.add("Config field '" + field + "' dropped malformed ids "
+                        + normalised.stream().filter(id -> !isValidBlacklistEntry(id)).toList()
                         + " — kept " + kept + ".");
             }
             return kept;
@@ -972,7 +1029,9 @@ public final class ModConfig {
         private List<String> clampedAbilities(List<String> knownAbilityIds, List<String> warnings) {
             List<String> normalised = normaliseEntries(disabledAbilities);
             if (normalised.isEmpty()) return List.of();
-            Set<String> known = knownAbilityIds == null ? Set.of() : Set.copyOf(knownAbilityIds);
+            Set<String> known = knownAbilityIds == null ? Set.of()
+                    : new java.util.HashSet<>(knownAbilityIds.stream()
+                            .filter(java.util.Objects::nonNull).toList());
             List<String> kept = normalised.stream().filter(known::contains).toList();
             if (kept.size() != normalised.size()) {
                 warnings.add("Config field 'disabledAbilities' dropped unknown ids "

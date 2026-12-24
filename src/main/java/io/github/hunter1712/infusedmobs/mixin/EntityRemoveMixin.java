@@ -25,8 +25,17 @@ public class EntityRemoveMixin {
     @Inject(method = "remove", at = @At("HEAD"))
     private void onRemove(Entity.RemovalReason reason, CallbackInfo ci) {
         if (!(((Object) this) instanceof Mob mob)) return;
-        if (!(mob.level() instanceof ServerLevel)) return;
+        if (!(mob.level() instanceof ServerLevel level)) return;
 
-        MobTierManager.applyRemoval(mob, reason);
+        if (reason == Entity.RemovalReason.CHANGED_DIMENSION) {
+            // The entity roll travels with the mob to the destination; only
+            // the origin level's legacy entry clears. Full clearRoll here
+            // would strip the attachment from the origin file while the
+            // live entry is memory-only — a crash before the destination
+            // load would lose the roll for good.
+            MobTierManager.applyRemoval(mob, reason, level);
+        } else {
+            MobTierManager.applyRemoval(mob, reason);
+        }
     }
 }

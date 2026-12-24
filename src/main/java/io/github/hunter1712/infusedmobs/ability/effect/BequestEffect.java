@@ -53,30 +53,30 @@ public final class BequestEffect {
 
         List<String> deadIds = MobTierManager.abilityIdsOf(mob);
 
-        double heirRadius = ModConfig.get().abilities().bequest().radius();
-        record Scored(Mob mob, double dist) {}
+        ModConfig.Instance config = ModConfig.get();
+        double heirRadius = config.abilities().bequest().radius();
+        record Scored(Mob mob, double dist, MobCandidate candidate) {}
         List<Scored> scored = new ArrayList<>();
         for (var entity : level.getEntities(mob, mob.getBoundingBox().inflate(heirRadius))) {
             if (!(entity instanceof Mob ally) || ally == mob || !ally.isAlive()) continue;
-            double dist = ally.distanceTo(mob);
-            if (dist > heirRadius) continue;
-            if (!Platform.hooks().lineOfSight(level, mob.getEyePosition(), ally.getEyePosition(), mob)) continue;
-            scored.add(new Scored(ally, dist));
-        }
-        scored.sort(Comparator.comparingDouble(Scored::dist));
-        List<Mob> allies = scored.stream().map(Scored::mob).toList();
-
-        ModConfig.Instance config = ModConfig.get();
-        List<MobCandidate> candidates = new ArrayList<>();
-        for (Mob ally : allies) {
+            // Eligibility FIRST: tiered/split/non-monster/blacklisted allies
+            // are rejected by the plan anyway — never pay a raycast for them.
             Rolled roll = MobTierManager.rollOf(ally);
-            candidates.add(new MobCandidate(
+            MobCandidate candidate = new MobCandidate(
                     ally.getType().getCategory().name(),
                     roll instanceof Rolled.Tiered,
                     roll instanceof Rolled.Split,
-                    config.isMobBlacklisted(Platform.hooks().entityKey(ally.getType()))
-            ));
+                    config.isMobBlacklisted(Platform.hooks().entityKey(ally.getType())));
+            if (candidate.tiered() || candidate.splitCopy() || candidate.blacklisted()
+                    || !MobCategory.MONSTER.name().equals(candidate.category())) continue;
+            double dist = ally.distanceTo(mob);
+            if (dist > heirRadius) continue;
+            if (!Platform.hooks().lineOfSight(level, mob.getEyePosition(), ally.getEyePosition(), mob)) continue;
+            scored.add(new Scored(ally, dist, candidate));
         }
+        scored.sort(Comparator.comparingDouble(Scored::dist));
+        List<Mob> allies = scored.stream().map(Scored::mob).toList();
+        List<MobCandidate> candidates = scored.stream().map(Scored::candidate).toList();
 
         Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
         // One snapshot through the eligibility door: Bequest itself and

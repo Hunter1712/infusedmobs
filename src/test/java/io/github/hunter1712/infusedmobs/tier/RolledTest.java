@@ -157,6 +157,53 @@ class RolledTest {
     }
 
     @Test
+    void tieredWithLowercaseTierParsesLikeSplit() {
+        assertEquals(new Rolled.Tiered(MobTier.DOOM, List.of("bane")),
+                Rolled.decode("tiered", "doom", List.of("bane")));
+    }
+
+    @Test
+    void decodeToleratesNullAbilityElements() {
+        List<String> withNull = new ArrayList<>(List.of("bane"));
+        withNull.add(null);
+        assertEquals(new Rolled.Tiered(MobTier.CINDER, List.of("bane")),
+                Rolled.decode("tiered", "CINDER", withNull));
+        assertEquals(new Rolled.Split(MobTier.CINDER, List.of("bane")),
+                Rolled.decode("split", "CINDER", withNull));
+    }
+
+    @Test
+    void decodeDedupesAbilityIds() {
+        Rolled decoded = Rolled.decode("tiered", "SHADE", List.of("bane", "bane", "ward"));
+        assertEquals(List.of("bane", "ward"), decoded.abilityIds());
+    }
+
+    @Test
+    void splitDecodeDropsRuptureAndBequest() {
+        Rolled decoded = Rolled.decode("split", "VOID",
+                List.of("rupture", "bequest", "combust"));
+        assertEquals(List.of("combust"), decoded.abilityIds());
+    }
+
+    @Test
+    void directConstructionSanitisesIds() {
+        List<String> withNull = new ArrayList<>(List.of("bane", "bane"));
+        withNull.add(null);
+        assertEquals(List.of("bane"),
+                new Rolled.Tiered(MobTier.CINDER, withNull).abilityIds());
+        assertEquals(List.of("combust"),
+                new Rolled.Split(MobTier.VOID, List.of("rupture", "combust", "combust")).abilityIds());
+    }
+
+    @Test
+    void tierOfCoversBothPoweredKinds() {
+        assertEquals(MobTier.VOID, Rolled.tierOf(new Rolled.Tiered(MobTier.VOID, List.of())));
+        assertEquals(MobTier.SHADE, Rolled.tierOf(new Rolled.Split(MobTier.SHADE, List.of())));
+        assertEquals(null, Rolled.tierOf(new Rolled.Nothing()));
+        assertEquals(null, Rolled.tierOf(null));
+    }
+
+    @Test
     void nothingExposesNoTierAccessor() {
         Rolled nothing = new Rolled.Nothing();
         assertEquals("nothing", nothing.kind());

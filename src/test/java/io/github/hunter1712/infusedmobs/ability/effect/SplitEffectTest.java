@@ -48,10 +48,17 @@ class SplitEffectTest {
     }
 
     @Test
-    void parentTierDefaultsToCinderForNonTieredRolls() {
+    void parentTierDefaultsToCinderForTierlessRolls() {
         assertEquals(MobTier.CINDER, SplitEffect.parentTierOf(new Rolled.Nothing()));
         assertEquals(MobTier.CINDER, SplitEffect.parentTierOf(null));
-        assertEquals(MobTier.CINDER,
+    }
+
+    @Test
+    void parentTierCarriesFromSplitRoll() {
+        // A Split parent carries its parent Tier (spec 025): a copy of a copy
+        // — impossible via the pool, possible via a hand-edited save — keeps
+        // that Tier instead of downgrading to Cinder.
+        assertEquals(MobTier.VOID,
                 SplitEffect.parentTierOf(new Rolled.Split(MobTier.VOID, List.of("ward"))));
     }
 

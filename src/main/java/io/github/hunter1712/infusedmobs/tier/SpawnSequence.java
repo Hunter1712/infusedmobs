@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import io.github.hunter1712.infusedmobs.InfusedMobsMod;
 import io.github.hunter1712.infusedmobs.placement.SafePlacement;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
@@ -106,10 +107,22 @@ public final class SpawnSequence {
             assigner.accept(spawned);
             if (adder.test(spawned)) return new Outcome(Kind.SPAWNED, placed.position());
         } catch (RuntimeException | Error failure) {
-            onAddFailure.accept(spawned);
+            // Cleanup must never mask the real failure: run it guarded and
+            // ride any cleanup throwable as suppressed on the original.
+            try {
+                onAddFailure.accept(spawned);
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != failure) failure.addSuppressed(cleanupFailure);
+            }
             throw failure;
         }
-        onAddFailure.accept(spawned);
+        try {
+            onAddFailure.accept(spawned);
+        } catch (RuntimeException | Error cleanupFailure) {
+            // ADD_FAILED is the outcome; a throwing cleanup must not convert
+            // it into an exception for the caller.
+            InfusedMobsMod.LOGGER.warn("Spawn cleanup failed after ADD_FAILED", cleanupFailure);
+        }
         return new Outcome(Kind.ADD_FAILED, null);
     }
 }

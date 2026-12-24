@@ -347,6 +347,33 @@ class VersionShimParityTest {
         assertTrue(foundRemove, "despawn-cleanup mixin diverged");
     }
 
+    @Test
+    void clientHoverMixinStaysWired() throws Exception {
+        // The dedicated-server smoke never applies the client section, so a
+        // descriptor drift here is a client launch crash CI cannot see.
+        // Pin the executed injection metadata the same way as the common
+        // mixins, loading the client class from the test classpath.
+        Class<?> hoverMixin;
+        try {
+            hoverMixin = Class.forName(
+                    "io.github.hunter1712.infusedmobs.mixin.HoverNameTagMixin");
+        } catch (ClassNotFoundException missing) {
+            throw new AssertionError(
+                    "HoverNameTagMixin missing from classpath — client wiring diverged", missing);
+        }
+        boolean foundHover = false;
+        for (Method m : hoverMixin.getDeclaredMethods()) {
+            Inject inject = m.getAnnotation(Inject.class);
+            if (inject != null && inject.method().length > 0
+                    && inject.method()[0].startsWith("shouldShowName")) {
+                foundHover = true;
+                assertEquals("RETURN", inject.at()[0].value(),
+                        "hover mixin must override the vanilla result at RETURN");
+            }
+        }
+        assertTrue(foundHover, "client hover mixin diverged from shouldShowName");
+    }
+
     // ========================================
     // 10. Common stays version-neutral through the seam
     // ========================================

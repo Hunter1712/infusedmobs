@@ -27,10 +27,18 @@ final class InfusedRegistry {
      */
     private final Set<UUID> tickIds = new HashSet<>();
 
+    /**
+     * Resolved TICK abilities per tick-capable mob, resolved once at grant
+     * time so the per-second pass fires without re-resolving ids each tick.
+     */
+    private final Map<UUID, java.util.List<io.github.hunter1712.infusedmobs.ability.Ability>> tickAbilities =
+            new HashMap<>();
+
     /** Clears all tracking. */
     public void clear() {
         tracked.clear();
         tickIds.clear();
+        tickAbilities.clear();
     }
 
     /** Stored roll for this UUID, or null if never rolled. */
@@ -43,17 +51,29 @@ final class InfusedRegistry {
         Objects.requireNonNull(uuid, "uuid");
         Objects.requireNonNull(rolled, "rolled");
         tracked.put(uuid, rolled);
-        if (AbilityRegistry.hasTickAbilities(rolled.abilityIds())) {
+        java.util.List<io.github.hunter1712.infusedmobs.ability.Ability> tick =
+                AbilityRegistry.getAbilitiesByIds(rolled.abilityIds()).stream()
+                        .filter(a -> a.trigger() == io.github.hunter1712.infusedmobs.ability.TriggerType.TICK)
+                        .toList();
+        if (!tick.isEmpty()) {
             tickIds.add(uuid);
+            tickAbilities.put(uuid, tick);
         } else {
             tickIds.remove(uuid);
+            tickAbilities.remove(uuid);
         }
     }
 
     /** Removes tracking for this UUID. Returns true if anything was stored. */
     public boolean remove(UUID uuid) {
         tickIds.remove(uuid);
+        tickAbilities.remove(uuid);
         return tracked.remove(uuid) != null;
+    }
+
+    /** Resolved TICK abilities for a tick-capable mob (empty when untracked). */
+    public java.util.List<io.github.hunter1712.infusedmobs.ability.Ability> tickAbilities(UUID uuid) {
+        return tickAbilities.getOrDefault(uuid, java.util.List.of());
     }
 
     /**

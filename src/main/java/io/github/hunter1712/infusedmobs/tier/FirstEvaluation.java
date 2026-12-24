@@ -63,7 +63,7 @@ final class FirstEvaluation {
 
         /** The rolled Tier of a fresh powered roll, else null. */
         MobTier tier() {
-            return rolled instanceof Rolled.Tiered tiered ? tiered.tier() : null;
+            return Rolled.tierOf(rolled);
         }
     }
 
@@ -137,8 +137,13 @@ final class FirstEvaluation {
         if (tier == null) {
             return new Judgement(carryLive, Action.ROLL, null);
         }
-        List<Ability> drawn = input.drawer().draw(tier,
-                input.config().forTier(tier).abilityCount(), input.config());
+        int wanted = input.config().forTier(tier).abilityCount();
+        List<Ability> drawn = input.drawer().draw(tier, wanted, input.config());
+        // A drawer shortfall (pool/config divergence) must not mint an
+        // under-filled Tiered roll — degrade to plain instead.
+        if (drawn == null || drawn.size() < wanted) {
+            return new Judgement(carryLive, Action.ROLL, null);
+        }
         List<String> ids = drawn.stream().map(Ability::id).toList();
         return new Judgement(carryLive, Action.ROLL, new Rolled.Tiered(tier, ids));
     }
@@ -203,7 +208,11 @@ final class FirstEvaluation {
         if (input.stamped()) {
             // Already judged plain: never roll again; drop a legacy plain
             // entry if a save interrupted its cleanup after writing the stamp.
-            return persisted instanceof Rolled.Nothing ? Action.STAMP_PLAIN : Action.SKIP;
+            // A powered persisted roll (legacy adoption onto a stamped mob,
+            // edited save) wins over the stamp — fall through to restore.
+            if (persisted instanceof Rolled.Nothing) return Action.STAMP_PLAIN;
+            if (persisted == null) return Action.SKIP;
+            // fall through: powered persisted restore below
         }
         boolean realPersisted = persisted != null && !(persisted instanceof Rolled.Nothing);
 

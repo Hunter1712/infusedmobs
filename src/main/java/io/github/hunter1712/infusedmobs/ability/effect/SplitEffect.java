@@ -65,17 +65,24 @@ public final class SplitEffect {
         // placement policy: copies fan out around the corpse and fall back
         // to its position, so placement never fails here.
         int copyCount = config.abilities().rupture().copyCount();
-        forEachCopy(copyCount, i -> SpawnSequence.run(level, type, PlatformHooks.SpawnKind.REINFORCEMENT,
-                copy -> {
-                    SafePlacement.PlacementResult result = SafePlacement.place(
-                            level, copy, origin, requireFooting, taken,
-                            SafePlacement.OriginPolicy.NEARBY_OR_ORIGIN);
-                    if (result instanceof SafePlacement.PlacementResult.Placed placed) {
-                        taken.add(placed.position());
-                    }
-                    return result;
-                },
-                assigner), (at, cause) -> LOGGER.error("Rupture split copy {} failed", at, cause));
+        forEachCopy(copyCount, i -> {
+            SpawnSequence.Outcome outcome = SpawnSequence.run(level, type, PlatformHooks.SpawnKind.REINFORCEMENT,
+                    copy -> {
+                        SafePlacement.PlacementResult result = SafePlacement.place(
+                                level, copy, origin, requireFooting, taken,
+                                SafePlacement.OriginPolicy.NEARBY_OR_ORIGIN);
+                        if (result instanceof SafePlacement.PlacementResult.Placed placed) {
+                            taken.add(placed.position());
+                        }
+                        return result;
+                    },
+                    assigner);
+            if (outcome.kind() != SpawnSequence.Kind.SPAWNED) {
+                // Silent copy loss reads as intended randomness; name it.
+                LOGGER.warn("Rupture split copy {} of {} did not spawn ({})",
+                        i, type, outcome.kind());
+            }
+        }, (at, cause) -> LOGGER.error("Rupture split copy {} failed", at, cause));
     }
 
     /**
@@ -114,7 +121,8 @@ public final class SplitEffect {
 
     /** The parent's Tier, or Cinder for a Tier-less roll (the historical split-copy default). */
     static MobTier parentTierOf(Rolled roll) {
-        return roll instanceof Rolled.Tiered tiered ? tiered.tier() : MobTier.CINDER;
+        MobTier tier = Rolled.tierOf(roll);
+        return tier != null ? tier : MobTier.CINDER;
     }
 
     /** Split fizzles when a copy could not receive its one Ability. */

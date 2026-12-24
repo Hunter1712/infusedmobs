@@ -248,19 +248,21 @@ public interface PlatformHooks {
     /**
      * Stored roll for this mob, or null if never rolled. Shared default:
      * the attached roll wins; a legacy central entry (pre-move saves in
-     * {@link TierSavedData}) is adopted onto the mob on first read — and
-     * removed from the central store in the same step, so the central file
-     * only shrinks. {@link #clearRoll} clears whichever copies remain.
+     * {@link TierSavedData}) is adopted onto the mob on first read. The
+     * central copy is deliberately NOT deleted here: the two files save at
+     * different times, so deleting it in the same step as the attach would
+     * let a crash between the saves lose the roll while the boosted health
+     * base (chunk data) survives — the mob would then re-roll and stack its
+     * boost. The legacy copy is removed by {@link #clearRoll} on
+     * death/despawn/dimension change instead.
      */
     default Rolled loadRoll(Mob mob) {
         Rolled attached = mob.getAttached(rolledType());
         if (attached != null) return attached;
         if (!(mob.level() instanceof ServerLevel level)) return null;
-        TierSavedData legacyStore = TierSavedData.get(level);
-        Rolled legacy = legacyStore.getRolled(mob.getUUID());
+        Rolled legacy = TierSavedData.get(level).getRolled(mob.getUUID());
         if (legacy != null) {
             mob.setAttached(rolledType(), legacy);
-            legacyStore.remove(mob.getUUID());
         }
         return legacy;
     }

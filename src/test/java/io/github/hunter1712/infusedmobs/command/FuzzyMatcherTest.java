@@ -26,4 +26,10 @@ class FuzzyMatcherTest {
         assertNull(FuzzyMatcher.closest(null, List.of("bane")));
         assertNull(FuzzyMatcher.closest("bane", List.of()));
     }
+
+    @Test
+    void emptyInputMatchesNothing() {
+        assertNull(FuzzyMatcher.closest("", List.of("bane", "ward")));
+        assertNull(FuzzyMatcher.closest("   ", List.of("bane", "ward")));
+    }
 }

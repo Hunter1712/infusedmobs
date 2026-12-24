@@ -231,7 +231,8 @@ class AbilityRegistryTest {
         register("bane", TriggerType.HURT);
         register("combust", TriggerType.DEATH);
         // Rupture declares itself excluded for split copies at registration.
-        TestAbilities.registerRupture();
+        TestAbilities.register(AbilityRegistry.RUPTURE_ID, TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
 
         for (int i = 0; i < 20; i++) {
             List<Ability> result = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, ModConfig.Instance.defaults());

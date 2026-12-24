@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import io.github.hunter1712.infusedmobs.InfusedMobsMod;
 import io.github.hunter1712.infusedmobs.ability.Ability;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.gamerules.ModGameRules;
@@ -86,12 +87,20 @@ public final class InfusionGate {
     private static boolean dispatchingDeath;
 
     /**
+     * Per-dispatch budget: one outer call resolves at most this many queued
+     * deaths inline; the rest wait for the next server tick's drain, so a
+     * dense Combust/Rupture domino wave cannot stall one tick unboundedly.
+     */
+    private static final int DEATH_BUDGET_PER_DISPATCH = 32;
+
+    /**
      * DEATH gate dispatch: fires the death Abilities only when the gate is
      * active in the mob's level, but tracking cleanup runs either way — a
      * gated-off death must not leak its roll. A death raised inside a
      * running dispatch (a Combust domino) queues behind it instead of
-     * nesting; the outermost call drains the queue iteratively, and the
-     * first failure propagates after every queued cleanup has run.
+     * nesting; the outermost call drains the queue iteratively up to the
+     * per-dispatch budget, and the first failure propagates (later ones ride
+     * as suppressed) after every resolved cleanup has run.
      */
     public static void dispatchDeath(LivingEntity entity, Runnable fireDeath, Runnable cleanup) {
         dispatchDeath(isActive(entity), fireDeath, cleanup);
@@ -108,18 +117,68 @@ public final class InfusionGate {
         Throwable failure = null;
         try {
             failure = dispatch.run();
+            int resolved = 1;
             DeathDispatch queued;
-            while ((queued = QUEUED_DEATHS.pollFirst()) != null) {
+            while (resolved < DEATH_BUDGET_PER_DISPATCH
+                    && (queued = QUEUED_DEATHS.pollFirst()) != null) {
                 Throwable queuedFailure = queued.run();
-                if (failure == null) failure = queuedFailure;
+                if (queuedFailure != null) {
+                    if (failure == null) failure = queuedFailure;
+                    else failure.addSuppressed(queuedFailure);
+                }
+                resolved++;
+            }
+            if (!QUEUED_DEATHS.isEmpty()) {
+                InfusedMobsMod.LOGGER.warn("{} death dispatches deferred to next tick (budget {})",
+                        QUEUED_DEATHS.size(), DEATH_BUDGET_PER_DISPATCH);
             }
         } finally {
             dispatchingDeath = false;
-            QUEUED_DEATHS.clear();
+            // Deferred work stays queued for the next tick's drain; never
+            // clear it here — that would strand dead mobs' cleanups.
         }
         if (failure instanceof RuntimeException runtime) throw runtime;
         if (failure instanceof Error error) throw error;
         if (failure != null) throw new RuntimeException(failure);
+    }
+
+    /**
+     * Drains up to the per-dispatch budget of deferred deaths. Production
+     * wires this to the server tick ({@code InfusedMobsMod}); tests call it
+     * directly. Failures propagate the same way as inline dispatch.
+     */
+    public static void drainQueuedDeaths() {
+        if (dispatchingDeath || QUEUED_DEATHS.isEmpty()) return;
+        dispatchingDeath = true;
+        Throwable failure = null;
+        try {
+            int resolved = 0;
+            DeathDispatch queued;
+            while (resolved < DEATH_BUDGET_PER_DISPATCH
+                    && (queued = QUEUED_DEATHS.pollFirst()) != null) {
+                Throwable queuedFailure = queued.run();
+                if (queuedFailure != null) {
+                    if (failure == null) failure = queuedFailure;
+                    else failure.addSuppressed(queuedFailure);
+                }
+                resolved++;
+            }
+        } finally {
+            dispatchingDeath = false;
+        }
+        if (failure instanceof RuntimeException runtime) throw runtime;
+        if (failure instanceof Error error) throw error;
+        if (failure != null) throw new RuntimeException(failure);
+    }
+
+    /** Test hook: queued-death count without draining. */
+    static int queuedDeathCountForTests() {
+        return QUEUED_DEATHS.size();
+    }
+
+    /** Test hook: drains deferred deaths on demand. */
+    static void drainQueuedDeathsForTests() {
+        drainQueuedDeaths();
     }
 
     /** One death's fire-plus-cleanup unit, gate decision captured at death time. */
@@ -137,6 +196,7 @@ public final class InfusionGate {
                     cleanup.run();
                 } catch (Throwable thrown) {
                     if (failure == null) failure = thrown;
+                    else if (thrown != failure) failure.addSuppressed(thrown);
                 }
             }
             return failure;

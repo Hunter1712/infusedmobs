@@ -26,9 +26,13 @@ class DisabledAbilityDrawTest {
         for (String id : List.of("bane", "chill", "ward")) {
             TestAbilities.register(id, TriggerType.HURT);
         }
-        // Mirror the production declarations registerAll() makes in the pool.
-        TestAbilities.registerRupture();
-        TestAbilities.registerBequest();
+        // Production exclusions declared inline at the fixture (no mirror).
+        TestAbilities.register(AbilityRegistry.RUPTURE_ID, TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
+        TestAbilities.register(AbilityRegistry.BEQUEST_ID, TriggerType.DEATH,
+                java.util.Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,
+                        AbilityRegistry.Recipient.SPLIT_COPY,
+                        AbilityRegistry.Recipient.CONVERSION));
     }
 
     private static ModConfig.Instance config(String... disabled) {

@@ -24,9 +24,7 @@ public class LivingEntityMixin {
     @Inject(method = "getExperienceReward", at = @At("RETURN"), cancellable = true)
     private void onGetExperienceReward(CallbackInfoReturnable<Integer> cir) {
         if ((Object) this instanceof Mob mob) {
-            Rolled roll = MobTierManager.rollOf(mob);
-            MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier()
-                    : roll instanceof Rolled.Split split ? split.tier() : null;
+            MobTier tier = Rolled.tierOf(MobTierManager.rollOf(mob));
             if (tier == null) return;
             double multiplier = ModConfig.get().forTier(tier).xpMultiplier();
             cir.setReturnValue((int) Math.round(cir.getReturnValue() * multiplier));

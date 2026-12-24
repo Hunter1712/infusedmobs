@@ -179,6 +179,73 @@ class ModConfigIoTest {
     }
 
     @Test
+    void emptyPoolLoadLeavesFileUntouched(@TempDir Path dir) throws IOException {
+        // An empty live pool (registry failed to populate) must never clamp
+        // disabledAbilities away and persist the loss.
+        Path config = dir.resolve("infusedmobs.json");
+        String json = "{\"disabledAbilities\":[\"bane\"],\"configVersion\":8}";
+        Files.writeString(config, json);
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(java.util.List.of(), config));
+
+        assertEquals(json, Files.readString(config),
+                "empty-pool load must not rewrite the file");
+        assertEquals(java.util.List.of("bane"), ModConfig.get().disabledAbilities());
+    }
+
+    @Test
+    void futureVersionLoadIsNotDowngraded(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        String json = "{\"configVersion\":99,\"futureField\":\"keep-me\","
+                + "\"disabledAbilities\":[\"bane\"]}";
+        Files.writeString(config, json);
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(KNOWN_IDS, config));
+
+        assertEquals(json, Files.readString(config),
+                "a newer-version file must survive byte-for-byte");
+        assertEquals(99, ModConfig.get().configVersion());
+        assertEquals(java.util.List.of("bane"), ModConfig.get().disabledAbilities());
+    }
+
+    @Test
+    void oversizedConfigTakesUnreadablePath(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        String huge = "{\"disabledAbilities\":[\"" + "a".repeat(200_000) + "\"]}";
+        Files.writeString(config, huge);
+
+        assertEquals(ModConfig.ConfigOutcome.UNREADABLE, ModConfig.load(KNOWN_IDS, config));
+        assertEquals(huge, Files.readString(config));
+    }
+
+    @Test
+    void deeplyNestedConfigDoesNotCrash(@TempDir Path dir) throws IOException {
+        // Whether the size cap (UNREADABLE) or the parse guard (REPAIRED)
+        // catches it, a pathological hand-edit must never crash startup.
+        Path config = dir.resolve("infusedmobs.json");
+        String deep = "{\"cinder\":" + "[".repeat(50_000) + "]".repeat(50_000) + "}";
+        Files.writeString(config, deep);
+
+        ModConfig.ConfigOutcome outcome = ModConfig.load(KNOWN_IDS, config);
+
+        assertTrue(outcome == ModConfig.ConfigOutcome.REPAIRED
+                        || outcome == ModConfig.ConfigOutcome.UNREADABLE,
+                "deep nesting must take a safe path, got " + outcome);
+    }
+
+    @Test
+    void nullPoolIdDoesNotCrashLoad(@TempDir Path dir) throws IOException {
+        Path config = dir.resolve("infusedmobs.json");
+        Files.writeString(config, "{\"disabledAbilities\":[\"bane\"]}");
+
+        java.util.List<String> withNull = new java.util.ArrayList<>(KNOWN_IDS);
+        withNull.add(null);
+
+        assertEquals(ModConfig.ConfigOutcome.OK, ModConfig.load(withNull, config));
+        assertEquals(java.util.List.of("bane"), ModConfig.get().disabledAbilities());
+    }
+
+    @Test
     void swapInstanceReportsWriteFailure(@TempDir Path dir) throws IOException {
         Path config = dir.resolve("infusedmobs.json");
         Files.write(config, new byte[]{(byte) 0xFF});

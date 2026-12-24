@@ -1,7 +1,9 @@
 package io.github.hunter1712.infusedmobs.tier;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The immutable result of a mob's roll — the persisted source of truth shared
@@ -43,7 +45,7 @@ public sealed interface Rolled {
     record Tiered(MobTier tier, List<String> abilityIds) implements Rolled {
         public Tiered {
             Objects.requireNonNull(tier, "tier");
-            abilityIds = List.copyOf(abilityIds);
+            abilityIds = sanitise(abilityIds, Set.of());
         }
 
         @Override
@@ -62,7 +64,9 @@ public sealed interface Rolled {
     record Split(MobTier tier, List<String> abilityIds) implements Rolled {
         public Split {
             Objects.requireNonNull(tier, "tier");
-            abilityIds = List.copyOf(abilityIds);
+            // Copies never split again and never receive Bequest — sanitise a
+            // hand-edited or legacy payload at the same door as decode.
+            abilityIds = sanitise(abilityIds, Set.of("rupture", "bequest"));
         }
 
         /** Legacy/defensive shape: a split with no stored tier was a Cinder copy. */
@@ -105,22 +109,40 @@ public sealed interface Rolled {
      * @param abilityIds stored ability ids; null defaults to empty
      */
     static Rolled decode(String kind, String tierName, List<String> abilityIds) {
-        List<String> copiedAbilityIds = abilityIds == null ? List.of() : List.copyOf(abilityIds);
+        // Sanitise here too, so a payload with a null element cannot throw
+        // before the record constructors get their own copy.
+        List<String> safeIds = abilityIds == null ? List.of()
+                : abilityIds.stream().filter(Objects::nonNull).distinct().toList();
         if ("tiered".equals(kind)) {
-            MobTier tier = null;
-            if (tierName != null && !tierName.isEmpty()) {
-                try {
-                    tier = MobTier.valueOf(tierName);
-                } catch (IllegalArgumentException ignored) {
-                    tier = null;
-                }
-            }
-            return tier != null ? new Tiered(tier, copiedAbilityIds) : new Nothing();
+            MobTier tier = MobTier.parse(tierName);
+            return tier != null ? new Tiered(tier, safeIds) : new Nothing();
         }
         if ("split".equals(kind)) {
-            return new Split(tierNameOrCinder(tierName), copiedAbilityIds);
+            return new Split(tierNameOrCinder(tierName), safeIds);
         }
         return new Nothing();
+    }
+
+    /** True for a powered roll (Tiered or Split); false for Nothing/null. */
+    default boolean isPowered() {
+        return this instanceof Tiered || this instanceof Split;
+    }
+
+    /** The powered Tier of a roll, or null for Nothing/null — the one extraction. */
+    static MobTier tierOf(Rolled roll) {
+        if (roll instanceof Tiered tiered) return tiered.tier();
+        if (roll instanceof Split split) return split.tier();
+        return null;
+    }
+
+    /** Null-tolerant, de-duplicated ability ids, minus {@code excluded}. */
+    private static List<String> sanitise(List<String> abilityIds, Set<String> excluded) {
+        if (abilityIds == null) return List.of();
+        Set<String> seen = new LinkedHashSet<>();
+        for (String id : abilityIds) {
+            if (id != null && !excluded.contains(id)) seen.add(id);
+        }
+        return List.copyOf(seen);
     }
 
     /** Split copies written before the parent Tier was stored were Cinder copies. */

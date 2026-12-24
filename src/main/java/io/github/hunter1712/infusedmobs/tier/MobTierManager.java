@@ -115,7 +115,7 @@ public final class MobTierManager {
             // Already live-tracked (e.g. crossing gated -> active): present
             // the powered roll so its nametag lands here, not at next refresh.
             Rolled live = SHARED.get(uuid);
-            if (live instanceof Rolled.Tiered || live instanceof Rolled.Split) {
+            if (live != null && live.isPowered()) {
                 register(mob, live);
             }
         }
@@ -131,14 +131,21 @@ public final class MobTierManager {
                 // attribute bases, so re-applying stats would compound them.
                 register(mob, persisted);
             }
+            if (stamped) {
+                // A powered persisted roll won over a stale plain stamp.
+                Platform.hooks().clearPlainStamp(mob);
+            }
             return;
         }
 
         MobTier tier = judgement.tier();
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
-            Platform.hooks().storeRoll(mob, track(mob, judgement.rolled(),
-                    tierConfig.healthMultiplier(), 1.0));
+            track(mob, judgement.rolled(), tierConfig.healthMultiplier(), 1.0);
+            // Persist right after track(): the roll is live and the boost is
+            // applied, so this order never leaves a boosted base with no roll
+            // across a crash — restore reads the attachment and never re-boosts.
+            Platform.hooks().storeRoll(mob, judgement.rolled());
             return;
         }
 
@@ -164,7 +171,8 @@ public final class MobTierManager {
      * Used by the summon command where the player chooses the tier and abilities.
      * <p>
      * Skips the MONSTER category restriction so any summoned mob can receive a tier.
-     * Also skips the "already assigned" check since this is for fresh command-spawned mobs.
+     * Already-powered mobs (live or persisted) are refused — a second
+     * conversion would multiply the boosted health base again.
      * <p>
      * The assignment is persisted on the mob's own saved data so the exact summon
      * (tier + abilities) is restored on chunk reload or world restart — without
@@ -176,15 +184,22 @@ public final class MobTierManager {
      * Package-private: the gate is the only production door.
      */
     static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
+        // Already powered (live or persisted): never re-boost — multiplying
+        // the boosted base again would compound health permanently.
+        Rolled livePowered = SHARED.get(mob.getUUID());
+        if (livePowered != null && livePowered.isPowered()) return;
+        Rolled existing = Platform.hooks().loadRoll(mob);
+        if (existing != null && existing.isPowered()) return;
         // Preserve the current health share: a fresh summon is at full, a
         // Bequest convert is an already-damaged mob and must not be healed.
         double healthFraction = preservedFraction(mob.getHealth(), mob.getMaxHealth());
-        Rolled rolled = track(mob, new Rolled.Tiered(tier, idsOf(abilities)),
-                ModConfig.get().forTier(tier).healthMultiplier(), healthFraction);
-
-        // Explicit conversion (Bequest) overrides a prior plain verdict.
+        Rolled rolled = new Rolled.Tiered(tier, idsOf(abilities));
+        // Store before tracking/boosting, so a crash cannot leave a boosted
+        // base with no roll; explicit conversion overrides a plain verdict.
         Platform.hooks().clearPlainStamp(mob);
         Platform.hooks().storeRoll(mob, rolled);
+        track(mob, rolled,
+                ModConfig.get().forTier(tier).healthMultiplier(), healthFraction);
     }
 
     /**
@@ -302,9 +317,15 @@ public final class MobTierManager {
 
     /** Applies the First Evaluation removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
-        // `level` is the origin for dimension changes: only the legacy
-        // central entry is cleared there (keepLegacy=true is handled by
-        // clearLegacyRoll); the entity-side roll travels with the mob.
+        if (reason == Entity.RemovalReason.CHANGED_DIMENSION) {
+            // Dimension change: keep the entity roll (it travels); clear only
+            // the origin legacy entry. The mixin normally routes here with
+            // the level overload — this guards any other caller.
+            if (mob.level() instanceof ServerLevel level) {
+                applyRemoval(mob, reason, level);
+                return;
+            }
+        }
         EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob));
     }
 
@@ -350,6 +371,9 @@ public final class MobTierManager {
 
     /** Returns abilities assigned to this mob matching the given trigger type. */
     public static List<Ability> getAbilitiesByTrigger(Mob mob, TriggerType trigger) {
+        if (trigger == TriggerType.TICK) {
+            return SHARED.tickAbilities(mob.getUUID());
+        }
         return liveAbilities(mob.getUUID()).stream()
                 .filter(ability -> ability.trigger() == trigger)
                 .toList();

@@ -89,10 +89,24 @@ class MobTierManagerTest {
 
     private static MobTier rolledTier(double roll, ModConfig.Instance config) {
         UUID id = UUID.randomUUID();
-        return evaluationWith(null, id)
-                .evaluate(input(id, null, false, false, true, InfusionGate.Status.ACTIVE, roll, config,
-                        recipient -> 99))
-                .tier();
+        FirstEvaluation.Input facts = input(id, null, false, false, true,
+                InfusionGate.Status.ACTIVE, roll, config, recipient -> 99);
+        // Full draw: honour the requested count so interval tests measure the
+        // roll itself, not the short-drawer degrade.
+        FirstEvaluation.Input fullDraw = new FirstEvaluation.Input(
+                facts.uuid(), facts.persisted(), facts.stamped(), facts.blacklisted(),
+                facts.monster(), facts.gate(), facts.dimensionId(), facts.roll(),
+                facts.config(), facts.eligibleCounts(),
+                (tier, count, cfg) -> {
+                    List<io.github.hunter1712.infusedmobs.ability.Ability> abilities = new ArrayList<>();
+                    for (int i = 0; i < count; i++) {
+                        abilities.add(new io.github.hunter1712.infusedmobs.ability.Ability(
+                                "filler-" + i, "Filler", io.github.hunter1712.infusedmobs.ability.TriggerType.TICK,
+                                (mob, target, damage) -> {}));
+                    }
+                    return abilities;
+                });
+        return evaluationWith(null, id).evaluate(fullDraw).tier();
     }
 
     @Test
@@ -401,6 +415,41 @@ class MobTierManagerTest {
                 null, LEGACY_PLAIN, false, InfusionGate.Status.ACTIVE, false);
 
         assertEquals(FirstEvaluation.Action.SKIP, judgement.action());
+    }
+
+    @Test
+    void stampedMobWithPoweredPersistedRollRestoresAndClearsStamp() {
+        // Legacy adoption can write a powered attachment onto a stamped mob;
+        // the powered roll must win and the stamp clear, never SKIP forever.
+        UUID id = UUID.randomUUID();
+        FirstEvaluation.Judgement judgement = evaluationWith(null, id).evaluate(input(
+                id, LIVE, true, false, true, InfusionGate.Status.ACTIVE, 0.0,
+                ModConfig.Instance.defaults(), recipient -> 99));
+
+        assertTrue(judgement.action().register(),
+                "powered persisted roll must restore over a stale stamp");
+        assertEquals(FirstEvaluation.Action.RESTORE, judgement.action());
+    }
+
+    @Test
+    void freshRollWithShortDrawerDegradesToPlain() {
+        // The test drawer returns an empty list even when recall is asked for
+        // more; the judgement must not mint an under-filled Tiered roll.
+        UUID id = UUID.randomUUID();
+        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder()
+                .doom(new ModConfig.TierConfig(1.0, 3, 3.0, 3.0))
+                .shade(new ModConfig.TierConfig(0.0, 2, 2.0, 2.0))
+                .cinder(new ModConfig.TierConfig(0.0, 1, 1.0, 1.0))
+                .voidTier(new ModConfig.TierConfig(0.0, 4, 4.0, 4.0))
+                .build();
+        // roll 0.0 hits the first interval with a positive chance: Doom at 1.0.
+        FirstEvaluation.Judgement judgement = evaluationWith(null, id).evaluate(input(
+                id, null, false, false, true, InfusionGate.Status.ACTIVE, 0.0,
+                config, recipient -> 99));
+
+        assertEquals(FirstEvaluation.Action.ROLL, judgement.action());
+        assertNull(judgement.rolled(),
+                "under-filled draw must not store a Tiered roll");
     }
 
     @Test

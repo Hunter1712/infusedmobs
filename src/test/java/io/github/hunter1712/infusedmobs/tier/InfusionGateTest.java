@@ -241,6 +241,58 @@ class InfusionGateTest {
     }
 
     @Test
+    void secondQueuedFailureIsSuppressedOntoFirst() {
+        RuntimeException first = new RuntimeException("first");
+        RuntimeException second = new RuntimeException("second");
+        List<String> calls = new ArrayList<>();
+
+        RuntimeException thrown = assertThrows(RuntimeException.class, () ->
+                InfusionGate.dispatchDeath(true,
+                        () -> {
+                            InfusionGate.dispatchDeath(true,
+                                    () -> { calls.add("fire-inner"); throw second; },
+                                    () -> calls.add("cleanup-inner"));
+                            throw first;
+                        },
+                        () -> calls.add("cleanup-outer")));
+
+        assertEquals("first", thrown.getMessage());
+        assertEquals(1, thrown.getSuppressed().length,
+                "later queued failures must ride as suppressed, never vanish");
+        assertEquals("second", thrown.getSuppressed()[0].getMessage());
+        assertEquals(List.of("cleanup-outer", "fire-inner", "cleanup-inner"), calls);
+    }
+
+    @Test
+    void deathBudgetCapsOneDispatchAndDefersTheRest() {
+        // 40 nested dominoes: the outer dispatch resolves at most the budget
+        // (32 units including the outer itself) inline; the rest stay queued
+        // for the next tick's drain.
+        List<String> calls = new ArrayList<>();
+        InfusionGate.dispatchDeath(true,
+                () -> {
+                    calls.add("outer");
+                    for (int i = 0; i < 40; i++) {
+                        int n = i;
+                        InfusionGate.dispatchDeath(true,
+                                () -> calls.add("inner-" + n),
+                                () -> calls.add("cleanup-" + n));
+                    }
+                },
+                () -> calls.add("cleanup-outer"));
+
+        int inlineFires = (int) calls.stream().filter(c -> c.startsWith("inner-")).count();
+        assertEquals(31, inlineFires,
+                "one dispatch must cap inline death work at the budget (outer counts)");
+        assertEquals(9, InfusionGate.queuedDeathCountForTests(),
+                "the remainder queues for the next tick instead of stalling this one");
+
+        InfusionGate.drainQueuedDeathsForTests();
+        assertEquals(0, InfusionGate.queuedDeathCountForTests());
+        assertEquals(40, calls.stream().filter(c -> c.startsWith("inner-")).count());
+    }
+
+    @Test
     void blacklistRemovalRefreshIsRemovalOnly() {
         // The historical ungate-refresh regression pin: no entry removed →
         // no refresh pathway taken (a null server would fail inside a

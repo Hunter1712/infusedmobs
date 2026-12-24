@@ -413,6 +413,26 @@ public final class AbilityRegistry {
     /** Adds an Ability with recipient exclusions declared once (null means none). */
     void add(String id, String name, TriggerType trigger, AbilityEffect effect,
                     Set<Recipient> excludedFrom) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Ability id must be non-blank");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Ability name must be non-blank for id '" + id + "'");
+        }
+        if (trigger == null) {
+            throw new IllegalArgumentException("Ability trigger must be non-null for id '" + id + "'");
+        }
+        if (effect == null) {
+            throw new IllegalArgumentException("Ability effect must be non-null for id '" + id + "'");
+        }
+        if (excludedFrom != null) {
+            for (Recipient recipient : excludedFrom) {
+                if (recipient == null) {
+                    throw new IllegalArgumentException(
+                            "Ability exclusions must not contain null for id '" + id + "'");
+                }
+            }
+        }
         if (byId.containsKey(id)) {
             throw new IllegalArgumentException("Duplicate ability id: '" + id + "'");
         }

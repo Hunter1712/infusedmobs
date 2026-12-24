@@ -119,11 +119,12 @@ class MobTierTest {
     }
 
     @Test
-    void splitCopiesCarryCinderXpTreatment() {
-        // Split copies have no Tier but carry full Cinder stats, so they
-        // grant the documented Cinder experience treatment (see LivingEntityMixin).
-        assertEquals(MobTier.CINDER.xpMultiplier(),
-                ModConfig.Instance.defaults().forTier(MobTier.CINDER).xpMultiplier(),
-                "split-copy XP must equal the Cinder rule");
+    void splitCopiesCarryParentTierForXp() {
+        // A Split roll resolves its parent Tier through the one extraction —
+        // the path LivingEntityMixin uses for XP treatment.
+        assertEquals(MobTier.VOID,
+                Rolled.tierOf(new Rolled.Split(MobTier.VOID, java.util.List.of("ward"))));
+        assertEquals(MobTier.CINDER,
+                Rolled.tierOf(new Rolled.Split(MobTier.CINDER, java.util.List.of("ward"))));
     }
 }
