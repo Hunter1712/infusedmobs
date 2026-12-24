@@ -149,9 +149,8 @@ final class FirstEvaluation {
     }
 
     /**
-     * Live-with-persisted-fallback query: live state wins, the persisted
-     * roll fills in when the mob is not live-tracked (e.g. it loaded while
-     * gated off) — or null when neither store knows the mob.
+     * Live-with-persisted-fallback query: live state wins; the persisted
+     * roll fills in when the mob is not live-tracked — or null when neither does.
      */
     Rolled rollWithPersistedFallback(UUID uuid, Rolled persisted) {
         Rolled liveRoll = live.get(uuid);

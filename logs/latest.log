@@ -1,4 +1,4 @@
-[18:50:53] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-11663677042861764489/infusedmobs.json — leaving it untouched and using defaults.
+[19:00:04] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-16046526856908019111/infusedmobs.json — leaving it untouched and using defaults.
 java.nio.charset.MalformedInputException: Input length = 1
 	at java.base/java.lang.String.throwMalformed(String.java:1281)
 	at java.base/java.lang.String.decodeUTF8_UTF16(String.java:1237)
@@ -92,17 +92,17 @@ java.nio.charset.MalformedInputException: Input length = 1
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[18:50:53] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-11663677042861764489/infusedmobs.json; fix or delete it and reload.
-[18:50:53] [Test worker/WARN]: Config field 'cinder' is missing — using defaults TierConfig[spawnChance=0.2, abilityCount=1, healthMultiplier=1.0, xpMultiplier=1.0].
-[18:50:53] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
-[18:50:53] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
-[18:50:53] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
-[18:50:53] [Test worker/WARN]: Config field 'cinder' is missing — using defaults TierConfig[spawnChance=0.2, abilityCount=1, healthMultiplier=1.0, xpMultiplier=1.0].
-[18:50:53] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
-[18:50:53] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
-[18:50:53] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
-[18:50:53] [Test worker/ERROR]: Config file /tmp/junit-5405535142908265536/infusedmobs.json is malformed — moved to /tmp/junit-5405535142908265536/infusedmobs.json.bak and replaced with defaults.
-[18:50:53] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-17023339026150484780/infusedmobs.json — leaving it untouched and using defaults.
+[19:00:04] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-16046526856908019111/infusedmobs.json; fix or delete it and reload.
+[19:00:04] [Test worker/WARN]: Config field 'cinder' is missing — using defaults TierConfig[spawnChance=0.2, abilityCount=1, healthMultiplier=1.0, xpMultiplier=1.0].
+[19:00:04] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
+[19:00:04] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
+[19:00:04] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
+[19:00:04] [Test worker/WARN]: Config field 'cinder' is missing — using defaults TierConfig[spawnChance=0.2, abilityCount=1, healthMultiplier=1.0, xpMultiplier=1.0].
+[19:00:04] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
+[19:00:04] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
+[19:00:04] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
+[19:00:04] [Test worker/ERROR]: Config file /tmp/junit-3561671504308717172/infusedmobs.json is malformed — moved to /tmp/junit-3561671504308717172/infusedmobs.json.bak and replaced with defaults.
+[19:00:04] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-6108436096024943800/infusedmobs.json — leaving it untouched and using defaults.
 java.nio.charset.MalformedInputException: Input length = 1
 	at java.base/java.lang.String.throwMalformed(String.java:1281)
 	at java.base/java.lang.String.decodeUTF8_UTF16(String.java:1237)
@@ -196,9 +196,9 @@ java.nio.charset.MalformedInputException: Input length = 1
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[18:50:53] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-17023339026150484780/infusedmobs.json; fix or delete it and reload.
-[18:50:53] [Test worker/ERROR]: Could not write config file /tmp/junit-12544970414706860154/not-a-directory/infusedmobs.json — in-memory values remain active.
-java.nio.file.FileAlreadyExistsException: /tmp/junit-12544970414706860154/not-a-directory
+[19:00:04] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-6108436096024943800/infusedmobs.json; fix or delete it and reload.
+[19:00:04] [Test worker/ERROR]: Could not write config file /tmp/junit-2205225341781087598/not-a-directory/infusedmobs.json — in-memory values remain active.
+java.nio.file.FileAlreadyExistsException: /tmp/junit-2205225341781087598/not-a-directory
 	at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:94)
 	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
 	at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
@@ -291,10 +291,10 @@ java.nio.file.FileAlreadyExistsException: /tmp/junit-12544970414706860154/not-a-
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[18:50:53] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
-[18:50:53] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
-[18:50:53] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
-[18:50:53] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-10312260137267328617/infusedmobs.json — leaving it untouched and using defaults.
+[19:00:04] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
+[19:00:04] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
+[19:00:04] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
+[19:00:04] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-1997137936685978349/infusedmobs.json — leaving it untouched and using defaults.
 java.nio.charset.MalformedInputException: Input length = 1
 	at java.base/java.lang.String.throwMalformed(String.java:1281)
 	at java.base/java.lang.String.decodeUTF8_UTF16(String.java:1237)
@@ -388,11 +388,11 @@ java.nio.charset.MalformedInputException: Input length = 1
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[18:50:53] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-10312260137267328617/infusedmobs.json; fix or delete it and reload.
-[18:50:53] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
-[18:50:53] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
-[18:50:53] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
-[18:50:54] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-4415780689358278248/infusedmobs.json — leaving it untouched and using defaults.
+[19:00:04] [Test worker/WARN]: Config file could not be read earlier — refusing to overwrite /tmp/junit-1997137936685978349/infusedmobs.json; fix or delete it and reload.
+[19:00:04] [Test worker/WARN]: Config field 'shade' is missing — using defaults TierConfig[spawnChance=0.1, abilityCount=2, healthMultiplier=2.0, xpMultiplier=2.0].
+[19:00:04] [Test worker/WARN]: Config field 'doom' is missing — using defaults TierConfig[spawnChance=0.05, abilityCount=3, healthMultiplier=3.0, xpMultiplier=3.0].
+[19:00:04] [Test worker/WARN]: Config field 'void' is missing — using defaults TierConfig[spawnChance=0.025, abilityCount=4, healthMultiplier=4.0, xpMultiplier=4.0].
+[19:00:04] [Test worker/ERROR]: Could not read or back up config file /tmp/junit-1313927307318288422/infusedmobs.json — leaving it untouched and using defaults.
 java.nio.charset.MalformedInputException: Input length = 1
 	at java.base/java.lang.String.throwMalformed(String.java:1281)
 	at java.base/java.lang.String.decodeUTF8_UTF16(String.java:1237)
@@ -486,5 +486,5 @@ java.nio.charset.MalformedInputException: Input length = 1
 	at org.gradle.process.internal.worker.child.SystemApplicationClassLoaderWorker.call(SystemApplicationClassLoaderWorker.java:72)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.run(GradleWorkerMain.java:69)
 	at worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)
-[18:50:54] [Test worker/ERROR]: Config file /tmp/junit-9018955568637040001/infusedmobs.json is malformed — moved to /tmp/junit-9018955568637040001/infusedmobs.json.bak and replaced with defaults.
-[18:50:54] [Test worker/ERROR]: Config file /tmp/junit-9018955568637040001/infusedmobs.json is malformed — moved to /tmp/junit-9018955568637040001/infusedmobs.json.bak.1 and replaced with defaults.
+[19:00:04] [Test worker/ERROR]: Config file /tmp/junit-17165576640400943147/infusedmobs.json is malformed — moved to /tmp/junit-17165576640400943147/infusedmobs.json.bak and replaced with defaults.
+[19:00:04] [Test worker/ERROR]: Config file /tmp/junit-17165576640400943147/infusedmobs.json is malformed — moved to /tmp/junit-17165576640400943147/infusedmobs.json.bak.1 and replaced with defaults.

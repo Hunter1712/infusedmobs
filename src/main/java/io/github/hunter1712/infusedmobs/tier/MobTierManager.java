@@ -303,27 +303,20 @@ public final class MobTierManager {
 
     /** Applies the First Evaluation removal policy for a mob leaving a level. */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason) {
-        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob,
-                mob.level() instanceof ServerLevel level ? level : null));
+        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob));
     }
 
     /**
      * Applies the removal policy with the level the mob is leaving given
-     * explicitly — the entity-unload event's level, so a dimension change
-     * clears the origin level's saved roll even if event ordering differs
-     * from the remove mixin.
+     * explicitly (the entity-unload event's level; the roll now lives on
+     * the mob, so the level only matters for legacy central cleanup).
      */
     public static void applyRemoval(Mob mob, Entity.RemovalReason reason, ServerLevel level) {
-        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob, level));
+        EVALUATION.remove(mob.getUUID(), reason, persistedClear(mob));
     }
 
-    /**
-     * Production adapter for the persisted half of removal. The roll lives
-     * on the mob now, so clearing needs no level; the level parameter stays
-     * for callers that state the origin level (legacy entries clear by the
-     * mob's current level inside the hooks).
-     */
-    private static Consumer<UUID> persistedClear(Mob mob, ServerLevel level) {
+    /** Production adapter for the persisted half of removal: clear the roll on the mob. */
+    private static Consumer<UUID> persistedClear(Mob mob) {
         return uuid -> Platform.hooks().clearRoll(mob);
     }
 

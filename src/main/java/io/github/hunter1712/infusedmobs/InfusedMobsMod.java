@@ -65,6 +65,9 @@ public class InfusedMobsMod implements ModInitializer {
                 MobTierManager.applyRemoval(mob, mob.getRemovalReason(), level);
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> MobTierManager.clearLiveState());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            MobTierManager.clearLiveState();
+            MobTickTrigger.resetForTests();
+        });
     }
 }

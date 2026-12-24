@@ -27,15 +27,20 @@ jobs:
       - name: build
         run: ./gradlew build --info
       # Compile-only checks miss mixin/adapter runtime breaks; start the
-      # dedicated server headless and require it to reach Done. The server
-      # then idles until the timeout stops it — the Done line in a fresh
-      # log is the pass condition.
+      # dedicated server headless and require it to reach Done. Poll the
+      # log and stop the server as soon as Done appears.
       - name: smoke-start server
         run: |
           mkdir -p run/logs
           printf 'eula=true\n' > run/eula.txt
           rm -f run/logs/latest.log
-          timeout 180 ./gradlew runServer --console=plain > smoke.log 2>&1 || true
+          ./gradlew runServer --console=plain > smoke.log 2>&1 &
+          server_pid=$!
+          for _ in $(seq 1 90); do
+            grep -q 'Done (' run/logs/latest.log 2>/dev/null && break
+            sleep 2
+          done
+          kill $server_pid 2>/dev/null || true
           grep -q 'Done (' run/logs/latest.log
       - name: capture build artifacts
         uses: actions/upload-artifact@v7

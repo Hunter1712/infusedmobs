@@ -1,7 +1,6 @@
 package io.github.hunter1712.infusedmobs.mixin;
 
 import io.github.hunter1712.infusedmobs.config.ModConfig;
-import io.github.hunter1712.infusedmobs.tier.InfusionStats;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 import io.github.hunter1712.infusedmobs.tier.MobTierManager;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
@@ -29,7 +28,7 @@ public class LivingEntityMixin {
             MobTier tier = roll instanceof Rolled.Tiered tiered ? tiered.tier()
                     : roll instanceof Rolled.Split split ? split.tier() : null;
             if (tier == null) return;
-            double multiplier = InfusionStats.xpMultiplier(tier, ModConfig.get());
+            double multiplier = ModConfig.get().forTier(tier).xpMultiplier();
             cir.setReturnValue((int) Math.round(cir.getReturnValue() * multiplier));
         }
     }

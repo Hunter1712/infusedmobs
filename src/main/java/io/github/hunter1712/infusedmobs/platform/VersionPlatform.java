@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.platform;
 
-import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.RolledCodecs;
 
@@ -63,7 +62,7 @@ public final class VersionPlatform implements PlatformHooks {
     private static final class PlainStampAttachment {
         static final AttachmentType<Boolean> TYPE = AttachmentRegistry.createPersistent(
                 Identifier.fromNamespaceAndPath("infusedmobs", "plain_stamp"),
-                PlainStamp.CODEC);
+                com.mojang.serialization.Codec.BOOL);
 
         static void register() {
             // Class initialization registers TYPE with Fabric.

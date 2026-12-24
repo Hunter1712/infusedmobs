@@ -1,5 +1,6 @@
 package io.github.hunter1712.infusedmobs.ability.effect;
 
+import io.github.hunter1712.infusedmobs.InfusedMobsMod;
 import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.PlatformHooks;
@@ -36,6 +37,8 @@ public final class SplitEffect {
 
     private SplitEffect() {}
 
+    private static final org.slf4j.Logger LOGGER = InfusedMobsMod.LOGGER;
+
     /**
      * Spawns the configured split copies of the given mob at safe positions.
      * Does nothing if called on the client side. The Gamerule Gate is
@@ -62,18 +65,31 @@ public final class SplitEffect {
         // placement policy: copies fan out around the corpse and fall back
         // to its position, so placement never fails here.
         int copyCount = config.abilities().rupture().copyCount();
-        for (int i = 0; i < copyCount; i++) {
-            SpawnSequence.run(level, type, PlatformHooks.SpawnKind.REINFORCEMENT,
-                    copy -> {
-                        SafePlacement.PlacementResult result = SafePlacement.place(
-                                level, copy, origin, requireFooting, taken,
-                                SafePlacement.OriginPolicy.NEARBY_OR_ORIGIN);
-                        if (result instanceof SafePlacement.PlacementResult.Placed placed) {
-                            taken.add(placed.position());
-                        }
-                        return result;
-                    },
-                    assigner);
+        forEachCopy(copyCount, i -> SpawnSequence.run(level, type, PlatformHooks.SpawnKind.REINFORCEMENT,
+                copy -> {
+                    SafePlacement.PlacementResult result = SafePlacement.place(
+                            level, copy, origin, requireFooting, taken,
+                            SafePlacement.OriginPolicy.NEARBY_OR_ORIGIN);
+                    if (result instanceof SafePlacement.PlacementResult.Placed placed) {
+                        taken.add(placed.position());
+                    }
+                    return result;
+                },
+                assigner), failure -> LOGGER.error("Rupture split copy {} failed", failure));
+    }
+
+    /**
+     * Attempts every copy in order; one throwing copy is reported and the
+     * rest still spawn, so an exotic mob type cannot break the whole chain.
+     */
+    static void forEachCopy(int count, java.util.function.IntConsumer attempt,
+                            java.util.function.Consumer<String> onFailure) {
+        for (int i = 0; i < count; i++) {
+            try {
+                attempt.accept(i);
+            } catch (RuntimeException | Error failure) {
+                onFailure.accept("copy" + i + ": " + failure);
+            }
         }
     }
 

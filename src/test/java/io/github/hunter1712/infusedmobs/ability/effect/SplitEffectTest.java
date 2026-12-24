@@ -13,9 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pure decisions behind Rupture's split copies: which parent Tier a copy
- * inherits, and fizzling when no ability can be given to a copy.
+ * inherits, fizzling when no ability can be given to a copy, and one bad
+ * copy not stopping the rest of the split.
  */
 class SplitEffectTest {
+
+    @Test
+    void oneThrowingCopyDoesNotStopTheRest() {
+        java.util.List<String> attempted = new java.util.ArrayList<>();
+        java.util.List<String> failures = new java.util.ArrayList<>();
+
+        SplitEffect.forEachCopy(3, i -> {
+            attempted.add("copy" + i);
+            if (i == 1) throw new IllegalStateException("bad copy");
+        }, failures::add);
+
+        assertEquals(List.of("copy0", "copy1", "copy2"), attempted);
+        assertEquals(1, failures.size());
+    }
 
     @Test
     void parentTierComesFromTheParentsTieredRoll() {

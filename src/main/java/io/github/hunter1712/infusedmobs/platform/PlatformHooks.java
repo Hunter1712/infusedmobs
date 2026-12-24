@@ -1,8 +1,6 @@
 package io.github.hunter1712.infusedmobs.platform;
 
 import io.github.hunter1712.infusedmobs.ability.EffectToken;
-import io.github.hunter1712.infusedmobs.ability.effect.VitriolEffect;
-import io.github.hunter1712.infusedmobs.tier.PlainStamp;
 import io.github.hunter1712.infusedmobs.tier.Rolled;
 import io.github.hunter1712.infusedmobs.tier.TierSavedData;
 
@@ -199,11 +197,12 @@ public interface PlatformHooks {
      */
     default void damageArmor(ServerPlayer player, ServerLevel level, int amount) {
         List<EquipmentSlot> worn = new ArrayList<>();
-        for (EquipmentSlot slot : VitriolEffect.ARMOR_SLOTS) {
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
             if (!player.getItemBySlot(slot).isEmpty()) worn.add(slot);
         }
-        EquipmentSlot piece = VitriolEffect.pickPiece(worn, ThreadLocalRandom.current());
-        if (piece != null) {
+        if (!worn.isEmpty()) {
+            EquipmentSlot piece = worn.get(ThreadLocalRandom.current().nextInt(worn.size()));
             player.getItemBySlot(piece).hurtAndBreak(amount, level, player, item -> {});
         }
     }
@@ -275,12 +274,12 @@ public interface PlatformHooks {
 
     /** True when the mob carries the invisible plain stamp in its entity data. */
     default boolean hasPlainStamp(Mob mob) {
-        return PlainStamp.isPlain(mob.getAttachedOrElse(plainStampType(), Boolean.FALSE));
+        return Boolean.TRUE.equals(mob.getAttachedOrElse(plainStampType(), Boolean.FALSE));
     }
 
     /** Writes the invisible plain stamp into the mob's entity saved data. */
     default void markPlain(Mob mob) {
-        mob.setAttached(plainStampType(), PlainStamp.MARKER);
+        mob.setAttached(plainStampType(), Boolean.TRUE);
     }
 
     /** Clears the plain stamp when a powered assignment converts the mob. */

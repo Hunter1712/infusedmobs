@@ -323,7 +323,7 @@ public final class ModConfig {
                 Files.move(temp, configPath, StandardCopyOption.REPLACE_EXISTING);
             }
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             // Non-critical — in-memory config is still correct, but log at
             // error so silent disk failures cannot be missed.
             LOGGER.error("Could not write config file {} — in-memory values remain active.", configPath, e);
