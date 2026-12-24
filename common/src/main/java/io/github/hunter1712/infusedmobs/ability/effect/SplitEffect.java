@@ -42,16 +42,15 @@ public final class SplitEffect {
      * Does nothing if called on the client side. The Gamerule Gate is
      * owned by the death dispatch ({@code MobDeathTrigger}), not here.
      * <p>
-     * The Infusion assignment runs through the given assigner so the
-     * effect stays one-way injectable in tests; live code passes the
-     * Infusion seam ({@code MobTierManager::applySplitCopyTier}).
+     * One config snapshot governs the whole split: the eligibility check
+     * that decides whether copies spawn and every copy's draw read the
+     * same instance the assigner was built from.
      *
      * @param mob the dying mob
      * @param assigner registers each copy before it enters the world
      */
-    public static void apply(LivingEntity mob, Consumer<Mob> assigner) {
+    private static void apply(LivingEntity mob, ModConfig.Instance config, Consumer<Mob> assigner) {
         if (!(mob.level() instanceof ServerLevel level)) return;
-        ModConfig.Instance config = ModConfig.get();
         if (!canCopy(AbilityRegistry.eligibleCount(AbilityRegistry.Recipient.SPLIT_COPY, config))) {
             return;
         }
@@ -92,18 +91,18 @@ public final class SplitEffect {
      * Spawns the configured split copies with live Infusion assignment.
      * <p>
      * This default wires the Infusion seam directly; it is the live
-     * adapter, not a layer to mock — tests use
-     * {@link #apply(LivingEntity, Consumer)} with a recording assigner.
-     * Rupture registration stays in the Ability pool (with the other 14
-     * abilities, locked by registration tests), so this return edge is the
-     * documented direction: Ability pool → Infusion seam, never the reverse.
+     * adapter, not a layer to mock. Rupture registration stays in the
+     * Ability pool (with the other 14 abilities, locked by registration
+     * tests), so this return edge is the documented direction: Ability
+     * pool → Infusion seam, never the reverse.
      *
      * @param mob the dying mob
      */
     public static void apply(LivingEntity mob) {
+        ModConfig.Instance config = ModConfig.get();
         MobTier parentTier = mob instanceof Mob m
                 ? parentTierOf(MobTierManager.rollOf(m)) : MobTier.CINDER;
-        apply(mob, copy -> MobTierManager.applySplitCopyTier(copy, parentTier));
+        apply(mob, config, copy -> MobTierManager.applySplitCopyTier(copy, parentTier, config));
     }
 
     /** The parent's Tier, or Cinder for a Tier-less roll (the historical split-copy default). */

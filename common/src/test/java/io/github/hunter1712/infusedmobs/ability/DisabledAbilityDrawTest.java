@@ -68,7 +68,7 @@ class DisabledAbilityDrawTest {
         ModConfig.Instance config = config("combust", "bane");
 
         for (int i = 0; i < 40; i++) {
-            List<Ability> drawn = AbilityRegistry.getSplitCopyAbilities(config);
+            List<Ability> drawn = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config);
             assertTrue(drawn.stream().noneMatch(a -> a.id().equals("bane")));
             assertTrue(drawn.stream().noneMatch(a -> a.id().equals(AbilityRegistry.RUPTURE_ID)));
             assertTrue(drawn.stream().noneMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID)));
@@ -104,6 +104,26 @@ class DisabledAbilityDrawTest {
         ModConfig.Instance config = config("bane", "chill", "ward", "rupture", "bequest");
 
         assertTrue(MobTierManager.drawTierAbilities(MobTier.CINDER, 2, config).isEmpty());
-        assertTrue(AbilityRegistry.getSplitCopyAbilities(config).isEmpty());
+        assertTrue(AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config).isEmpty());
+    }
+
+    @Test
+    void checkAndDrawObserveTheOneConfigSnapshotPassed() {
+        // The count-then-draw race (spec 033): eligibility and draw are one
+        // door evaluated against the single snapshot the caller captured —
+        // a different snapshot would give a different count and draw.
+        registerAll();
+        ModConfig.Instance strict = config("bane", "chill");
+        ModConfig.Instance lenient = config();
+
+        assertEquals(AbilityRegistry.eligibleCount(AbilityRegistry.Recipient.NATURAL_HIGHER, strict) + 2,
+                AbilityRegistry.eligibleCount(AbilityRegistry.Recipient.NATURAL_HIGHER, lenient),
+                "sanity: snapshots differ only by the two disabled ids");
+        for (long seed = 0; seed < 20; seed++) {
+            List<Ability> drawn = AbilityRegistry.draw(
+                    AbilityRegistry.Recipient.NATURAL_HIGHER, 6, new Random(seed), strict);
+            assertTrue(drawn.stream().noneMatch(a -> a.id().equals("bane") || a.id().equals("chill")),
+                    "seed " + seed + " drew against another config than the one passed");
+        }
     }
 }

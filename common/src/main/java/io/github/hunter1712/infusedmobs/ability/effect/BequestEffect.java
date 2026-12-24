@@ -74,9 +74,12 @@ public final class BequestEffect {
         }
 
         Set<String> knownIds = Set.copyOf(AbilityRegistry.getAllAbilityIds());
+        // One snapshot through the eligibility door: Bequest itself and
+        // blacklisted ids never migrate, whatever the dead mob held.
+        Set<String> eligibleIds = Set.copyOf(AbilityRegistry.filterEligible(
+                AbilityRegistry.Recipient.CONVERSION, deadIds, config));
         for (Conversion conversion : planConversions(
-                deadIds, candidates, knownIds,
-                AbilityRegistry.eligibleFor(AbilityRegistry.Recipient.CONVERSION, config))) {
+                deadIds, candidates, knownIds, eligibleIds::contains)) {
             Mob ally = allies.get(conversion.allyIndex());
             var ability = AbilityRegistry.getById(conversion.abilityId());
             if (ability == null) continue;
@@ -98,8 +101,8 @@ public final class BequestEffect {
      * @param allies     nearby mobs, pre-sorted nearest first
      * @param knownIds   ids currently registered in the Ability pool
      * @param eligible  the conversion eligibility rule — grantable plus the
-     *                  pool's CONVERSION exclusions (production passes
-     *                  {@code AbilityRegistry.eligibleFor(CONVERSION, config)})
+     *                  pool's CONVERSION exclusions (production passes the
+     *                  locked snapshot of {@code AbilityRegistry.filterEligible(CONVERSION, …)})
      * @return one conversion per ally that receives an ability, in ally order
      */
     static List<Conversion> planConversions(List<String> deadIds, List<MobCandidate> allies,

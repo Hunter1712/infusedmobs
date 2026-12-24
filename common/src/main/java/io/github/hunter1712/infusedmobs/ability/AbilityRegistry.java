@@ -28,10 +28,15 @@ import java.util.function.Predicate;
  * Global Ability pool: registration, id lookup in input order,
  * random draw with exclusions, and id listing.
  * <p>
- * Live code uses the shared static facade for one-liner call sites; tests
- * instantiate a fresh registry per case with no manual reset.
+ * Production crosses one eligibility door: {@link #draw} (and its count
+ * form {@link #eligibleCount}) evaluated once against one config snapshot.
+ * The instance core below is internal implementation — package-private,
+ * exercised only by this module's own tests.
  */
 public final class AbilityRegistry {
+
+    /** Internal core: only the shared pool and this package's tests construct one. */
+    AbilityRegistry() {}
 
     private final List<Ability> all = new ArrayList<>();
     private final Map<String, Ability> byId = new HashMap<>();
@@ -210,7 +215,7 @@ public final class AbilityRegistry {
      * by natural roll, split copy or Bequest conversion. All three paths ask
      * this question instead of deciding the disabled case themselves.
      */
-    public static Predicate<String> grantable(ModConfig.Instance config) {
+    static Predicate<String> grantable(ModConfig.Instance config) {
         // shortcut: the blacklist only gates new grants, existing rolls keep their abilities, upgrade when a strip-existing mode is requested.
         return config == null ? id -> true : id -> !config.isAbilityDisabled(id);
     }
@@ -224,18 +229,31 @@ public final class AbilityRegistry {
         return SHARED.randomFor(recipient, count, ThreadLocalRandom.current(), grantable(config));
     }
 
-    /** Seeded draw behind {@link #draw(Recipient, int, ModConfig.Instance)} for deterministic tests. */
-    public static List<Ability> draw(Recipient recipient, int count, Random random, ModConfig.Instance config) {
+    /** Seeded draw behind {@link #draw(Recipient, int, ModConfig.Instance)} — internal seam for deterministic tests. */
+    static List<Ability> draw(Recipient recipient, int count, Random random, ModConfig.Instance config) {
         return SHARED.randomFor(recipient, count, random, grantable(config));
     }
 
     /**
      * The one eligibility rule for one recipient kind: Ability Blacklist
-     * plus the exclusions declared at registration. Bequest conversions
-     * ask this instead of filtering Ability ids themselves.
+     * plus the exclusions declared at registration. Internal — production
+     * callers filter through {@link #filterEligible} instead of holding a
+     * live predicate across a possible config swap.
      */
-    public static Predicate<String> eligibleFor(Recipient recipient, ModConfig.Instance config) {
+    static Predicate<String> eligibleFor(Recipient recipient, ModConfig.Instance config) {
         return SHARED.eligibility(recipient, grantable(config));
+    }
+
+    /**
+     * The given ids that are eligible for one recipient under one config
+     * snapshot, in input order. Bequest migration filters its dead mob's
+     * ids through this single door instead of composing blacklist and
+     * recipient rules itself.
+     */
+    public static List<String> filterEligible(Recipient recipient, List<String> ids,
+                                              ModConfig.Instance config) {
+        Predicate<String> eligible = eligibleFor(recipient, config);
+        return ids.stream().filter(eligible).toList();
     }
 
     /**
@@ -247,19 +265,11 @@ public final class AbilityRegistry {
         return SHARED.eligibleCount(recipient, grantable(config));
     }
 
-    /**
-     * Draws the single random Ability for a Rupture split copy through
-     * {@link Recipient#SPLIT_COPY}: Rupture and Bequest declare themselves
-     * excluded for copies at registration, so a copy can never split
-     * further and never draws dead-weight support, while every other
-     * Ability (including Combust) stays available. Ability-Blacklist
-     * entries are excluded as well.
-     *
-     * @return one-element or empty unmodifiable list
-     */
-    public static List<Ability> getSplitCopyAbilities(ModConfig.Instance config) {
-        return draw(Recipient.SPLIT_COPY, 1, config);
-    }
+    // Split copies draw through {@link #draw(Recipient.SPLIT_COPY, 1, config)}:
+    // Rupture and Bequest declare themselves excluded for copies at
+    // registration, so a copy can never split further and never draws
+    // dead-weight support, while every other Ability (including Combust)
+    // stays available.
 
     /**
      * Looks up abilities by their unique ID from the global pool.
@@ -396,12 +406,12 @@ public final class AbilityRegistry {
     // Instance core — a fresh registry per test, no manual reset
     // ========================================
 
-    public void add(String id, String name, TriggerType trigger, AbilityEffect effect) {
+    void add(String id, String name, TriggerType trigger, AbilityEffect effect) {
         add(id, name, trigger, effect, Set.of());
     }
 
     /** Adds an Ability with recipient exclusions declared once (null means none). */
-    public void add(String id, String name, TriggerType trigger, AbilityEffect effect,
+    void add(String id, String name, TriggerType trigger, AbilityEffect effect,
                     Set<Recipient> excludedFrom) {
         if (byId.containsKey(id)) {
             throw new IllegalArgumentException("Duplicate ability id: '" + id + "'");
@@ -411,7 +421,7 @@ public final class AbilityRegistry {
         byId.put(id, ability);
     }
 
-    public void clear() {
+    void clear() {
         all.clear();
         byId.clear();
     }
@@ -422,12 +432,12 @@ public final class AbilityRegistry {
      * itself. Unknown ids carry no declaration, so only the grant rule
      * decides for them.
      */
-    public Predicate<String> eligibility(Recipient recipient, Predicate<String> grantable) {
+    Predicate<String> eligibility(Recipient recipient, Predicate<String> grantable) {
         return id -> grantable.test(id) && !excludedFrom(id, recipient);
     }
 
     /** Number of pooled Abilities a recipient could draw under the given grant rule. */
-    public int eligibleCount(Recipient recipient, Predicate<String> grantable) {
+    int eligibleCount(Recipient recipient, Predicate<String> grantable) {
         Predicate<String> eligible = eligibility(recipient, grantable);
         int count = 0;
         for (Ability ability : all) {
@@ -446,7 +456,7 @@ public final class AbilityRegistry {
      * declared exclusions, grantable-filtered, shuffled with the given
      * source, unmodifiable prefix — like {@link #random}.
      */
-    public List<Ability> randomFor(Recipient recipient, int count, Random random,
+    List<Ability> randomFor(Recipient recipient, int count, Random random,
                                    Predicate<String> grantable) {
         String[] excluded = all.stream()
                 .filter(ability -> ability.excludedFrom().contains(recipient))
@@ -455,7 +465,7 @@ public final class AbilityRegistry {
         return random(count, random, grantable, excluded);
     }
 
-    public List<Ability> random(int count, String... excludedIds) {
+    List<Ability> random(int count, String... excludedIds) {
         return random(count, ThreadLocalRandom.current(), excludedIds);
     }
 
@@ -464,12 +474,12 @@ public final class AbilityRegistry {
      * given source, returns an unmodifiable prefix. Seeded sources make
      * the draw deterministic for tests.
      */
-    public List<Ability> random(int count, Random random, String... excludedIds) {
+    List<Ability> random(int count, Random random, String... excludedIds) {
         return random(count, random, id -> true, excludedIds);
     }
 
     /** Draw core with the shared grant rule applied on top of explicit exclusions. */
-    public List<Ability> random(int count, Random random, Predicate<String> grantable,
+    List<Ability> random(int count, Random random, Predicate<String> grantable,
                                 String... excludedIds) {
         if (count <= 0 || all.isEmpty()) return List.of();
         Set<String> excluded = new HashSet<>(List.of(excludedIds));
@@ -480,7 +490,7 @@ public final class AbilityRegistry {
         return Collections.unmodifiableList(pool.subList(0, Math.min(count, pool.size())));
     }
 
-    public List<Ability> byIds(List<String> ids) {
+    List<Ability> byIds(List<String> ids) {
         List<Ability> result = new ArrayList<>(ids.size());
         for (String id : ids) {
             Ability ability = byId.get(id);
@@ -489,11 +499,11 @@ public final class AbilityRegistry {
         return result;
     }
 
-    public Ability byId(String id) {
+    Ability byId(String id) {
         return byId.get(id);
     }
 
-    public List<String> allIds() {
+    List<String> allIds() {
         return all.stream().map(Ability::id).toList();
     }
 }

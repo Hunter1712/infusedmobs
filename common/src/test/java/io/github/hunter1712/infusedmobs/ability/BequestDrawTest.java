@@ -93,7 +93,7 @@ class BequestDrawTest {
         registerBequestAndRupture();
 
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = AbilityRegistry.getSplitCopyAbilities(config());
+            List<Ability> result = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config());
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.BEQUEST_ID)),
                     "copies cannot bequeath, so drawing bequest is dead weight");
         }

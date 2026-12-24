@@ -475,8 +475,16 @@ public final class MobTierManager {
      * into an Infused Mob, and restore never re-applies health.
      */
     public static void applySplitCopyTier(Mob copy, MobTier parentTier) {
-        ModConfig.Instance config = ModConfig.get();
-        List<Ability> abilities = AbilityRegistry.getSplitCopyAbilities(config);
+        applySplitCopyTier(copy, parentTier, ModConfig.get());
+    }
+
+    /**
+     * {@link #applySplitCopyTier(Mob, MobTier)} against one config snapshot:
+     * Rupture captures the snapshot it eligibility-checked, so the copy's
+     * draw cannot observe a config swapped in between the check and the grant.
+     */
+    public static void applySplitCopyTier(Mob copy, MobTier parentTier, ModConfig.Instance config) {
+        List<Ability> abilities = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, config);
 
         Rolled rolled = track(copy, new Rolled.Split(parentTier, idsOf(abilities)),
                 config.forTier(parentTier).healthMultiplier(), 1.0, config);

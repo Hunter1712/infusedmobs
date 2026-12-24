@@ -234,7 +234,7 @@ class AbilityRegistryTest {
         TestAbilities.registerRupture();
 
         for (int i = 0; i < 20; i++) {
-            List<Ability> result = AbilityRegistry.getSplitCopyAbilities(ModConfig.Instance.defaults());
+            List<Ability> result = AbilityRegistry.draw(AbilityRegistry.Recipient.SPLIT_COPY, 1, ModConfig.Instance.defaults());
             assertTrue(result.size() <= 1);
             assertTrue(result.stream().noneMatch(a -> a.id().equals(AbilityRegistry.RUPTURE_ID)));
         }

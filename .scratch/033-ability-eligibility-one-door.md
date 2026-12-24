@@ -1,7 +1,7 @@
 ---
 number: 33
 title: "One door to Ability eligibility"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -79,3 +79,7 @@ starvation, Split Copy rules, Bequest exclusions — is unchanged.
 
 - Precedent: ADR-0005's removed roll-store seam is the cautionary tale this spec applies — an interface no caller used as a type is deleted, not decorated. No ADR is contradicted.
 - Sequencing: independent within the batch; touches the registry the config spec's status switch reads, so coordinate ordering with that spec.
+
+## Comments
+
+- 2026-12-24: Implemented. One eligibility door for production: `AbilityRegistry.draw(recipient, count, config)` (plus its count form `eligibleCount` where a caller genuinely only counts). Instance core (`add`/`clear`/`random*`/`eligibility`/`byIds`/…) and the seeded draw overload demoted to package-private internal seams for this module's own tests; `grantable`/`eligibleFor` likewise internal. `getSplitCopyAbilities` pass-through deleted — split copies draw `SPLIT_COPY` through the same door. Bequest filters migrated ids via new `filterEligible` snapshot instead of holding a live predicate. Rupture captures one config snapshot for its eligibility check and every copy draw (`applySplitCopyTier(copy, tier, config)`); natural-roll count and draw already shared the captured snapshot in `assignTier`. Named snapshot test added (`checkAndDrawObserveTheOneConfigSnapshotPassed`). No pool/odds/exclusion changes. Full `:common:test` green.
