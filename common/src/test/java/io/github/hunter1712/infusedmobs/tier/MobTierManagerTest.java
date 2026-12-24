@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.tier;
 
-import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 
 import net.minecraft.world.entity.Entity;
@@ -119,10 +118,16 @@ class MobTierManagerTest {
         assertEquals(625, nothing, "Nothing share drifted from 62.5%");
     }
 
+    /** All tiers at 10% each, so the unscaled total is 40%. */
+    private static ModConfig.Instance tenPercentTiers() {
+        var tier = new ModConfig.TierConfig(0.1, 1, 1.0, 1.0);
+        return ModConfig.Instance.defaults().toBuilder()
+                .cinder(tier).shade(tier).doom(tier).voidTier(tier).build();
+    }
+
     @Test
     void chanceMultiplierScalesTotalRateAndKeepsTierRatios() {
-        // Filler tiers are 10% each, so the unscaled total is 40%.
-        ModConfig.Instance config = InstanceBuilder.valid().build();
+        ModConfig.Instance config = tenPercentTiers();
 
         // 0.5 halves the total to 20%: intervals 5% / 5% / 5% / 5%.
         assertEquals(MobTier.VOID, MobTierManager.decideTier(0.04, 0.5, config, tier -> true));
@@ -139,7 +144,7 @@ class MobTierManagerTest {
     @Test
     void chanceMultiplierCapsScaledTotalAtHundredPercent() {
         // 10× of a 40% total would be 400% — renormalised to 100%, ratios intact.
-        ModConfig.Instance config = InstanceBuilder.valid().build();
+        ModConfig.Instance config = tenPercentTiers();
         assertEquals(MobTier.VOID, MobTierManager.decideTier(0.2, 10.0, config, tier -> true));
         assertEquals(MobTier.DOOM, MobTierManager.decideTier(0.4, 10.0, config, tier -> true));
         assertEquals(MobTier.SHADE, MobTierManager.decideTier(0.6, 10.0, config, tier -> true));
@@ -148,7 +153,7 @@ class MobTierManagerTest {
 
     @Test
     void chanceMultiplierZeroRollsNothing() {
-        ModConfig.Instance config = InstanceBuilder.valid().build();
+        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder().build();
         assertNull(MobTierManager.decideTier(0.0, 0.0, config, tier -> true));
         assertNull(MobTierManager.decideTier(0.5, 0.0, config, tier -> true));
     }

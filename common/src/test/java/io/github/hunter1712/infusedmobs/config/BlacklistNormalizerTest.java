@@ -16,7 +16,7 @@ class BlacklistNormalizerTest {
 
     @Test
     void trimsDedupsDropsBlanksAndNulls() {
-        List<String> result = InstanceBuilder.valid().build().withWorldBlacklist(Arrays.asList(
+        List<String> result = ModConfig.Instance.defaults().toBuilder().build().withWorldBlacklist(Arrays.asList(
                 "  minecraft:overworld  ",
                 "minecraft:the_nether",
                 "minecraft:overworld",
@@ -28,12 +28,12 @@ class BlacklistNormalizerTest {
 
     @Test
     void nullReturnsEmpty() {
-        assertTrue(InstanceBuilder.valid().build().withWorldBlacklist(null).worldBlacklist().isEmpty());
+        assertTrue(ModConfig.Instance.defaults().toBuilder().build().withWorldBlacklist(null).worldBlacklist().isEmpty());
     }
 
     @Test
     void returnsImmutableList() {
-        List<String> result = InstanceBuilder.valid().build()
+        List<String> result = ModConfig.Instance.defaults().toBuilder().build()
                 .withWorldBlacklist(List.of("minecraft:overworld")).worldBlacklist();
 
         assertThrows(UnsupportedOperationException.class,

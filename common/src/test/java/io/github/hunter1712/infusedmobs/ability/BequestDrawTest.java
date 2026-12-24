@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.ability;
 
-import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.platform.Platform;
 import io.github.hunter1712.infusedmobs.test.FakePlatform;
@@ -35,7 +34,7 @@ class BequestDrawTest {
     }
 
     private static ModConfig.Instance config() {
-        return InstanceBuilder.valid().build();
+        return ModConfig.Instance.defaults().toBuilder().build();
     }
 
     @Test

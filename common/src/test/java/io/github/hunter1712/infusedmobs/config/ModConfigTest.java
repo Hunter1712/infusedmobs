@@ -1,10 +1,14 @@
 package io.github.hunter1712.infusedmobs.config;
 
+import io.github.hunter1712.infusedmobs.ability.AbilityRegistry;
+import io.github.hunter1712.infusedmobs.platform.Platform;
+import io.github.hunter1712.infusedmobs.test.FakePlatform;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ModConfigTest {
 
     /** A valid tier config used as filler for tiers not under test. */
-    private static final ModConfig.TierConfig VALID_TIER = InstanceBuilder.validTier();
+    private static final ModConfig.TierConfig VALID_TIER = new ModConfig.TierConfig(0.1, 1, 1.0, 1.0);
 
     // ========================================
     // Existing tests (updated for new Instance fields)
@@ -31,6 +35,26 @@ class ModConfigTest {
         assertNotNull(defaults.shade());
         assertNotNull(defaults.doom());
         assertNotNull(defaults.voidTier());
+    }
+
+    @Test
+    void everyRegisteredAbilityHasExactlyOneConfigSection() {
+        // The schema declaration is the single home: sections and registered
+        // Abilities must agree exactly, in both directions.
+        Platform.setProvider(new FakePlatform());
+        AbilityRegistry.resetForTests();
+        try {
+            AbilityRegistry.registerAll();
+            assertEquals(new HashSet<>(AbilityRegistry.getAllAbilityIds()),
+                    new HashSet<>(ModConfig.AbilityConfigs.sectionNames()),
+                    "config sections and registered Abilities drifted apart");
+            assertEquals(AbilityRegistry.getAllAbilityIds().size(),
+                    ModConfig.AbilityConfigs.sectionNames().size(),
+                    "duplicate section or Ability id");
+        } finally {
+            AbilityRegistry.resetForTests();
+            Platform.resetForTests();
+        }
     }
 
     @Test
@@ -367,7 +391,7 @@ class ModConfigTest {
     @Test
     void backfillFromDefaultsUpgradesOldConfig() {
         // Simulate a 2.6.0 config: configVersion=1, no worldBlacklist (null).
-        var oldConfig = InstanceBuilder.valid().blacklist(null).version(1).build();
+        var oldConfig = ModConfig.Instance.defaults().toBuilder().worldBlacklist(null).configVersion(1).build();
 
         ModConfig.Instance upgraded = oldConfig.backfillFromDefaults();
         assertNotNull(upgraded.worldBlacklist());
@@ -380,7 +404,7 @@ class ModConfigTest {
         assertTrue(upgraded.worldChanceMultipliers().isEmpty());
         assertEquals(8, upgraded.configVersion());
         // Tier settings preserved; the new void tier is filled from defaults
-        assertEquals(VALID_TIER, upgraded.cinder());
+        assertEquals(ModConfig.Instance.defaults().cinder(), upgraded.cinder());
         assertNotNull(upgraded.voidTier());
     }
 
@@ -400,12 +424,12 @@ class ModConfigTest {
         // A field absent from the JSON parses as null (boxed numerics), so
         // backfill replaces it with the default instead of letting clamping
         // turn it into the minimum bound. An explicit 0 stays 0 for clamping.
-        var missing = InstanceBuilder.valid()
-                .abilities(null).tickInterval(null).summonRange(null)
-                .version(1).build();
-        var currentMissing = InstanceBuilder.valid()
-                .abilities(null).tickInterval(null).summonRange(null)
-                .version(7).build();
+        var missing = ModConfig.Instance.defaults().toBuilder()
+                .abilities(null).tickIntervalTicks(null).summonRangeBlocks(null)
+                .configVersion(1).build();
+        var currentMissing = ModConfig.Instance.defaults().toBuilder()
+                .abilities(null).tickIntervalTicks(null).summonRangeBlocks(null)
+                .configVersion(7).build();
 
         for (var candidate : List.of(missing, currentMissing)) {
             var backfilled = candidate.backfillFromDefaults();
@@ -421,7 +445,7 @@ class ModConfigTest {
         // Explicit 0 is the per-Tier off-switch (ticket 01): backfill must
         // not resurrect the default over it. Missing (null) still defaults.
         var zeroed = new ModConfig.TierConfig(0.0, 2, 2.0, 2.0);
-        var candidate = InstanceBuilder.valid().shade(zeroed).version(1).build();
+        var candidate = ModConfig.Instance.defaults().toBuilder().shade(zeroed).configVersion(1).build();
 
         var backfilled = candidate.backfillFromDefaults();
 
@@ -434,7 +458,7 @@ class ModConfigTest {
         // Partial TierConfig (hand-trimmed JSON): null fields are missing
         // fields, so they take that tier's defaults, not the clamp bounds.
         var partialShade = new ModConfig.TierConfig(0.3, null, null, null);
-        var candidate = InstanceBuilder.valid().shade(partialShade).version(1).build();
+        var candidate = ModConfig.Instance.defaults().toBuilder().shade(partialShade).configVersion(1).build();
 
         var backfilled = candidate.backfillFromDefaults();
 
@@ -448,7 +472,7 @@ class ModConfigTest {
     void backfillFromDefaultsFillsNullBlacklistOnCurrentVersion() {
         // Edge case: configVersion is current but worldBlacklist is null
         // (e.g. hand-edited JSON missing the field). Should be filled to empty.
-        var cfg = InstanceBuilder.valid().blacklist(null).version(4).build();
+        var cfg = ModConfig.Instance.defaults().toBuilder().worldBlacklist(null).configVersion(4).build();
 
         ModConfig.Instance backfilled = cfg.backfillFromDefaults();
         assertNotNull(backfilled.worldBlacklist());

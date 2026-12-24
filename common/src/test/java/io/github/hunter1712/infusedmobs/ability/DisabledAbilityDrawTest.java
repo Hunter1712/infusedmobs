@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.ability;
 
-import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 import io.github.hunter1712.infusedmobs.test.IsolatedState;
 import io.github.hunter1712.infusedmobs.tier.MobTier;
@@ -33,7 +32,7 @@ class DisabledAbilityDrawTest {
     }
 
     private static ModConfig.Instance config(String... disabled) {
-        return InstanceBuilder.valid().disabledAbilities(List.of(disabled)).build();
+        return ModConfig.Instance.defaults().toBuilder().disabledAbilities(List.of(disabled)).build();
     }
 
     @Test

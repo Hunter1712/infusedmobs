@@ -47,9 +47,9 @@ class AbilityBlacklistConfigTest {
     @Test
     void versionFiveConfigBackfillsBothFieldsWithNoWarnings() {
         List<String> warnings = new ArrayList<>();
-        ModConfig.Instance upgraded = clamped(InstanceBuilder.valid()
-                .version(5)
-                .blacklist(List.of("minecraft:overworld"))
+        ModConfig.Instance upgraded = clamped(ModConfig.Instance.defaults().toBuilder()
+                .configVersion(5)
+                .worldBlacklist(List.of("minecraft:overworld"))
                 .build(), warnings).backfillFromDefaults();
 
         assertTrue(warnings.isEmpty());
@@ -66,7 +66,7 @@ class AbilityBlacklistConfigTest {
     @Test
     void knownAbilitySurvivesAndReportsDisabled() {
         List<String> warnings = new ArrayList<>();
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid()
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder()
                 .disabledAbilities(List.of("  bane  ", "bane", "chill"))
                 .build(), warnings);
 
@@ -81,7 +81,7 @@ class AbilityBlacklistConfigTest {
     @Test
     void unknownAbilityIdsAreDroppedWithOneWarning() {
         List<String> warnings = new ArrayList<>();
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid()
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder()
                 .disabledAbilities(List.of("bane", "nope", "also_nope"))
                 .build(), warnings);
 
@@ -94,7 +94,7 @@ class AbilityBlacklistConfigTest {
     @Test
     void nullDisabledAbilitiesBecomesEmpty() {
         List<String> warnings = new ArrayList<>();
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid()
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder()
                 .disabledAbilities(null)
                 .build(), warnings);
 
@@ -168,7 +168,7 @@ class AbilityBlacklistConfigTest {
         map.put("minecraft:overworld", Double.NaN);
         List<String> warnings = new ArrayList<>();
 
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid().multipliers(map).build(), warnings);
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder().worldChanceMultipliers(map).build(), warnings);
 
         assertEquals(Map.of("minecraft:overworld", 1.0), fixed.worldChanceMultipliers());
         assertEquals(1, warnings.size());
@@ -194,8 +194,8 @@ class AbilityBlacklistConfigTest {
     @Test
     void cleanMultiplierMapWarnsNothingAndIsIdempotent() {
         List<String> warnings = new ArrayList<>();
-        ModConfig.Instance once = clamped(InstanceBuilder.valid()
-                .multipliers(Map.of("minecraft:the_nether", 1.5))
+        ModConfig.Instance once = clamped(ModConfig.Instance.defaults().toBuilder()
+                .worldChanceMultipliers(Map.of("minecraft:the_nether", 1.5))
                 .build(), warnings);
         List<String> secondWarnings = new ArrayList<>();
 

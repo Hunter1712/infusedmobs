@@ -33,7 +33,7 @@ class ModConfigClampTest {
     @Test
     void spawnChanceAboveOneClampsDown() {
         var bad = new ModConfig.TierConfig(1.5, 1, 1.5, 1.5);
-        var instance = InstanceBuilder.valid().cinder(bad).build();
+        var instance = ModConfig.Instance.defaults().toBuilder().cinder(bad).build();
 
         assertEquals(1.0, clamped(instance).cinder().spawnChance());
         List<String> warnings = clampWarnings(instance);
@@ -52,10 +52,10 @@ class ModConfigClampTest {
         var zero = new ModConfig.TierConfig(0.0, 1, 1.5, 1.5);
         var negative = new ModConfig.TierConfig(-0.5, 1, 1.5, 1.5);
 
-        assertEquals(0.0, clamped(InstanceBuilder.valid().cinder(zero).build()).cinder().spawnChance());
-        assertTrue(clampWarnings(InstanceBuilder.valid().cinder(zero).build()).isEmpty());
-        assertEquals(0.0, clamped(InstanceBuilder.valid().cinder(negative).build()).cinder().spawnChance());
-        assertEquals(1, clampWarnings(InstanceBuilder.valid().cinder(negative).build()).size());
+        assertEquals(0.0, clamped(ModConfig.Instance.defaults().toBuilder().cinder(zero).build()).cinder().spawnChance());
+        assertTrue(clampWarnings(ModConfig.Instance.defaults().toBuilder().cinder(zero).build()).isEmpty());
+        assertEquals(0.0, clamped(ModConfig.Instance.defaults().toBuilder().cinder(negative).build()).cinder().spawnChance());
+        assertEquals(1, clampWarnings(ModConfig.Instance.defaults().toBuilder().cinder(negative).build()).size());
     }
 
     @Test
@@ -63,7 +63,7 @@ class ModConfigClampTest {
         var partial = new ModConfig.TierConfig(null, 1, 1.5, 1.5);
 
         assertEquals(MobTier.CINDER.spawnChance(),
-                clamped(InstanceBuilder.valid().cinder(partial).build()).cinder().spawnChance());
+                clamped(ModConfig.Instance.defaults().toBuilder().cinder(partial).build()).cinder().spawnChance());
     }
 
     @Test
@@ -71,13 +71,13 @@ class ModConfigClampTest {
         var none = new ModConfig.TierConfig(0.4, 0, 1.5, 1.5);
         var huge = new ModConfig.TierConfig(0.4, 99, 1.5, 1.5);
 
-        assertEquals(Integer.valueOf(1), clamped(InstanceBuilder.valid().cinder(none).build()).cinder().abilityCount());
-        assertEquals(Integer.valueOf(POOL), clamped(InstanceBuilder.valid().cinder(huge).build()).cinder().abilityCount());
+        assertEquals(Integer.valueOf(1), clamped(ModConfig.Instance.defaults().toBuilder().cinder(none).build()).cinder().abilityCount());
+        assertEquals(Integer.valueOf(POOL), clamped(ModConfig.Instance.defaults().toBuilder().cinder(huge).build()).cinder().abilityCount());
     }
 
     @Test
     void amplifiersClampToZeroAndFivePerAbility() {
-        var instance = InstanceBuilder.valid()
+        var instance = ModConfig.Instance.defaults().toBuilder()
                 .bane(new ModConfig.StatusAbilityConfig(60, -1))
                 .ward(new ModConfig.StatusAbilityConfig(60, 9))
                 .build();
@@ -90,17 +90,17 @@ class ModConfigClampTest {
 
     @Test
     void explosionPowerClampsToHalfAndTen() {
-        assertEquals(0.5, clamped(InstanceBuilder.valid()
+        assertEquals(0.5, clamped(ModConfig.Instance.defaults().toBuilder()
                 .combust(new ModConfig.CombustConfig(0.1, 2.0, 4.0, 1.0)).build())
                 .abilities().combust().explosionPower());
-        assertEquals(10.0, clamped(InstanceBuilder.valid()
+        assertEquals(10.0, clamped(ModConfig.Instance.defaults().toBuilder()
                 .combust(new ModConfig.CombustConfig(99.0, 2.0, 4.0, 1.0)).build())
                 .abilities().combust().explosionPower());
     }
 
     @Test
     void combustMinimumDamageClampsToBaseDamage() {
-        var instance = InstanceBuilder.valid()
+        var instance = ModConfig.Instance.defaults().toBuilder()
                 .combust(new ModConfig.CombustConfig(4.0, 2.0, 2.0, 5.0))
                 .build();
 
@@ -113,7 +113,7 @@ class ModConfigClampTest {
 
     @Test
     void fractionsClampToZeroAndOneAndNaNRestoresDefault() {
-        var outOfRange = InstanceBuilder.valid()
+        var outOfRange = ModConfig.Instance.defaults().toBuilder()
                 .thorns(new ModConfig.ThornsConfig(1.5))
                 .siphon(new ModConfig.SiphonConfig(-0.5))
                 .build();
@@ -121,7 +121,7 @@ class ModConfigClampTest {
         assertEquals(1.0, fixed.abilities().thorns().reflectFraction());
         assertEquals(0.0, fixed.abilities().siphon().healFraction());
 
-        var nan = InstanceBuilder.valid()
+        var nan = ModConfig.Instance.defaults().toBuilder()
                 .siphon(new ModConfig.SiphonConfig(Double.NaN))
                 .combust(new ModConfig.CombustConfig(Double.NaN, 2.0, 4.0, 1.0))
                 .build();
@@ -132,9 +132,9 @@ class ModConfigClampTest {
 
     @Test
     void missingAbilityFieldsRestoreDefaults() {
-        var instance = InstanceBuilder.valid()
+        var instance = ModConfig.Instance.defaults().toBuilder()
                 .bane(new ModConfig.StatusAbilityConfig(null, null))
-                .tickInterval(null)
+                .tickIntervalTicks(null)
                 .build();
 
         ModConfig.Instance fixed = clamped(instance);
@@ -145,11 +145,11 @@ class ModConfigClampTest {
 
     @Test
     void countsAndDistancesClampToTheirRails() {
-        var low = InstanceBuilder.valid()
+        var low = ModConfig.Instance.defaults().toBuilder()
                 .rupture(new ModConfig.RuptureConfig(0))
                 .bequest(new ModConfig.BequestConfig(0.0))
-                .tickInterval(0)
-                .summonRange(0.0)
+                .tickIntervalTicks(0)
+                .summonRangeBlocks(0.0)
                 .build();
         ModConfig.Instance lowFixed = clamped(low);
         assertEquals(Integer.valueOf(1), lowFixed.abilities().rupture().copyCount());
@@ -157,11 +157,11 @@ class ModConfigClampTest {
         assertEquals(Integer.valueOf(1), lowFixed.tickIntervalTicks());
         assertEquals(1.0, lowFixed.summonRangeBlocks());
 
-        var high = InstanceBuilder.valid()
+        var high = ModConfig.Instance.defaults().toBuilder()
                 .rupture(new ModConfig.RuptureConfig(99))
                 .bequest(new ModConfig.BequestConfig(999.0))
-                .tickInterval(999_999)
-                .summonRange(999.0)
+                .tickIntervalTicks(999_999)
+                .summonRangeBlocks(999.0)
                 .build();
         ModConfig.Instance highFixed = clamped(high);
         assertEquals(Integer.valueOf(16), highFixed.abilities().rupture().copyCount());
@@ -173,7 +173,7 @@ class ModConfigClampTest {
     @Test
     void multipliersBelowOneClampUp() {
         var bad = new ModConfig.TierConfig(0.4, 1, 0.5, 0.5);
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid().cinder(bad).build());
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder().cinder(bad).build());
 
         assertEquals(1.0, fixed.cinder().healthMultiplier());
         assertEquals(1.0, fixed.cinder().xpMultiplier());
@@ -183,12 +183,12 @@ class ModConfigClampTest {
     void nonFiniteAndHugeMultipliersClampToBounds() {
         var infinite = new ModConfig.TierConfig(
                 0.4, 1, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY);
-        ModConfig.Instance fixed = clamped(InstanceBuilder.valid().cinder(infinite).build());
+        ModConfig.Instance fixed = clamped(ModConfig.Instance.defaults().toBuilder().cinder(infinite).build());
         assertEquals(1000.0, fixed.cinder().healthMultiplier());
         assertEquals(1.0, fixed.cinder().xpMultiplier());
 
         var huge = new ModConfig.TierConfig(0.4, 1, 1.0e12, 1.0e12);
-        ModConfig.Instance hugeFixed = clamped(InstanceBuilder.valid().cinder(huge).build());
+        ModConfig.Instance hugeFixed = clamped(ModConfig.Instance.defaults().toBuilder().cinder(huge).build());
         assertEquals(1000.0, hugeFixed.cinder().healthMultiplier());
         assertEquals(1000.0, hugeFixed.cinder().xpMultiplier());
     }
@@ -198,7 +198,7 @@ class ModConfigClampTest {
         // One extra zero must not turn a 3-second effect into an hour-long
         // one: durations cap at 72,000 ticks (1h), fire at 3,600s, armor
         // damage at 10,000 — far above sane tuning, below "permanent".
-        var instance = InstanceBuilder.valid()
+        var instance = ModConfig.Instance.defaults().toBuilder()
                 .bane(new ModConfig.StatusAbilityConfig(Integer.MAX_VALUE, 0))
                 .ward(new ModConfig.StatusAbilityConfig(999_999, 0))
                 .hellfire(new ModConfig.HellfireConfig(999_999))
@@ -215,7 +215,7 @@ class ModConfigClampTest {
 
     @Test
     void missingTierRestoresDefaults() {
-        var instance = InstanceBuilder.valid().cinder(null).build();
+        var instance = ModConfig.Instance.defaults().toBuilder().cinder(null).build();
 
         var expected = new ModConfig.TierConfig(
                 MobTier.CINDER.spawnChance(), MobTier.CINDER.abilityCount(),
@@ -226,8 +226,8 @@ class ModConfigClampTest {
 
     @Test
     void malformedBlacklistIdsAreDropped() {
-        var instance = InstanceBuilder.valid()
-                .blacklist(List.of("minecraft:overworld", "overworld"))
+        var instance = ModConfig.Instance.defaults().toBuilder()
+                .worldBlacklist(List.of("minecraft:overworld", "overworld"))
                 .mobBlacklist(List.of("minecraft:spider", "spider"))
                 .build();
 
@@ -242,8 +242,8 @@ class ModConfigClampTest {
 
     @Test
     void wildcardBlacklistIdsSurviveClamping() {
-        var instance = InstanceBuilder.valid()
-                .blacklist(List.of("minecraft:overworld", "backrooms:*", "*"))
+        var instance = ModConfig.Instance.defaults().toBuilder()
+                .worldBlacklist(List.of("minecraft:overworld", "backrooms:*", "*"))
                 .mobBlacklist(List.of("minecraft:spider", "spiders:*"))
                 .build();
 
@@ -255,8 +255,8 @@ class ModConfigClampTest {
 
     @Test
     void partialWildcardsAreDropped() {
-        var instance = InstanceBuilder.valid()
-                .blacklist(List.of("backrooms:*", "backrooms:level*", "*:overworld", "a:b:c", "backrooms:* junk"))
+        var instance = ModConfig.Instance.defaults().toBuilder()
+                .worldBlacklist(List.of("backrooms:*", "backrooms:level*", "*:overworld", "a:b:c", "backrooms:* junk"))
                 .build();
 
         ModConfig.Instance fixed = clamped(instance);
@@ -266,10 +266,10 @@ class ModConfigClampTest {
 
     @Test
     void uppercaseAndBadCharEntriesAreDroppedWithWarnings() {
-        var instance = InstanceBuilder.valid()
-                .blacklist(List.of("Minecraft:Overworld", "minecraft:the_end"))
+        var instance = ModConfig.Instance.defaults().toBuilder()
+                .worldBlacklist(List.of("Minecraft:Overworld", "minecraft:the_end"))
                 .mobBlacklist(List.of("minecraft:spider!", "minecraft:spider"))
-                .multipliers(java.util.Map.of("Minecraft:Overworld", 2.0, "minecraft:the_nether", 1.5))
+                .worldChanceMultipliers(java.util.Map.of("Minecraft:Overworld", 2.0, "minecraft:the_nether", 1.5))
                 .build();
 
         ModConfig.Instance fixed = clamped(instance);
@@ -290,11 +290,11 @@ class ModConfigClampTest {
     @Test
     void clampingIsIdempotent() {
         var bad = new ModConfig.TierConfig(0.5, 99, 0.5, 0.5);
-        var instance = InstanceBuilder.valid()
+        var instance = ModConfig.Instance.defaults().toBuilder()
                 .cinder(bad)
                 .bane(new ModConfig.StatusAbilityConfig(60, -2))
                 .combust(new ModConfig.CombustConfig(50.0, 2.0, 4.0, 1.0))
-                .blacklist(List.of("bogus")).build();
+                .worldBlacklist(List.of("bogus")).build();
 
         ModConfig.Instance once = clamped(instance);
         List<String> secondWarnings = new ArrayList<>();

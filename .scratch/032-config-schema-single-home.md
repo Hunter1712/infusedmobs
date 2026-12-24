@@ -1,7 +1,7 @@
 ---
 number: 32
 title: "Give the config schema a single home"
-state: open
+state: closed
 labels: [ready-for-agent]
 created: "2026-12-22T12:00:00Z"
 updated: "2026-12-22T12:00:00Z"
@@ -80,3 +80,7 @@ unchanged.
 
 - Sequencing: land before the Ability-eligibility spec if both are taken, since eligibility reads config status; either order is workable with care.
 - The deletion test verdicts from exploration stand: builder earns its keep; each field-list traversal individually earns its keep; the friction is having three of them plus a test fourth.
+
+## Comments
+
+- 2026-12-24: Implemented. `AbilityConfigs` schema declared once (`SECTIONS`: name/accessor/default/clamp/fill, verified against record components at class init); defaults, clamping, backfill, status lookup, salvage (no reflection) and `withSection` assembly read it. Instance tier clamp/backfill iterate `MobTier.values()` through one `applyTier` mapping; bespoke fields (blacklists, multipliers, nametag mode) stay explicit. Test mirror `InstanceBuilder` deleted; tests assemble via public production `Instance.Builder` seeded from `defaults()` plus schema `withSection` setters. Added schema-agreement test (registered Abilities == config sections). No format/default/clamp/warning changes. Full `:common:test` green.

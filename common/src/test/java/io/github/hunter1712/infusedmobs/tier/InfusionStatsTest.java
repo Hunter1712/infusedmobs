@@ -1,6 +1,5 @@
 package io.github.hunter1712.infusedmobs.tier;
 
-import io.github.hunter1712.infusedmobs.config.InstanceBuilder;
 import io.github.hunter1712.infusedmobs.config.ModConfig;
 
 import org.junit.jupiter.api.Test;
@@ -11,7 +10,7 @@ class InfusionStatsTest {
 
     @Test
     void xpMultiplierUsesTierMultiplierOrOneWhenTierless() {
-        ModConfig.Instance config = InstanceBuilder.valid()
+        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder()
                 .cinder(new ModConfig.TierConfig(0.4, 1, 1.5, 1.5))
                 .shade(new ModConfig.TierConfig(0.2, 2, 2.0, 2.0))
                 .doom(new ModConfig.TierConfig(0.1, 3, 4.0, 4.0))
@@ -23,7 +22,7 @@ class InfusionStatsTest {
 
     @Test
     void splitCopyXpUsesParentTierMultiplier() {
-        ModConfig.Instance config = InstanceBuilder.valid()
+        ModConfig.Instance config = ModConfig.Instance.defaults().toBuilder()
                 .shade(new ModConfig.TierConfig(0.2, 2, 2.0, 2.5))
                 .doom(new ModConfig.TierConfig(0.1, 3, 4.0, 4.0))
                 .build();

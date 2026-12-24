@@ -243,12 +243,10 @@ public final class ModConfig {
                     "worldBlacklist", "mobBlacklist", "disabledAbilities");
             JsonElement abilities = object.get("abilities");
             if (abilities != null && abilities.isJsonObject()) {
-                // Section names derive from the AbilityConfigs record so a
+                // Section names come from the one schema declaration, so a
                 // new Ability section is salvaged without a second list here.
-                String[] abilitySections = Arrays.stream(AbilityConfigs.class.getRecordComponents())
-                        .map(java.lang.reflect.RecordComponent::getName)
-                        .toArray(String[]::new);
-                salvageWrongTyped(abilities.getAsJsonObject(), JsonElement::isJsonObject, abilitySections);
+                salvageWrongTyped(abilities.getAsJsonObject(), JsonElement::isJsonObject,
+                        AbilityConfigs.sectionNames().toArray(String[]::new));
             }
             return GSON.fromJson(object, Instance.class);
         } catch (RuntimeException malformed) {
@@ -414,40 +412,11 @@ public final class ModConfig {
             CombustConfig combust,
             BequestConfig bequest
     ) {
-        /** Defaults — the numbers in force before per-Ability sections existed. */
-        public static AbilityConfigs defaults() {
-            StatusAbilityConfig status = new StatusAbilityConfig(60, 0);
-            return new AbilityConfigs(
-                    status, status, status, status,
-                    new HellfireConfig(5),
-                    new VitriolConfig(16),
-                    new SiphonConfig(1.0),
-                    new ThornsConfig(0.15),
-                    status, status, status, status,
-                    new RuptureConfig(2),
-                    new CombustConfig(4.0, 2.0, 4.0, 1.0),
-                    new BequestConfig(8.0));
-        }
-
-        /**
-         * The status section for one of the eight status Abilities, or null
-         * for any other id — the one place mapping ids to their sections,
-         * so firing code never branches per Ability.
-         */
-        public StatusAbilityConfig status(String abilityId) {
-            if (abilityId == null) return null;
-            return switch (abilityId) {
-                case "bane" -> bane;
-                case "chill" -> chill;
-                case "decay" -> decay;
-                case "hex" -> hex;
-                case "ward" -> ward;
-                case "frenzy" -> frenzy;
-                case "wraith" -> wraith;
-                case "blight" -> blight;
-                default -> null;
-            };
-        }
+        // ---- Schema: the single declaration every traversal reads ----
+        // Defaults, clamping, backfilling, per-section salvage, status lookup
+        // and test assembly all derive from SECTIONS, in record-component
+        // order (verified against the record at class init). Adding an
+        // Ability section means one entry here plus its registration.
 
         /** Amplifier range — vanilla caps at V (4), one headroom. */
         private static final int MAX_AMPLIFIER = 5;
@@ -469,51 +438,211 @@ public final class ModConfig {
         private static final double MIN_RADIUS = 1.0;
         private static final double MAX_RADIUS = 100.0;
 
+        /** Defaults — the numbers in force before per-Ability sections existed. */
+        private static final StatusAbilityConfig STATUS_DEFAULT = new StatusAbilityConfig(60, 0);
+        private static final HellfireConfig HELLFIRE_DEFAULT = new HellfireConfig(5);
+        private static final VitriolConfig VITRIOL_DEFAULT = new VitriolConfig(16);
+        private static final SiphonConfig SIPHON_DEFAULT = new SiphonConfig(1.0);
+        private static final ThornsConfig THORNS_DEFAULT = new ThornsConfig(0.15);
+        private static final RuptureConfig RUPTURE_DEFAULT = new RuptureConfig(2);
+        private static final CombustConfig COMBUST_DEFAULT = new CombustConfig(4.0, 2.0, 4.0, 1.0);
+        private static final BequestConfig BEQUEST_DEFAULT = new BequestConfig(8.0);
+
+        /** One Ability section of the schema: name, accessor, default, clamp and fill. */
+        private record Section<T>(String name, java.util.function.Function<AbilityConfigs, T> get,
+                                  T fallback,
+                                  java.util.function.BiFunction<T, List<String>, T> clamp,
+                                  java.util.function.BiFunction<T, T, T> fill) {}
+
+        private static Section<StatusAbilityConfig> statusSection(
+                String name, java.util.function.Function<AbilityConfigs, StatusAbilityConfig> get) {
+            return new Section<>(name, get, STATUS_DEFAULT,
+                    (section, warnings) -> clampedStatus("abilities." + name, section, STATUS_DEFAULT, warnings),
+                    AbilityConfigs::filledStatus);
+        }
+
+        /** The fifteen Ability sections, in {@link AbilityConfigs} component order. */
+        private static final List<Section<?>> SECTIONS = List.of(
+                statusSection("bane", AbilityConfigs::bane),
+                statusSection("chill", AbilityConfigs::chill),
+                statusSection("decay", AbilityConfigs::decay),
+                statusSection("hex", AbilityConfigs::hex),
+                new Section<>("hellfire", AbilityConfigs::hellfire, HELLFIRE_DEFAULT,
+                        AbilityConfigs::clampedHellfire,
+                        (section, fallback) -> section == null ? fallback
+                                : new HellfireConfig(section.fireSeconds() != null
+                                        ? section.fireSeconds() : fallback.fireSeconds())),
+                new Section<>("vitriol", AbilityConfigs::vitriol, VITRIOL_DEFAULT,
+                        AbilityConfigs::clampedVitriol,
+                        (section, fallback) -> section == null ? fallback
+                                : new VitriolConfig(section.armorDamage() != null
+                                        ? section.armorDamage() : fallback.armorDamage())),
+                new Section<>("siphon", AbilityConfigs::siphon, SIPHON_DEFAULT,
+                        AbilityConfigs::clampedSiphon,
+                        (section, fallback) -> section == null ? fallback
+                                : new SiphonConfig(section.healFraction() != null
+                                        ? section.healFraction() : fallback.healFraction())),
+                new Section<>("thorns", AbilityConfigs::thorns, THORNS_DEFAULT,
+                        AbilityConfigs::clampedThorns,
+                        (section, fallback) -> section == null ? fallback
+                                : new ThornsConfig(section.reflectFraction() != null
+                                        ? section.reflectFraction() : fallback.reflectFraction())),
+                statusSection("ward", AbilityConfigs::ward),
+                statusSection("frenzy", AbilityConfigs::frenzy),
+                statusSection("wraith", AbilityConfigs::wraith),
+                statusSection("blight", AbilityConfigs::blight),
+                new Section<>("rupture", AbilityConfigs::rupture, RUPTURE_DEFAULT,
+                        AbilityConfigs::clampedRupture,
+                        (section, fallback) -> section == null ? fallback
+                                : new RuptureConfig(section.copyCount() != null
+                                        ? section.copyCount() : fallback.copyCount())),
+                new Section<>("combust", AbilityConfigs::combust, COMBUST_DEFAULT,
+                        (section, warnings) -> section == null
+                                ? missingSection("abilities.combust", COMBUST_DEFAULT, warnings)
+                                : clampedCombust(section, COMBUST_DEFAULT, warnings),
+                        AbilityConfigs::filledCombust),
+                new Section<>("bequest", AbilityConfigs::bequest, BEQUEST_DEFAULT,
+                        AbilityConfigs::clampedBequest,
+                        (section, fallback) -> section == null ? fallback
+                                : new BequestConfig(section.radius() != null
+                                        ? section.radius() : fallback.radius())));
+
+        private static final java.lang.reflect.Constructor<AbilityConfigs> CANONICAL = canonicalConstructor();
+
+        static {
+            String[] components = Arrays.stream(AbilityConfigs.class.getRecordComponents())
+                    .map(java.lang.reflect.RecordComponent::getName).toArray(String[]::new);
+            String[] declared = SECTIONS.stream().map(Section::name).toArray(String[]::new);
+            if (!Arrays.equals(components, declared)) {
+                throw new IllegalStateException("AbilityConfigs schema drifted from record components: "
+                        + Arrays.toString(declared) + " vs " + Arrays.toString(components));
+            }
+        }
+
+        private static java.lang.reflect.Constructor<AbilityConfigs> canonicalConstructor() {
+            try {
+                Class<?>[] types = Arrays.stream(AbilityConfigs.class.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getType).toArray(Class[]::new);
+                return AbilityConfigs.class.getDeclaredConstructor(types);
+            } catch (NoSuchMethodException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
+        /** Assembles a record from schema-ordered values (see {@link #SECTIONS}). */
+        private static AbilityConfigs build(List<?> values) {
+            try {
+                return CANONICAL.newInstance(values.toArray());
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("AbilityConfigs schema values do not fit the record", e);
+            }
+        }
+
+        /** The schema's section names, in declaration order — the one home salvage reads. */
+        public static List<String> sectionNames() {
+            return SECTIONS.stream().map(Section::name).toList();
+        }
+
+        /** A copy with one named section replaced — assembly through the schema, for builders and tests. */
+        public AbilityConfigs withSection(String name, Object section) {
+            List<Object> values = new ArrayList<>(SECTIONS.size());
+            boolean found = false;
+            for (Section<?> spec : SECTIONS) {
+                if (spec.name().equals(name)) {
+                    values.add(section);
+                    found = true;
+                } else {
+                    values.add(spec.get().apply(this));
+                }
+            }
+            if (!found) {
+                throw new IllegalArgumentException("Unknown ability config section: '" + name + "'");
+            }
+            return build(values);
+        }
+
+        /** Defaults — the numbers in force before per-Ability sections existed. */
+        public static AbilityConfigs defaults() {
+            List<Object> values = new ArrayList<>(SECTIONS.size());
+            for (Section<?> spec : SECTIONS) values.add(spec.fallback());
+            return build(values);
+        }
+
+        /**
+         * The status section for one of the eight status Abilities, or null
+         * for any other id — derived from the schema, so firing code never
+         * branches per Ability.
+         */
+        public StatusAbilityConfig status(String abilityId) {
+            if (abilityId == null) return null;
+            for (Section<?> spec : SECTIONS) {
+                if (spec.name().equals(abilityId) && spec.fallback() instanceof StatusAbilityConfig) {
+                    return (StatusAbilityConfig) (Object) spec.get().apply(this);
+                }
+            }
+            return null;
+        }
+
         /** Returns a clamped copy; warnings name each fix (see {@link #clampInt}). */
         AbilityConfigs clamped(List<String> warnings) {
-            AbilityConfigs defaults = defaults();
-            return new AbilityConfigs(
-                    clampedStatus("abilities.bane", bane, defaults.bane, warnings),
-                    clampedStatus("abilities.chill", chill, defaults.chill, warnings),
-                    clampedStatus("abilities.decay", decay, defaults.decay, warnings),
-                    clampedStatus("abilities.hex", hex, defaults.hex, warnings),
-                    hellfire == null
-                            ? missingSection("abilities.hellfire", defaults.hellfire, warnings)
-                            : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
-                                    hellfire.fireSeconds(), 1, MAX_FIRE_SECONDS,
-                                    defaults.hellfire.fireSeconds(), warnings)),
-                    vitriol == null
-                            ? missingSection("abilities.vitriol", defaults.vitriol, warnings)
-                            : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
-                                    vitriol.armorDamage(), 1, MAX_ARMOR_DAMAGE,
-                                    defaults.vitriol.armorDamage(), warnings)),
-                    siphon == null
-                            ? missingSection("abilities.siphon", defaults.siphon, warnings)
-                            : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
-                                    siphon.healFraction(), 0.0, 1.0,
-                                    defaults.siphon.healFraction(), warnings)),
-                    thorns == null
-                            ? missingSection("abilities.thorns", defaults.thorns, warnings)
-                            : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
-                                    thorns.reflectFraction(), 0.0, 1.0,
-                                    defaults.thorns.reflectFraction(), warnings)),
-                    clampedStatus("abilities.ward", ward, defaults.ward, warnings),
-                    clampedStatus("abilities.frenzy", frenzy, defaults.frenzy, warnings),
-                    clampedStatus("abilities.wraith", wraith, defaults.wraith, warnings),
-                    clampedStatus("abilities.blight", blight, defaults.blight, warnings),
-                    rupture == null
-                            ? missingSection("abilities.rupture", defaults.rupture, warnings)
-                            : new RuptureConfig(clampInt("abilities.rupture.copyCount",
-                                    rupture.copyCount(), 1, MAX_COPY_COUNT,
-                                    defaults.rupture.copyCount(), warnings)),
-                    combust == null
-                            ? missingSection("abilities.combust", defaults.combust, warnings)
-                            : clampedCombust(combust, defaults.combust, warnings),
-                    bequest == null
-                            ? missingSection("abilities.bequest", defaults.bequest, warnings)
-                            : new BequestConfig(clampDouble("abilities.bequest.radius",
-                                    bequest.radius(), MIN_RADIUS, MAX_RADIUS,
-                                    defaults.bequest.radius(), warnings)));
+            List<Object> values = new ArrayList<>(SECTIONS.size());
+            for (Section<?> spec : SECTIONS) {
+                values.add(clampSection(spec, spec.get().apply(this), warnings));
+            }
+            return build(values);
+        }
+
+        @SuppressWarnings("unchecked")
+        private static <T> T clampSection(Section<T> spec, Object section, List<String> warnings) {
+            return spec.clamp().apply((T) section, warnings);
+        }
+
+        private static HellfireConfig clampedHellfire(HellfireConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.hellfire", HELLFIRE_DEFAULT, warnings)
+                    : new HellfireConfig(clampInt("abilities.hellfire.fireSeconds",
+                            section.fireSeconds(), 1, MAX_FIRE_SECONDS,
+                            HELLFIRE_DEFAULT.fireSeconds(), warnings));
+        }
+
+        private static VitriolConfig clampedVitriol(VitriolConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.vitriol", VITRIOL_DEFAULT, warnings)
+                    : new VitriolConfig(clampInt("abilities.vitriol.armorDamage",
+                            section.armorDamage(), 1, MAX_ARMOR_DAMAGE,
+                            VITRIOL_DEFAULT.armorDamage(), warnings));
+        }
+
+        private static SiphonConfig clampedSiphon(SiphonConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.siphon", SIPHON_DEFAULT, warnings)
+                    : new SiphonConfig(clampDouble("abilities.siphon.healFraction",
+                            section.healFraction(), 0.0, 1.0,
+                            SIPHON_DEFAULT.healFraction(), warnings));
+        }
+
+        private static ThornsConfig clampedThorns(ThornsConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.thorns", THORNS_DEFAULT, warnings)
+                    : new ThornsConfig(clampDouble("abilities.thorns.reflectFraction",
+                            section.reflectFraction(), 0.0, 1.0,
+                            THORNS_DEFAULT.reflectFraction(), warnings));
+        }
+
+        private static RuptureConfig clampedRupture(RuptureConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.rupture", RUPTURE_DEFAULT, warnings)
+                    : new RuptureConfig(clampInt("abilities.rupture.copyCount",
+                            section.copyCount(), 1, MAX_COPY_COUNT,
+                            RUPTURE_DEFAULT.copyCount(), warnings));
+        }
+
+        private static BequestConfig clampedBequest(BequestConfig section, List<String> warnings) {
+            return section == null
+                    ? missingSection("abilities.bequest", BEQUEST_DEFAULT, warnings)
+                    : new BequestConfig(clampDouble("abilities.bequest.radius",
+                            section.radius(), MIN_RADIUS, MAX_RADIUS,
+                            BEQUEST_DEFAULT.radius(), warnings));
         }
 
         /** Rim damage never exceeds point-blank damage, or the falloff goes flat. */
@@ -558,39 +687,25 @@ public final class ModConfig {
 
         /** Returns a copy with null sections/fields replaced by the given defaults (backfill). */
         AbilityConfigs filledFrom(AbilityConfigs defaults) {
-            return new AbilityConfigs(
-                    filledStatus(bane, defaults.bane),
-                    filledStatus(chill, defaults.chill),
-                    filledStatus(decay, defaults.decay),
-                    filledStatus(hex, defaults.hex),
-                    hellfire == null ? defaults.hellfire
-                            : new HellfireConfig(hellfire.fireSeconds() != null
-                                    ? hellfire.fireSeconds() : defaults.hellfire.fireSeconds()),
-                    vitriol == null ? defaults.vitriol
-                            : new VitriolConfig(vitriol.armorDamage() != null
-                                    ? vitriol.armorDamage() : defaults.vitriol.armorDamage()),
-                    siphon == null ? defaults.siphon
-                            : new SiphonConfig(siphon.healFraction() != null
-                                    ? siphon.healFraction() : defaults.siphon.healFraction()),
-                    thorns == null ? defaults.thorns
-                            : new ThornsConfig(thorns.reflectFraction() != null
-                                    ? thorns.reflectFraction() : defaults.thorns.reflectFraction()),
-                    filledStatus(ward, defaults.ward),
-                    filledStatus(frenzy, defaults.frenzy),
-                    filledStatus(wraith, defaults.wraith),
-                    filledStatus(blight, defaults.blight),
-                    rupture == null ? defaults.rupture
-                            : new RuptureConfig(rupture.copyCount() != null
-                                    ? rupture.copyCount() : defaults.rupture.copyCount()),
-                    combust == null ? defaults.combust
-                            : new CombustConfig(
-                                    combust.explosionPower() != null ? combust.explosionPower() : defaults.combust.explosionPower(),
-                                    combust.radiusFactor() != null ? combust.radiusFactor() : defaults.combust.radiusFactor(),
-                                    combust.baseDamage() != null ? combust.baseDamage() : defaults.combust.baseDamage(),
-                                    combust.minimumDamage() != null ? combust.minimumDamage() : defaults.combust.minimumDamage()),
-                    bequest == null ? defaults.bequest
-                            : new BequestConfig(bequest.radius() != null
-                                    ? bequest.radius() : defaults.bequest.radius()));
+            List<Object> values = new ArrayList<>(SECTIONS.size());
+            for (Section<?> spec : SECTIONS) {
+                values.add(fillSection(spec, spec.get().apply(this), spec.get().apply(defaults)));
+            }
+            return build(values);
+        }
+
+        @SuppressWarnings("unchecked")
+        private static <T> T fillSection(Section<T> spec, Object section, Object fallback) {
+            return spec.fill().apply((T) section, (T) fallback);
+        }
+
+        private static CombustConfig filledCombust(CombustConfig section, CombustConfig fallback) {
+            if (section == null) return fallback;
+            return new CombustConfig(
+                    section.explosionPower() != null ? section.explosionPower() : fallback.explosionPower(),
+                    section.radiusFactor() != null ? section.radiusFactor() : fallback.radiusFactor(),
+                    section.baseDamage() != null ? section.baseDamage() : fallback.baseDamage(),
+                    section.minimumDamage() != null ? section.minimumDamage() : fallback.minimumDamage());
         }
 
         private static StatusAbilityConfig filledStatus(StatusAbilityConfig section,
@@ -662,7 +777,7 @@ public final class ModConfig {
          * {@link #build()} assembles the record. Adding a field touches
          * this builder once, not every reconstruction site.
          */
-        static final class Builder {
+        public static final class Builder {
             private TierConfig cinder;
             private TierConfig shade;
             private TierConfig doom;
@@ -695,22 +810,45 @@ public final class ModConfig {
                 configVersion = src.configVersion;
             }
 
-            Builder cinder(TierConfig value) { cinder = value; return this; }
-            Builder shade(TierConfig value) { shade = value; return this; }
-            Builder doom(TierConfig value) { doom = value; return this; }
-            Builder voidTier(TierConfig value) { voidTier = value; return this; }
-            Builder abilities(AbilityConfigs value) { abilities = value; return this; }
-            Builder tickIntervalTicks(Integer value) { tickIntervalTicks = value; return this; }
-            Builder summonRangeBlocks(Double value) { summonRangeBlocks = value; return this; }
-            Builder nametagMode(String value) { nametagMode = value; return this; }
-            Builder legacyShowNametags(Boolean value) { legacyShowNametags = value; return this; }
-            Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
-            Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
-            Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
-            Builder worldChanceMultipliers(Map<String, Double> value) { worldChanceMultipliers = value; return this; }
-            Builder configVersion(int value) { configVersion = value; return this; }
+            public Builder cinder(TierConfig value) { cinder = value; return this; }
+            public Builder shade(TierConfig value) { shade = value; return this; }
+            public Builder doom(TierConfig value) { doom = value; return this; }
+            public Builder voidTier(TierConfig value) { voidTier = value; return this; }
+            public Builder abilities(AbilityConfigs value) { abilities = value; return this; }
+            public Builder tickIntervalTicks(Integer value) { tickIntervalTicks = value; return this; }
+            public Builder summonRangeBlocks(Double value) { summonRangeBlocks = value; return this; }
+            public Builder nametagMode(String value) { nametagMode = value; return this; }
+            public Builder legacyShowNametags(Boolean value) { legacyShowNametags = value; return this; }
+            public Builder worldBlacklist(List<String> value) { worldBlacklist = value; return this; }
+            public Builder mobBlacklist(List<String> value) { mobBlacklist = value; return this; }
+            public Builder disabledAbilities(List<String> value) { disabledAbilities = value; return this; }
+            public Builder worldChanceMultipliers(Map<String, Double> value) { worldChanceMultipliers = value; return this; }
+            public Builder configVersion(int value) { configVersion = value; return this; }
 
-            Instance build() {
+            /** Replaces one Ability section through the schema (see {@link AbilityConfigs#withSection}). */
+            public Builder abilitySection(String name, Object section) {
+                AbilityConfigs current = abilities != null ? abilities : AbilityConfigs.defaults();
+                abilities = current.withSection(name, section);
+                return this;
+            }
+
+            public Builder bane(StatusAbilityConfig value) { return abilitySection("bane", value); }
+            public Builder chill(StatusAbilityConfig value) { return abilitySection("chill", value); }
+            public Builder decay(StatusAbilityConfig value) { return abilitySection("decay", value); }
+            public Builder hex(StatusAbilityConfig value) { return abilitySection("hex", value); }
+            public Builder hellfire(HellfireConfig value) { return abilitySection("hellfire", value); }
+            public Builder vitriol(VitriolConfig value) { return abilitySection("vitriol", value); }
+            public Builder siphon(SiphonConfig value) { return abilitySection("siphon", value); }
+            public Builder thorns(ThornsConfig value) { return abilitySection("thorns", value); }
+            public Builder ward(StatusAbilityConfig value) { return abilitySection("ward", value); }
+            public Builder frenzy(StatusAbilityConfig value) { return abilitySection("frenzy", value); }
+            public Builder wraith(StatusAbilityConfig value) { return abilitySection("wraith", value); }
+            public Builder blight(StatusAbilityConfig value) { return abilitySection("blight", value); }
+            public Builder rupture(RuptureConfig value) { return abilitySection("rupture", value); }
+            public Builder combust(CombustConfig value) { return abilitySection("combust", value); }
+            public Builder bequest(BequestConfig value) { return abilitySection("bequest", value); }
+
+            public Instance build() {
                 return new Instance(cinder, shade, doom, voidTier,
                         abilities, tickIntervalTicks, summonRangeBlocks, nametagMode, legacyShowNametags,
                         worldBlacklist, mobBlacklist, disabledAbilities, worldChanceMultipliers, configVersion);
@@ -718,7 +856,7 @@ public final class ModConfig {
         }
 
         /** Starts a copy-builder seeded from this Instance. */
-        Builder toBuilder() {
+        public Builder toBuilder() {
             return new Builder(this);
         }
 
@@ -808,12 +946,15 @@ public final class ModConfig {
          */
         Instance clamped(int abilityPoolSize, List<String> knownAbilityIds, List<String> warnings) {
             int upperCount = Math.max(1, abilityPoolSize);
-            TierConfig cinderFixed = clampedTier("cinder", cinder, MobTier.CINDER, upperCount, warnings);
-            TierConfig shadeFixed = clampedTier("shade", shade, MobTier.SHADE, upperCount, warnings);
-            TierConfig doomFixed = clampedTier("doom", doom, MobTier.DOOM, upperCount, warnings);
-            TierConfig voidFixed = clampedTier("void", voidTier, MobTier.VOID, upperCount, warnings);
-            double total = voidFixed.spawnChance() + doomFixed.spawnChance()
-                    + shadeFixed.spawnChance() + cinderFixed.spawnChance();
+            // Tier fields clamp by iterating the Tier enum — one traversal,
+            // so a new Tier cannot be forgotten in a hand-listed fourth copy.
+            Builder builder = toBuilder();
+            double total = 0.0;
+            for (MobTier tier : MobTier.values()) {
+                TierConfig fixed = clampedTier(tierJsonName(tier), forTier(tier), tier, upperCount, warnings);
+                applyTier(builder, tier, fixed);
+                total += fixed.spawnChance();
+            }
             if (total > 1.0) {
                 warnings.add("Config field 'spawnChance' tiers sum to " + total
                         + " — exceeds 1.0; these chances are renormalised by the roller to a 100% total. "
@@ -826,8 +967,7 @@ public final class ModConfig {
             } else {
                 abilitiesFixed = abilities.clamped(warnings);
             }
-            return toBuilder()
-                    .cinder(cinderFixed).shade(shadeFixed).doom(doomFixed).voidTier(voidFixed)
+            return builder
                     .abilities(abilitiesFixed)
                     .tickIntervalTicks(clampInt("tickIntervalTicks", tickIntervalTicks, 1, MAX_TICK_INTERVAL, 20, warnings))
                     .summonRangeBlocks(clampDouble("summonRangeBlocks", summonRangeBlocks,
@@ -1078,6 +1218,21 @@ public final class ModConfig {
             };
         }
 
+        /** JSON field name per Tier ("void" — {@code voidTier} is the Java field). */
+        private static String tierJsonName(MobTier tier) {
+            return tier == MobTier.VOID ? "void" : tier.name().toLowerCase();
+        }
+
+        /** The one Tier-to-Builder-field mapping behind the tier traversals. */
+        private static void applyTier(Builder builder, MobTier tier, TierConfig config) {
+            switch (tier) {
+                case CINDER -> builder.cinder(config);
+                case SHADE -> builder.shade(config);
+                case DOOM -> builder.doom(config);
+                case VOID -> builder.voidTier(config);
+            }
+        }
+
         /** Per-tier defaults built from the enum's numbers — one direction only, no cycle. */
         private static TierConfig tierDefaults(MobTier tier) {
             return new TierConfig(tier.spawnChance(), tier.abilityCount(),
@@ -1122,11 +1277,11 @@ public final class ModConfig {
          */
         Instance backfillFromDefaults() {
             Instance defaults = defaults();
-            return toBuilder()
-                    .cinder(withTierDefaults(cinder, MobTier.CINDER))
-                    .shade(withTierDefaults(shade, MobTier.SHADE))
-                    .doom(withTierDefaults(doom, MobTier.DOOM))
-                    .voidTier(withTierDefaults(voidTier, MobTier.VOID))
+            Builder builder = toBuilder();
+            for (MobTier tier : MobTier.values()) {
+                applyTier(builder, tier, withTierDefaults(forTier(tier), tier));
+            }
+            return builder
                     .abilities(abilities == null ? defaults.abilities()
                             : abilities.filledFrom(defaults.abilities()))
                     .tickIntervalTicks(tickIntervalTicks != null ? tickIntervalTicks
