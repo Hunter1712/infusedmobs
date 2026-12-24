@@ -196,13 +196,17 @@ public final class ModConfig {
                 Instance parsed = parseOrNull(json);
                 if (parsed != null) {
                     if (parsed.configVersion() > Instance.CURRENT_CONFIG_VERSION) {
-                        // Newer build wrote this file. Never backfill, clamp
-                        // or save: saving would stamp our version and drop
-                        // fields we do not understand. Load as-is.
+                        // Newer build wrote this file. Never clamp or save:
+                        // saving would stamp our version and drop fields we
+                        // do not understand. Backfill IN MEMORY only (the
+                        // file is untouched, readOnly blocks later saves),
+                        // so a sparse/future-schema file cannot leave null
+                        // tier configs that callers unbox.
                         LOGGER.warn("Config file {} is version {} (newer than supported {}); "
                                         + "loading without modification — upgrade the mod to edit it safely.",
                                 configPath, parsed.configVersion(), Instance.CURRENT_CONFIG_VERSION);
-                        instance = parsed;
+                        instance = parsed.backfillFromDefaults()
+                                .toBuilder().configVersion(parsed.configVersion()).build();
                         readOnly = true;
                         return ConfigOutcome.OK;
                     }
@@ -328,10 +332,11 @@ public final class ModConfig {
      * The candidate is backfilled and clamped BEFORE it becomes live, so a
      * null/NaN/unclamped value can never turn live (NaN would break the save
      * and stay active until reload). The assign+save pair runs under the
-     * config lock, so two concurrent swaps cannot lose each other's update
-     * while both report OK. The in-memory value changes even when the write
-     * fails; callers report the returned outcome so the failure is never
-     * silent.
+     * config lock. Note the lock serialises swaps only — a caller snapshotting
+     * {@link #get()} outside it can still lose a concurrent edit (commands
+     * run on the server thread today, so the window is theoretical). The
+     * in-memory value changes even when the write fails; callers report the
+     * returned outcome so the failure is never silent.
      */
     public static ConfigOutcome swapInstance(Instance newInstance) {
         return swapInstance(newInstance, FabricLoader.getInstance().getConfigDir().resolve("infusedmobs.json"));
@@ -349,8 +354,17 @@ public final class ModConfig {
         synchronized (CONFIG_LOCK) {
             java.util.List<String> knownIds =
                     io.github.hunter1712.infusedmobs.ability.AbilityRegistry.getAllAbilityIds();
-            Instance fixed = newInstance.backfillFromDefaults()
-                    .clamped(Math.max(1, knownIds.size()), knownIds);
+            Instance fixed;
+            if (knownIds.isEmpty()) {
+                // Empty live pool: clamping would drop every disabled id
+                // in memory (see load's empty-pool guard). Backfill only.
+                LOGGER.warn("Ability pool is empty during config swap; "
+                        + "swapping in backfilled config without pool clamping.");
+                fixed = newInstance.backfillFromDefaults();
+            } else {
+                fixed = newInstance.backfillFromDefaults()
+                        .clamped(Math.max(1, knownIds.size()), knownIds);
+            }
             instance = fixed;
             return save(configPath) ? ConfigOutcome.OK : ConfigOutcome.WRITE_FAILED;
         }

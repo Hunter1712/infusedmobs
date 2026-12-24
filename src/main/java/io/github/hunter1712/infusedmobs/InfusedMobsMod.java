@@ -70,6 +70,7 @@ public class InfusedMobsMod implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             MobTierManager.clearLiveState();
+            InfusionGate.clearDeferredDeaths();
             MobTickTrigger.resetForTests();
         });
     }

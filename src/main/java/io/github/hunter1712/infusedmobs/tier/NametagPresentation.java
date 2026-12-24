@@ -228,17 +228,18 @@ public final class NametagPresentation {
 
     /**
      * Re-presents every tracked mob under the current mode — the one
-     * refresh pathway the gate seam calls on ungating. Each mob crosses
-     * {@link #present}, so gated mobs write nothing and strip nothing.
+     * refresh pathway the gate seam calls on ungating. Shares
+     * {@link #present}'s write path ({@link #setNametag}) but gates once per
+     * level for the whole pass, so thousands of tracked mobs do not each
+     * recompute blacklist + gamerule. Gated mobs write nothing and strip
+     * nothing.
      */
     public static void refresh(MinecraftServer server) {
         if (trackedSupplier == null || mobFinder == null) {
             throw new IllegalStateException("NametagPresentation.refresh before bind(...) at mod init");
         }
-        // Gate once per level for the whole pass: thousands of tracked mobs
-        // must not each recompute blacklist + gamerule.
-        java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Boolean> gateByLevel =
-                new java.util.HashMap<>();
+        Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Boolean> gateByLevel =
+                new HashMap<>();
         for (Map.Entry<UUID, Rolled> entry : trackedSupplier.get().entrySet()) {
             Mob mob = mobFinder.apply(server, entry.getKey());
             if (mob == null) continue;

@@ -27,7 +27,7 @@ class BequestDrawTest {
         TestAbilities.register(id, trigger);
     }
 
-    /** Production exclusions declared inline at the fixture (no mirror). */
+    /** Fixture exclusions, declared inline; production ones pinned via registerAll() tests. */
     private static void registerBequestAndRupture() {
         TestAbilities.register(AbilityRegistry.BEQUEST_ID, TriggerType.DEATH,
                 java.util.Set.of(AbilityRegistry.Recipient.NATURAL_CINDER,

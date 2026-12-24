@@ -65,7 +65,9 @@ public sealed interface Rolled {
         public Split {
             Objects.requireNonNull(tier, "tier");
             // Copies never split again and never receive Bequest — sanitise a
-            // hand-edited or legacy payload at the same door as decode.
+            // hand-edited or legacy payload at the same door as decode. Ids
+            // are the pool's constants, spelled out here because tier/
+            // cannot depend on ability/ (the pool imports this module).
             abilityIds = sanitise(abilityIds, Set.of("rupture", "bequest"));
         }
 
@@ -109,16 +111,14 @@ public sealed interface Rolled {
      * @param abilityIds stored ability ids; null defaults to empty
      */
     static Rolled decode(String kind, String tierName, List<String> abilityIds) {
-        // Sanitise here too, so a payload with a null element cannot throw
-        // before the record constructors get their own copy.
-        List<String> safeIds = abilityIds == null ? List.of()
-                : abilityIds.stream().filter(Objects::nonNull).distinct().toList();
+        // Direct construction below sanitises ids, so decode just hands the
+        // raw payload to the same door — nulls/dupes never throw here.
         if ("tiered".equals(kind)) {
             MobTier tier = MobTier.parse(tierName);
-            return tier != null ? new Tiered(tier, safeIds) : new Nothing();
+            return tier != null ? new Tiered(tier, abilityIds) : new Nothing();
         }
         if ("split".equals(kind)) {
-            return new Split(tierNameOrCinder(tierName), safeIds);
+            return new Split(tierNameOrCinder(tierName), abilityIds);
         }
         return new Nothing();
     }

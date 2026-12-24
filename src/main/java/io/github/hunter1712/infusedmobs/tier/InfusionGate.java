@@ -117,17 +117,7 @@ public final class InfusionGate {
         Throwable failure = null;
         try {
             failure = dispatch.run();
-            int resolved = 1;
-            DeathDispatch queued;
-            while (resolved < DEATH_BUDGET_PER_DISPATCH
-                    && (queued = QUEUED_DEATHS.pollFirst()) != null) {
-                Throwable queuedFailure = queued.run();
-                if (queuedFailure != null) {
-                    if (failure == null) failure = queuedFailure;
-                    else failure.addSuppressed(queuedFailure);
-                }
-                resolved++;
-            }
+            failure = drainBudget(failure, DEATH_BUDGET_PER_DISPATCH - 1);
             if (!QUEUED_DEATHS.isEmpty()) {
                 InfusedMobsMod.LOGGER.warn("{} death dispatches deferred to next tick (budget {})",
                         QUEUED_DEATHS.size(), DEATH_BUDGET_PER_DISPATCH);
@@ -137,9 +127,7 @@ public final class InfusionGate {
             // Deferred work stays queued for the next tick's drain; never
             // clear it here — that would strand dead mobs' cleanups.
         }
-        if (failure instanceof RuntimeException runtime) throw runtime;
-        if (failure instanceof Error error) throw error;
-        if (failure != null) throw new RuntimeException(failure);
+        rethrow(failure);
     }
 
     /**
@@ -152,23 +140,11 @@ public final class InfusionGate {
         dispatchingDeath = true;
         Throwable failure = null;
         try {
-            int resolved = 0;
-            DeathDispatch queued;
-            while (resolved < DEATH_BUDGET_PER_DISPATCH
-                    && (queued = QUEUED_DEATHS.pollFirst()) != null) {
-                Throwable queuedFailure = queued.run();
-                if (queuedFailure != null) {
-                    if (failure == null) failure = queuedFailure;
-                    else failure.addSuppressed(queuedFailure);
-                }
-                resolved++;
-            }
+            failure = drainBudget(null, DEATH_BUDGET_PER_DISPATCH);
         } finally {
             dispatchingDeath = false;
         }
-        if (failure instanceof RuntimeException runtime) throw runtime;
-        if (failure instanceof Error error) throw error;
-        if (failure != null) throw new RuntimeException(failure);
+        rethrow(failure);
     }
 
     /** Test hook: queued-death count without draining. */
@@ -176,9 +152,35 @@ public final class InfusionGate {
         return QUEUED_DEATHS.size();
     }
 
-    /** Test hook: drains deferred deaths on demand. */
-    static void drainQueuedDeathsForTests() {
-        drainQueuedDeaths();
+    /**
+     * Drops deferred deaths without firing them. Called on server stop so
+     * stale runnables capturing a dead world's mobs cannot drain into the
+     * next world on an integrated-server switch.
+     */
+    public static void clearDeferredDeaths() {
+        QUEUED_DEATHS.clear();
+    }
+
+    /** Resolves up to {@code budget} queued deaths, folding failures-suppressed onto {@code failure}. */
+    private static Throwable drainBudget(Throwable failure, int budget) {
+        int resolved = 0;
+        DeathDispatch queued;
+        while (resolved < budget && (queued = QUEUED_DEATHS.pollFirst()) != null) {
+            Throwable queuedFailure = queued.run();
+            if (queuedFailure != null) {
+                if (failure == null) failure = queuedFailure;
+                else if (queuedFailure != failure) failure.addSuppressed(queuedFailure);
+            }
+            resolved++;
+        }
+        return failure;
+    }
+
+    /** Rethrows the first failure (later ones already ride as suppressed), or nothing. */
+    private static void rethrow(Throwable failure) {
+        if (failure instanceof RuntimeException runtime) throw runtime;
+        if (failure instanceof Error error) throw error;
+        if (failure != null) throw new RuntimeException(failure);
     }
 
     /** One death's fire-plus-cleanup unit, gate decision captured at death time. */

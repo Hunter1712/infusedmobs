@@ -93,10 +93,10 @@ class AbilitySuggestionsTest {
     }
 
     @Test
-    void suggestCompletesAtCursorNotAfterIt() {
-        // Cursor mid-word: "ba|ne thorns" — completing at the cursor offers
-        // "bane", not a suggestion for the word after it. The shared pool is
-        // cleared by test isolation, so register the ids first.
+    void suggestCompletesTypedPrefixAtEndOfInput() {
+        // End-of-input completion through the real handler (not just the pure
+        // nextWords): typed "ba" offers "bane". The shared pool is cleared by
+        // test isolation, so register the ids first.
         io.github.hunter1712.infusedmobs.ability.TestAbilities.register(
                 "bane", io.github.hunter1712.infusedmobs.ability.TriggerType.HURT);
         io.github.hunter1712.infusedmobs.ability.TestAbilities.register(
@@ -107,7 +107,7 @@ class AbilitySuggestionsTest {
         var suggestions = future.join();
         assertTrue(suggestions.getList().stream()
                         .anyMatch(s -> s.getText().equals("bane")),
-                "mid-cursor completion must offer bane: " + suggestions.getList());
+                "typed prefix must offer bane: " + suggestions.getList());
     }
 
     // ========================================

@@ -219,18 +219,15 @@ class ModConfigIoTest {
     }
 
     @Test
-    void deeplyNestedConfigDoesNotCrash(@TempDir Path dir) throws IOException {
-        // Whether the size cap (UNREADABLE) or the parse guard (REPAIRED)
-        // catches it, a pathological hand-edit must never crash startup.
+    void deeplyNestedConfigIsRepairedByParseGuard(@TempDir Path dir) throws IOException {
+        // Under the 64KB cap, so the parse guard — not the size cap — is the
+        // path under test: deep nesting must degrade to repair, never crash.
         Path config = dir.resolve("infusedmobs.json");
-        String deep = "{\"cinder\":" + "[".repeat(50_000) + "]".repeat(50_000) + "}";
+        String deep = "{\"cinder\":" + "[".repeat(8_000) + "]".repeat(8_000) + "}";
         Files.writeString(config, deep);
 
-        ModConfig.ConfigOutcome outcome = ModConfig.load(KNOWN_IDS, config);
-
-        assertTrue(outcome == ModConfig.ConfigOutcome.REPAIRED
-                        || outcome == ModConfig.ConfigOutcome.UNREADABLE,
-                "deep nesting must take a safe path, got " + outcome);
+        assertEquals(ModConfig.ConfigOutcome.REPAIRED, ModConfig.load(KNOWN_IDS, config));
+        assertTrue(Files.exists(config.resolveSibling("infusedmobs.json.bak")));
     }
 
     @Test

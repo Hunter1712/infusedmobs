@@ -142,9 +142,13 @@ public final class MobTierManager {
         if (tier != null) {
             ModConfig.TierConfig tierConfig = config.forTier(tier);
             track(mob, judgement.rolled(), tierConfig.healthMultiplier(), 1.0);
-            // Persist right after track(): the roll is live and the boost is
-            // applied, so this order never leaves a boosted base with no roll
-            // across a crash — restore reads the attachment and never re-boosts.
+            // Persist right after track(). NOTE: a crash between these two
+            // statements leaves a boosted base with no roll in entity data —
+            // the same order this call site has always used. The roll and the
+            // boosted base live in the same entity file, and both flush on
+            // the server thread, so in practice they save together; the
+            // store-before-track order used by assignSpecificTier is the
+            // crash-safe shape if this window ever matters.
             Platform.hooks().storeRoll(mob, judgement.rolled());
             return;
         }
@@ -186,8 +190,8 @@ public final class MobTierManager {
     static void assignSpecificTier(Mob mob, MobTier tier, List<Ability> abilities) {
         // Already powered (live or persisted): never re-boost — multiplying
         // the boosted base again would compound health permanently.
-        Rolled livePowered = SHARED.get(mob.getUUID());
-        if (livePowered != null && livePowered.isPowered()) return;
+        Rolled liveRoll = SHARED.get(mob.getUUID());
+        if (liveRoll != null && liveRoll.isPowered()) return;
         Rolled existing = Platform.hooks().loadRoll(mob);
         if (existing != null && existing.isPowered()) return;
         // Preserve the current health share: a fresh summon is at full, a

@@ -350,9 +350,9 @@ class VersionShimParityTest {
     @Test
     void clientHoverMixinStaysWired() throws Exception {
         // The dedicated-server smoke never applies the client section, so a
-        // descriptor drift here is a client launch crash CI cannot see.
-        // Pin the executed injection metadata the same way as the common
-        // mixins, loading the client class from the test classpath.
+        // descriptor/target/cancellable drift here is a client launch crash
+        // CI cannot see (required mixins fail hard). Pin all three, loading
+        // the client class from the test classpath.
         Class<?> hoverMixin;
         try {
             hoverMixin = Class.forName(
@@ -361,17 +361,32 @@ class VersionShimParityTest {
             throw new AssertionError(
                     "HoverNameTagMixin missing from classpath — client wiring diverged", missing);
         }
+        // @Mixin is not runtime-retained, so pin the target through the
+        // class bytes (the annotation value is a class constant).
+        String classBytes;
+        try (var in = hoverMixin.getResourceAsStream(
+                "/io/github/hunter1712/infusedmobs/mixin/HoverNameTagMixin.class")) {
+            assertNotNull(in, "hover mixin class bytes must be on the classpath");
+            classBytes = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+        assertTrue(classBytes.contains("net/minecraft/client/renderer/entity/LivingEntityRenderer"),
+                "hover mixin must target LivingEntityRenderer (shouldShowName lives there)");
+
         boolean foundHover = false;
         for (Method m : hoverMixin.getDeclaredMethods()) {
             Inject inject = m.getAnnotation(Inject.class);
             if (inject != null && inject.method().length > 0
-                    && inject.method()[0].startsWith("shouldShowName")) {
+                    && inject.method()[0].equals(
+                            "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z")) {
                 foundHover = true;
                 assertEquals("RETURN", inject.at()[0].value(),
                         "hover mixin must override the vanilla result at RETURN");
+                assertTrue(inject.cancellable(),
+                        "hover mixin must be cancellable to override shouldShowName");
             }
         }
-        assertTrue(foundHover, "client hover mixin diverged from shouldShowName");
+        assertTrue(foundHover,
+                "client hover mixin diverged from shouldShowName descriptor");
     }
 
     // ========================================

@@ -287,7 +287,7 @@ class InfusionGateTest {
         assertEquals(9, InfusionGate.queuedDeathCountForTests(),
                 "the remainder queues for the next tick instead of stalling this one");
 
-        InfusionGate.drainQueuedDeathsForTests();
+        InfusionGate.drainQueuedDeaths();
         assertEquals(0, InfusionGate.queuedDeathCountForTests());
         assertEquals(40, calls.stream().filter(c -> c.startsWith("inner-")).count());
     }

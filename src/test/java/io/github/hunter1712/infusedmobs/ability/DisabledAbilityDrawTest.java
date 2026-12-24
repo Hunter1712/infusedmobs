@@ -26,7 +26,8 @@ class DisabledAbilityDrawTest {
         for (String id : List.of("bane", "chill", "ward")) {
             TestAbilities.register(id, TriggerType.HURT);
         }
-        // Production exclusions declared inline at the fixture (no mirror).
+        // The fixture declares its own exclusions; production parity is
+        // pinned by BequestDrawTest/AbilityRegistryTest via registerAll().
         TestAbilities.register(AbilityRegistry.RUPTURE_ID, TriggerType.DEATH,
                 java.util.Set.of(AbilityRegistry.Recipient.SPLIT_COPY));
         TestAbilities.register(AbilityRegistry.BEQUEST_ID, TriggerType.DEATH,
