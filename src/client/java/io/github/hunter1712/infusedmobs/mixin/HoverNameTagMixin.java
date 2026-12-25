@@ -1,5 +1,7 @@
 package io.github.hunter1712.infusedmobs.mixin;
 
+import io.github.hunter1712.infusedmobs.client.HoverNameTagLogic;
+
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
 

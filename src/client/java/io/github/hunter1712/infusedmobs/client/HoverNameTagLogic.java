@@ -1,4 +1,4 @@
-package io.github.hunter1712.infusedmobs.mixin;
+package io.github.hunter1712.infusedmobs.client;
 
 import io.github.hunter1712.infusedmobs.tier.NametagPresentation;
 
@@ -23,6 +23,8 @@ import java.util.List;
  * client-hover fix lands once; the descriptor content itself is pinned by
  * the manifest parity guard. Loaded only on the client (the mixin is
  * client-only), so the client-class references never run on a server.
+ * Outside {@code .mixin}: Mixin forbids direct references to mixin-package
+ * classes, which crashed the client on first {@code shouldShowName}.
  */
 public final class HoverNameTagLogic {
 

@@ -371,6 +371,13 @@ class VersionShimParityTest {
         }
         assertTrue(classBytes.contains("net/minecraft/client/renderer/entity/LivingEntityRenderer"),
                 "hover mixin must target LivingEntityRenderer (shouldShowName lives there)");
+        // Mixin rejects direct references to mixin-package classes at runtime
+        // (IllegalClassLoadError on first shouldShowName) — the shared body
+        // must stay outside .mixin.
+        assertTrue(classBytes.contains("infusedmobs/client/HoverNameTagLogic"),
+                "hover logic must live outside the mixin package");
+        assertTrue(!classBytes.contains("infusedmobs/mixin/HoverNameTagLogic"),
+                "hover mixin must not reference a mixin-package class directly");
 
         boolean foundHover = false;
         for (Method m : hoverMixin.getDeclaredMethods()) {
